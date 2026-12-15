@@ -1,0 +1,95 @@
+{
+    "schemaVersion": 1,
+    "connectorId": "runtime",
+    "facts": {
+        "schemaVersion": 1,
+        "view": "runtime-routes",
+        "headRevision": "3af17adbd",
+        "profileRevision": "3af17adbd",
+        "folderDepth": 2,
+        "coverageMissing": false,
+        "unmappedScripts": 1,
+        "ambiguousSources": 0,
+        "breakdown": {
+            "totalMs": 21000,
+            "capturedMs": 4200,
+            "externalMs": 15800,
+            "unmappedMs": 1000,
+            "capturedShare": 0.2,
+            "externalShare": 0.752,
+            "unmappedShare": 0.048
+        },
+        "routes": [
+            {
+                "callerFolder": "state/defenseInstance",
+                "calleeFolder": "engine/utils",
+                "unionMs": 892,
+                "share": 0.2124,
+                "calls": 1503168,
+                "noImport": false,
+                "filePairs": 11
+            }
+        ],
+        "folders": [
+            {
+                "folder": "engine/layers",
+                "selfMs": 1240,
+                "selfShare": 0.2952
+            }
+        ],
+        "statusLines": [
+            "Revision: matched (3af17adbd).",
+            "Content check: 292 of 292 mapped files match captured blobs."
+        ]
+    },
+    "checks": {
+        "revision": {
+            "status": "matched",
+            "expectedRevision": "3af17adbd",
+            "actualRevision": "3af17adbd"
+        },
+        "content": {
+            "status": "matched",
+            "kind": "embedded-source",
+            "matchedFiles": 292,
+            "mappedFiles": 292
+        },
+        "presence": "present",
+        "schema": "accepted",
+        "inputs": [
+            {
+                "kind": "cpuprofile",
+                "path": "battle.cpuprofile",
+                "presence": "present",
+                "schema": "accepted",
+                "bytes": 3145728
+            },
+            {
+                "kind": "v8-coverage",
+                "path": "coverage.json",
+                "presence": "present",
+                "schema": "accepted",
+                "bytes": 524288
+            },
+            {
+                "kind": "source-map",
+                "path": "bundle/vendor-chunk.js.map",
+                "presence": "missing",
+                "detail": "1 bundle script shipped without a source map; frames treated as external."
+            }
+        ],
+        "missingInputs": [
+            {
+                "kind": "source-map",
+                "path": "bundle/vendor-chunk.js.map",
+                "reason": "missing",
+                "impact": "Frames in bundle/vendor-chunk.js count as unmapped."
+            }
+        ]
+    },
+    "statusLines": [
+        "Revision: matched (3af17adbd).",
+        "Content check: 292 of 292 mapped files match captured blobs.",
+        "Missing input: bundle/vendor-chunk.js.map (frames in bundle/vendor-chunk.js count as unmapped)."
+    ]
+}

@@ -1,0 +1,7 @@
+<!-- archlens:diagram id="diagram" slice="overview" rev="After" links="sha256:365f8bda74f1" encoder="compact-text/1" -->
+## Diagram diagram (docs/architecture.md:3 @ After)
+- **Boxes (6)**: UI(1f), State(4f +1t), Engine(2f), Worker(1f), Editor(1f), Resources(1f)
+- **Backed (8/9)**: UI->State uses?[2], UI->Engine uses?[2], Editor->State uses?[2], Editor->Engine uses?[2], State->Engine uses?[2], Engine->State uses?[3], Engine->Resources uses?[2], Worker->State uses?[2]
+- **No captured edge**: UI->Worker uses? (0)
+- kind? = not stated in the links file; checked as uses
+- **Gaps: unresolved calls**: Engine 1, Worker 1

@@ -1,0 +1,12 @@
+{
+  "execution": {
+    "entries": [
+      {
+        "file": "src/main.ts",
+        "kind": "browser-main",
+        "label": "Main",
+        "mode": "app"
+      }
+    ]
+  }
+}

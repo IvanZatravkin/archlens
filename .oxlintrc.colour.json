@@ -1,0 +1,32 @@
+{
+    "plugins": [],
+    "categories": {
+        "correctness": "off"
+    },
+    "jsPlugins": ["./scripts/oxlint-eslint-core.cjs"],
+    "rules": {
+        "eslint-core/no-restricted-syntax": [
+            "error",
+            {
+                "selector": "Literal[value=/#[0-9a-fA-F]{3}([0-9a-fA-F]{1,5})?(?![\\w-])|\\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\\(/]",
+                "message": "Take colours from src/visual-language/tokens.ts instead of writing a colour value."
+            },
+            {
+                "selector": "TemplateElement[value.raw=/#[0-9a-fA-F]{3}([0-9a-fA-F]{1,5})?(?![\\w-])|\\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\\(/]",
+                "message": "Take colours from src/visual-language/tokens.ts instead of writing a colour value."
+            },
+            {
+                "selector": "CallExpression[callee.property.name='setAttribute'][arguments.0.value=/^(fill|stroke|color|stop-color)$/][arguments.1.value=/^(?!(none|currentColor|transparent|inherit)$)[a-zA-Z]+$/]",
+                "message": "Take colours from src/visual-language/tokens.ts instead of writing a colour value."
+            },
+            {
+                "selector": "AssignmentExpression[left.object.property.name='style'][left.property.name=/^(color|background|fill|stroke|borderColor)$/][right.value=/^(?!(none|currentColor|transparent|inherit)$)[a-zA-Z]+$/]",
+                "message": "Take colours from src/visual-language/tokens.ts instead of writing a colour value."
+            },
+            {
+                "selector": "Property[key.name=/^(fill|stroke)$/][value.value=/^(?!(none|currentColor|transparent|inherit)$)[a-zA-Z]+$/]",
+                "message": "Take colours from src/visual-language/tokens.ts instead of writing a colour value."
+            }
+        ]
+    }
+}

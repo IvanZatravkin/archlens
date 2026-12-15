@@ -1,0 +1,13 @@
+id: external-boundaries
+title: Show packages and one API or message boundary in context
+type: capability
+parent: local-source-review
+status: not_done
+description: >-
+  Planned scope starts with packages-first static views and then one
+  API/message boundary. Show local users and subpaths with importer-scoped
+  requirements and separate lock evidence; distinguish declared-elsewhere,
+  missing lock/local input, and external packages. Package and source-traced
+  test-harness port mocks exist; neither qualifies automatic extraction,
+  installed/runtime behavior, or broad protocols. Integration, architecture,
+  and production remain pending.

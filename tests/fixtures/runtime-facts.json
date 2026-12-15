@@ -1,0 +1,75 @@
+{
+    "schemaVersion": 1,
+    "view": "runtime-routes",
+    "headRevision": "3af17adbd",
+    "profileRevision": "3af17adbd",
+    "folderDepth": 2,
+    "coverageMissing": false,
+    "unmappedScripts": 1,
+    "ambiguousSources": 0,
+    "breakdown": {
+        "totalMs": 21000,
+        "capturedMs": 4200,
+        "externalMs": 15800,
+        "unmappedMs": 1000,
+        "capturedShare": 0.2,
+        "externalShare": 0.752,
+        "unmappedShare": 0.048
+    },
+    "routes": [
+        {
+            "callerFolder": "state/defenseInstance",
+            "calleeFolder": "engine/utils",
+            "unionMs": 892,
+            "share": 0.2124,
+            "calls": 1503168,
+            "noImport": false,
+            "filePairs": 11
+        },
+        {
+            "callerFolder": "engine/deferred",
+            "calleeFolder": "engine/layers",
+            "unionMs": 744,
+            "share": 0.1771,
+            "calls": 11970,
+            "noImport": true,
+            "filePairs": 2
+        }
+    ],
+    "folders": [
+        {
+            "folder": "engine/layers",
+            "selfMs": 1240,
+            "selfShare": 0.2952,
+            "stackMs": 2100,
+            "stackShare": 0.5,
+            "calls": 1894764
+        },
+        {
+            "folder": "state/defenseInstance",
+            "selfMs": 620,
+            "selfShare": 0.1476,
+            "stackMs": 1409,
+            "stackShare": 0.3355,
+            "calls": 141233
+        }
+    ],
+    "filePairs": [
+        {
+            "callerFile": "src/engine/deferred/queue.ts",
+            "calleeFile": "src/engine/layers/render.ts",
+            "callerFolder": "engine/deferred",
+            "calleeFolder": "engine/layers",
+            "unionMs": 744,
+            "share": 0.1771,
+            "calls": 11970,
+            "noImport": true,
+            "line": 42
+        }
+    ],
+    "statusLines": [
+        "Revision: matched (3af17adbd matches capture head 3af17adbd).",
+        "Content check: 292 of 292 mapped files match captured blobs.",
+        "Window: in this window, 20.0% captured, 75.2% external, 4.8% unmapped (1 unmapped script)."
+    ]
+}

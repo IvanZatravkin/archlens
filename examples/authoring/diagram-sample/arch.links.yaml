@@ -1,0 +1,10 @@
+diagram: architecture.md
+moduleScope: [src/**]
+boxes:
+    Editor: { files: [src/editor.ts] }
+    Core: { files: [src/core.ts] }
+    Contracts: { files: [src/contracts.ts] }
+arrows:
+    Editor -> Core: uses
+    Core -> Contracts: types
+    Core -> Editor: uses

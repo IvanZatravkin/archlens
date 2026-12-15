@@ -1,0 +1,10 @@
+{
+  "rules": [
+    {
+      "name": "State must not depend on rendering",
+      "from": "src/state/**",
+      "to": "src/engine/**",
+      "severity": "error"
+    }
+  ]
+}

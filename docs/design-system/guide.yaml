@@ -1,0 +1,12 @@
+format: 1
+revision: 1
+token_sources:
+    - src/visual-language/tokens.ts
+entries:
+    - id: colour-roles
+      kind: foundation
+      title: Colour roles
+      job: What each colour token means and where it may be used.
+      status: accepted
+      page: pages/colour-roles.md
+      scope: The review bundle, the report page and agent pictures; not src/atlas-viewer/ or src/viewer/.

@@ -1,0 +1,43 @@
+name: Quality
+# Dev merges use the local fast check, and the full pipeline runs locally on
+# staging; hosted CI runs only on staging pushes or on demand to conserve
+# GitHub Actions minutes.
+on:
+    push:
+        branches: [staging]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    quality:
+        runs-on: ubuntu-latest
+        env:
+            FULL: ${{ github.event_name == 'push' && github.ref == 'refs/heads/staging' }}
+        steps:
+            - uses: actions/checkout@v6
+            - uses: pnpm/action-setup@v6
+              with:
+                  run_install: false
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: '22.20.0'
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - name: Fast checks (branches and PRs)
+              if: env.FULL != 'true'
+              run: pnpm run check:fast
+            - uses: actions/setup-python@v6
+              if: env.FULL == 'true'
+              with:
+                  python-version: '3.11'
+            - if: env.FULL == 'true'
+              run: python3 -m pip install -r requirements-browser.txt
+            - if: env.FULL == 'true'
+              run: python3 -m playwright install --with-deps chromium
+            - name: Full checks (staging push)
+              if: env.FULL == 'true'
+              run: |
+                  export CHROMIUM="$(python3 -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+                  pnpm run check:full

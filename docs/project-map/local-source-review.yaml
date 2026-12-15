@@ -1,0 +1,10 @@
+id: local-source-review
+title: Local source-backed architecture review
+type: area
+status: partially
+description: >-
+  Agents use ArchLens to write explanations of a project or a change that are
+  tied to the code and checked against it, so people and agents can judge it;
+  automatic diffs are one input, not the product. Graph diffs, test
+  attribution, and capture/model/view identities are evidence; omissions and
+  uncertainty stay explicit. No target execution, fetch, or upload.

@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "baseUrl": ".",
+    "paths": {
+      "@studio/contracts": [
+        "packages/contracts/src/index.ts"
+      ],
+      "@studio/render": [
+        "packages/render/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "apps",
+    "packages"
+  ]
+}

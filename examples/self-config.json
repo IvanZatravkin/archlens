@@ -1,0 +1,16 @@
+{
+  "execution": {
+    "entries": [
+      {
+        "file": "src/cli/review.ts",
+        "kind": "node-main",
+        "mode": "review CLI"
+      },
+      {
+        "file": "src/review-viewer/app.ts",
+        "kind": "browser-main",
+        "mode": "report viewer"
+      }
+    ]
+  }
+}

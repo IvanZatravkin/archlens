@@ -1,0 +1,18 @@
+id: authored-module-diagrams
+title: Hand-crafted module diagrams with ArchLens as authoring and review tooling
+type: capability
+parent: local-source-review
+status: partially
+description: >-
+  ArchLens provides authoring and review primitives for hand-crafted per-module
+  architecture diagrams kept alongside folder summaries and assembled into
+  project views. Visual code analysis to simplify project understanding and
+  review for humans and agents is the primary goal; code-quality checks are
+  supporting infrastructure.
+
+  Box-to-code links and per-arrow stated meanings tie diagrams to code so
+  hand-written views do not drift silently, rendered as a colour-coded overlay
+  that informs without blocking. Rules requiring diagrams belong in arch-engine
+  rather than ArchLens. Initial throwaway prototypes covered engine layers and
+  runtime modules; architecture design and production integration remain
+  pending.

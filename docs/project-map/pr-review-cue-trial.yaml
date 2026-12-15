@@ -1,0 +1,12 @@
+id: pr-review-cue-trial
+title: Test added review value against GitHub diff
+type: capability
+parent: local-source-review
+status: partially
+description: >-
+  Manual cue-evaluation trial using retained changed-file evidence including
+  added PNGs without reader code search (not live GitHub UI). The two-case
+  pilot with the current graph and factual cues did not establish superiority
+  or consistent cue benefit. Independent references stay separate;
+  input-unobservable issues are not passes and void deliveries are not
+  reader results. No automation, wider measurement, or posting is enabled.

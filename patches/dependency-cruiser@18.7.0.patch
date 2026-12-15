@@ -1,0 +1,160 @@
+diff --git a/src/extract/swc/dependency-visitor.mjs b/src/extract/swc/dependency-visitor.mjs
+index 337f51b3e89551107217be93832a5f290c6fac5f..318ee565e2e341bfbb3ad43dac61dd7169c0fd51 100644
+--- a/src/extract/swc/dependency-visitor.mjs
++++ b/src/extract/swc/dependency-visitor.mjs
+@@ -258,33 +258,29 @@ export default Visitor
+ 
+ 				return super.visitCallExpression(pNode);
+ 			}
+-			/* c8 ignore start */
+ 			visitTsType(pNode) {
+-				// override so the 'visitTsType not implemented' error message
+-				// as defined in the super class doesn't appear
++				// SWC's base type visitor is unimplemented; collect type imports separately.
+ 				return pNode;
+ 			}
+-			/* c8 ignore stop */
+ 
+-			visitTsTypeAnnotation(pNode) {
+-				// as visitors for some shapes of type annotations aren't completely
+-				// implemented yet (1.2.51) pNode can come in as null (also see
+-				// comments in accompanying unit test)
+-				if (pNode && pNode.typeAnnotation && pNode.typeAnnotation.argument)
++			#collectTypeImports(pNode) {
++				if (pNode.type === "TsImportType") {
+ 					this.#result.push({
+-						module: pNode.typeAnnotation.argument.value,
++						module: pNode.argument.value,
+ 						moduleSystem: "es6",
+ 						exoticallyRequired: false,
+ 						dependencyTypes: ["type-import"],
+ 					});
+-				return super.visitTsTypeAnnotation(pNode);
++				}
++				for (const child of Object.values(pNode).flat()) {
++					if (child && typeof child === "object") this.#collectTypeImports(child);
++				}
+ 			}
+ 
+-			// as far as I can tell swc doesn't do tripple slash directives (yet?)
+-			// visitTrippleSlashDirective(pNode)) {}
+-
+ 			getDependencies(pAST) {
+ 				this.#result = [];
++				// Signature visitors can omit type children, so walk the complete parsed tree once.
++				this.#collectTypeImports(pAST);
+ 				this.visitModule(pAST);
+ 				return this.#result;
+ 			}
+diff --git a/src/extract/swc/extract.mjs b/src/extract/swc/extract.mjs
+index 0fabf64af3a176e4f5995a827ac22b9dc9b3f417..630b44e7f6e3648673e66123726ebdd064f60af9 100644
+--- a/src/extract/swc/extract.mjs
++++ b/src/extract/swc/extract.mjs
+@@ -1,7 +1,7 @@
+ import { join } from "node:path/posix";
+ import { isTypeScriptCompatible } from "../helpers.mjs";
+ import extractSwcDeps from "./extract-swc-deps.mjs";
+-import { getASTCached, isAvailable } from "./parse.mjs";
++import { getParsedFileCached, isAvailable } from "./parse.mjs";
+ 
+ export function shouldUse({ parser }, pFileName) {
+ 	return parser === "swc" && isAvailable() && isTypeScriptCompatible(pFileName);
+@@ -11,8 +11,8 @@ export function extract(
+ 	{ baseDir, exoticRequireStrings, moduleSystems },
+ 	pFileName,
+ ) {
+-	return extractSwcDeps(
+-		getASTCached(join(baseDir, pFileName)),
+-		exoticRequireStrings,
+-	).filter(({ moduleSystem }) => moduleSystems.includes(moduleSystem));
++	const { ast, directives } = getParsedFileCached(join(baseDir, pFileName));
++	return extractSwcDeps(ast, exoticRequireStrings)
++		.concat(directives)
++		.filter(({ moduleSystem }) => moduleSystems.includes(moduleSystem));
+ }
+diff --git a/src/extract/swc/parse.mjs b/src/extract/swc/parse.mjs
+index 4e1255ab2d63c344942c1d795ce5292fa33e9dba..82385abc862ada9d14c81e7330fc675bd90b69b9 100644
+--- a/src/extract/swc/parse.mjs
++++ b/src/extract/swc/parse.mjs
+@@ -1,8 +1,10 @@
++import { readFileSync } from "node:fs";
++import { getLeadingCommentRanges, SyntaxKind } from "typescript/ast";
+ import tryImport from "#utl/try-import.mjs";
+ import meta from "#meta.cjs";
+ 
+ /**
+- * @import swcCore, { ParseOptions, ModuleItem } from "@swc/core";
++ * @import swcCore, { ParseOptions, Module } from "@swc/core";
+  */
+ 
+ /** @type {swcCore} */
+@@ -20,9 +22,37 @@ const SWC_PARSE_OPTIONS = {
+ 	// no tsx by default - overridden when the extension calls for it (see getOptionsFor)
+ 	// tsx: false
+ };
+-/** @type {Map<string, ModuleItem[]>} */
++/** @type {Map<string, {ast: Module, directives: ReturnType<typeof extractDirectives>}>} */
+ const CACHE = new Map();
+ 
++function extractDirectives(source) {
++	return (getLeadingCommentRanges(source, 0) ?? []).flatMap((range) => {
++		if (range.kind !== SyntaxKind.SingleLineCommentTrivia) return [];
++		const comment = source.slice(range.pos, range.end);
++		const tag = /^\/\/\/\s*<(reference|amd-dependency)\s.*?\/>/i.exec(comment)?.[1].toLowerCase();
++		if (!tag) return [];
++		const attributes = [...comment.matchAll(/\s([\w-]+)\s*=\s*(["'])(.*?)\2/g)];
++		const value = (name) => attributes.find((attribute) => attribute[1].toLowerCase() === name)?.[3];
++		let module = value("path");
++		let kind = "amd-dependency";
++		if (tag === "reference") {
++			if (value("no-default-lib") === "true") return [];
++			const types = value("types");
++			if (types === undefined && value("lib") !== undefined) return [];
++			module = types ?? module;
++			kind = types !== undefined ? "type-reference" : "file-reference";
++		}
++		if (module === undefined) return [];
++		return [{
++			module,
++			moduleSystem: "tsd",
++			exoticallyRequired: false,
++			dynamic: false,
++			dependencyTypes: ["triple-slash-directive", `triple-slash-${kind}`],
++		}];
++	});
++}
++
+ /**
+  * Returns the parse options necessary to have swc parse the file name
+  * pFileName correctly (mainly important for jsx/ tsx)
+@@ -38,20 +68,23 @@ export function getOptionsFor(pFileName) {
+ 
+ /**
+  * Compiles the file identified by pFileName into an (swc)
+- * AST and returns it. Subsequent calls for the same file name will
++ * AST and leading directive dependencies. Subsequent calls for the same file name will
+  * return the result from a cache
+  *
+  * @param {string} pFileName - the name of the file to compile
+- * @returns {ModuleItem[]} - an (swc) AST
++ * @returns {{ast: Module, directives: ReturnType<typeof extractDirectives>}} - parsed source and directive dependencies
+  */
+-export function getASTCached(pFileName) {
++export function getParsedFileCached(pFileName) {
+ 	if (CACHE.has(pFileName)) {
+ 		return CACHE.get(pFileName);
+ 	}
+-	/** @type {swcCore} */
+-	const lAST = swc.parseFileSync(pFileName, getOptionsFor(pFileName));
+-	CACHE.set(pFileName, lAST);
+-	return lAST;
++	const source = readFileSync(pFileName, "utf8");
++	const parsed = {
++		ast: swc.parseSync(source, getOptionsFor(pFileName)),
++		directives: extractDirectives(source),
++	};
++	CACHE.set(pFileName, parsed);
++	return parsed;
+ }
+ 
+ export function clearCache() {

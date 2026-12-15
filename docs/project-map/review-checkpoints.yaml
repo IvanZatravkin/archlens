@@ -1,0 +1,11 @@
+id: review-checkpoints
+title: Automatic viewport visibility history
+type: capability
+parent: local-source-review
+status: partially
+description: >-
+  Replaces manual inspection marking with automatic observations of evidence
+  actually in the viewport. Seen never means understood, complete, safe, or
+  approved; source/revision scope and unknown history stay explicit. Preserve
+  earlier checkpoint records as history rather than automatic exposure.
+  Disposable revision only; architecture and production remain pending.

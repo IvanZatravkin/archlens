@@ -1,0 +1,8 @@
+{
+  "name": "studio",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}

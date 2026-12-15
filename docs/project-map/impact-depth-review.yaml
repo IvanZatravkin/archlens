@@ -1,0 +1,12 @@
+id: impact-depth-review
+title: Revision-specific impact and physical import depth
+type: capability
+parent: local-source-review
+status: partially
+description: >-
+  Planned view shows named direct consumers, deeper counts, and physical
+  import-entry depth in one colour-coded before/after drawing. Visual identity
+  is shared; each revision's query and witnesses remain separate. Depth alone
+  is no violation. A disposable real-contract probe exists; runtime breakage,
+  benefit, and acceptance stay distinct. Architecture and production remain
+  pending.

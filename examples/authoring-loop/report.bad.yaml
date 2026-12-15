@@ -1,0 +1,122 @@
+# Draft report with one planted false claim: `after/arrow feed` uses `kind: message`
+# even though captured message m1 transfers ownership (`transfer-request` on `out.buffer`).
+format: archlens-report/1
+baseRevision: directory
+headRevision: directory
+fingerprint: a09dab15e7f808e97c30b784
+title: 'Audio mixing moves to a DSP worker (#12)'
+lead: The page used to mix each audio block itself. It now starts a DSP worker and transfers the block buffer to it, so mixing no longer competes with UI work.
+note: 'Verified by check: revisions, code anchors, diff markers, contexts, and transfer message m1. Honest limit: after/arrow unchecked_call is labelled "not checked yet" because check only confirms its anchor exists, not that mixBlock calls destination.'
+terms:
+    - { term: Web Worker, text: a separate JavaScript thread with its own event loop }
+    - {
+          term: transfer,
+          text: hands an ArrayBuffer to the other thread without copying; the sender can no longer read it,
+      }
+lanes:
+    - {
+          id: page,
+          label: Page,
+          caption: UI thread,
+          context: main,
+          anchor: { at: head, file: src/main.ts, lines: '8', quote: 'startAudio();' },
+      }
+    - {
+          id: dsp,
+          label: DSP worker,
+          context: dsp.worker,
+          anchor: { at: head, file: src/main.ts, lines: '3', quote: 'new Worker(' },
+      }
+    - {
+          id: speaker,
+          label: Audio device,
+          caption: output,
+          anchor: { at: head, file: src/main.ts, lines: '1', quote: 'new AudioContext(' },
+      }
+pictures:
+    - id: before
+      side: base
+      title: Before
+      empty: nothing runs here at base
+      laneEmpty: { dsp: no DSP worker at base }
+      boxes:
+          - id: start
+            lane: page
+            row: 0
+            title: startAudio()
+            anchors: [{ at: base, file: src/main.ts, lines: '8', quote: 'startAudio();' }]
+          - id: mix
+            lane: page
+            row: 1
+            title: mixBlock()
+            sub: fills one block
+            marker: moved
+            moved: { from: page, to: dsp }
+            panel: The same function now runs on the worker; only its caller changed.
+            anchors:
+                - { at: base, file: src/main.ts, lines: '5', quote: 'mixBlock(out)' }
+                - { at: base, symbol: mixBlock }
+                - { at: head, file: src/dsp.worker.ts, lines: '3', quote: 'mixBlock(' }
+          - id: out
+            lane: speaker
+            row: 1
+            title: destination
+            anchors: [{ at: base, file: src/main.ts, lines: '6', quote: 'ctx.destination' }]
+      arrows:
+          - {
+                id: call,
+                from: start,
+                to: mix,
+                kind: call,
+                anchors: [{ at: base, file: src/main.ts, lines: '5', quote: 'mixBlock(out)' }],
+            }
+          - {
+                id: play,
+                from: mix,
+                to: out,
+                kind: gpu,
+                label: [plays block],
+                anchors: [{ at: base, file: src/main.ts, lines: '6' }],
+            }
+    - id: after
+      side: head
+      title: After
+      boxes:
+          - id: start
+            lane: page
+            row: 0
+            title: startAudio()
+            sub: spawns the worker
+            marker: modified
+            anchors: [{ at: head, symbol: startAudio, lines: '3-5' }]
+          - id: mix
+            lane: dsp
+            row: 0
+            title: onmessage → mixBlock()
+            marker: added
+            panel: The worker mixes each block it receives.
+            anchors: [{ at: head, file: src/dsp.worker.ts, lines: '2-4' }]
+          - id: out
+            lane: speaker
+            row: 1
+            title: destination
+            anchors: [{ at: head, file: src/main.ts, lines: '6', quote: 'ctx.destination' }]
+      arrows:
+          - { id: feed, from: start, to: mix, kind: message, message: m1, label: [block buffer] }
+          - {
+                id: unchecked_call,
+                from: mix,
+                to: out,
+                kind: call,
+                label: [not checked yet],
+                panel: 'Unchecked call claim: check verifies only the attached anchor, not whether mixBlock() calls destination.',
+                anchors: [{ at: head, file: src/dsp.worker.ts, lines: '3', quote: 'mixBlock(' }],
+            }
+          - {
+                id: play,
+                from: start,
+                to: out,
+                kind: gpu,
+                label: [plays block],
+                anchors: [{ at: head, file: src/main.ts, lines: '6', quote: 'ctx.destination' }],
+            }

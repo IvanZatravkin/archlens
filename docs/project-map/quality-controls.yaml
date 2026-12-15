@@ -1,0 +1,12 @@
+id: quality-controls
+title: Reproducible quality and cohesive ownership
+type: capability
+parent: local-source-review
+status: partially
+description: >-
+  Maintain the pinned pnpm installation and consistent local/CI build, type,
+  lint, format, and source-boundary checks; see docs/quality.md for
+  qualified commands and populations. Prefer maintained tools and complete
+  responsibility/caller ownership. Validate emitted programs at their consumer
+  boundary; disclose altered gates or oracles and keep local checks, hosted CI,
+  independent review, maintainer acceptance, and landing distinct.

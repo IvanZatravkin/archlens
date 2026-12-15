@@ -1,0 +1,8 @@
+id: unified-query-engine
+title: Shared code-query engine package
+type: area
+status: not_done
+description: >-
+  A single querying engine (arch-engine) provides a query builder for
+  navigating captured code snapshots, replacing separate per-project query and
+  analysis copies across ArchLens and its consumers.

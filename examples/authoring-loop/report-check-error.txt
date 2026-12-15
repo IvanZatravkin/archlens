@@ -1,0 +1,23 @@
+PASS report: bound to directory..directory, fingerprint matches
+PASS lane page: anchored at src/main.ts:8@head, context main
+PASS lane dsp: anchored at src/main.ts:3@head, context dsp.worker
+PASS lane speaker: anchored at src/main.ts:1@head, no execution context (authored lane)
+PASS before/box start: unmarked; anchors unchanged (src/main.ts:8@base)
+PASS before/box mix: moved main -> dsp.worker: src/main.ts:5@base, src/dsp.ts:1-3@base -> src/dsp.worker.ts:3@head
+PASS before/box out: unmarked; anchors unchanged (src/main.ts:6@base)
+PASS before/arrow call: unmarked; its changed lines are shown by a marked endpoint box (src/main.ts:5@base)
+PASS before/arrow play: unmarked; anchors unchanged (src/main.ts:6@base)
+PASS after/box start: modified: src/main.ts:3-5@head changed in code that existed at base
+PASS after/box mix: added: src/dsp.worker.ts new at head; src/dsp.worker.ts:2-4@head all new lines
+PASS after/box out: unmarked; anchors unchanged (src/main.ts:6@head)
+FAIL after/arrow feed: arrow kind message but the review's movement is transfer-request
+PASS after/arrow feed: unmarked; its changed lines are shown by a marked endpoint box (src/main.ts:5@head, src/dsp.worker.ts:2@head)
+PASS after/arrow unchecked_call: unmarked; its changed lines are shown by a marked endpoint box (src/dsp.worker.ts:3@head)
+PASS after/arrow play: unmarked; anchors unchanged (src/main.ts:6@head)
+WARN before/arrow call: not checked: TypeScript files exist but tsconfig.json was not captured
+WARN before/arrow play: not checked: unbacked gpu arrow
+WARN after/arrow unchecked_call: not checked: TypeScript files exist but tsconfig.json was not captured
+WARN after/arrow play: not checked: unbacked gpu arrow
+PASS also: 0 changed files without an anchored element go to the also-changed line
+
+FAIL: 1 failing, 4 warnings

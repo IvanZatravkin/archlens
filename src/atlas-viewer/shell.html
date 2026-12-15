@@ -1,0 +1,42 @@
+<header class="app-header">
+  <div class="brand"><span class="brand-mark">A</span><div><strong>ArchLens <span class="version">0.2.1</span></strong><span class="brand-subtitle">LOCAL CODE ATLAS</span></div></div>
+  <div class="project-heading"><h1 id="project-title"></h1><div id="index-counts"></div></div>
+  <div class="header-actions"><span class="privacy"><i></i> Offline · no AI required</span><button id="coverage">Coverage</button><button id="export-session">Export review</button><button id="import-session" aria-label="Import review session">Import</button><input type="file" id="session-file" accept="application/json,.json" hidden></div>
+</header>
+<div class="scope-ribbon"><span id="scope-label"></span><span id="scope-note"></span><span id="snapshot-label"></span></div>
+<nav class="mobile-tabs" aria-label="Workspace pane">
+  <button id="mobile-explore" class="active">Changes</button><button id="mobile-map">Map</button><button id="mobile-inspect">Details</button>
+</nav>
+<div class="workspace" id="workspace" data-pane="explore">
+  <aside class="explorer-panel" aria-label="Project explorer">
+    <div class="search-box"><label for="search">Find any declaration</label><input id="search" type="search" placeholder="Search all names or paths…" autocomplete="off"><span class="shortcut">/</span></div>
+    <div class="explorer-switch" role="group" aria-label="Explorer mode"><button id="explore-changes">Changes</button><button id="explore-project">Project</button></div>
+    <div id="change-filters" class="change-filters"><label>Show<select id="change-kind"><option value="functions">Functions / methods</option><option value="all">All declarations</option></select></label><label>Status<select id="change-status"><option value="all">All changes</option><option value="modified">Modified</option><option value="added">Added</option><option value="removed">Removed</option></select></label></div>
+    <div class="explorer-heading"><span id="explorer-title">PROJECT STRUCTURE</span><button id="overview" title="Collapse to module overview">Reset</button></div>
+    <nav id="explorer" aria-label="Indexed declarations"></nav>
+    <div class="explorer-footer"><strong>Start with a change.</strong><p>Select a changed function to open its code diff. Project and Map retain the surrounding architecture.</p><span id="storage-message"></span></div>
+  </aside>
+  <main class="main-panel" id="main-panel">
+    <div class="investigation-bar"><button id="back" aria-label="Back to previous selection" title="Alt + Left">← Back</button><nav id="breadcrumbs" aria-label="Containment path"></nav><button id="pin">Keep open</button></div>
+    <div class="controls">
+      <div class="view-switch" role="group" aria-label="View"><button id="view-map" class="active">▣ Map</button><button id="view-list">☷ List</button></div>
+      <label>Show<select id="preset"><option value="all">All relationships</option><option value="consumers">Consumers</option><option value="dependencies">Dependencies</option><option value="changes">Changed / context changed</option><option value="types">Types used here</option><option value="components">Components / JSX</option><option value="external">External packages</option></select></label>
+      <label>Snapshot<select id="revision"><option value="head">After</option><option value="base">Before</option><option value="delta">Changes (union)</option></select></label>
+      <label class="advanced-filter">Color<select id="lens"><option value="relationships">Relationships</option><option value="depth">Boundary depth</option></select></label>
+      <button id="isolate" class="advanced-filter">Isolate</button>
+      <button id="filter-toggle" class="filter-toggle" aria-expanded="false">Filters</button>
+    </div>
+    <div class="secondary-controls"><span id="pinned"></span><label><input type="checkbox" id="show-tests" checked>Tests</label><label><input type="checkbox" id="show-generated" checked>Generated</label></div>
+    <section id="map-panel" class="map-panel" aria-label="Hierarchical architecture map">
+      <svg id="atlas-map" tabindex="0" role="region" aria-label="Code graph. Drag to pan; scroll to zoom; Enter selects a node; plus expands." xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="layout-status" role="status">Preparing code atlas…</div>
+      <div class="map-tools"><button id="focus">Focus selection</button><button id="fit">Fit all</button><button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-value">100%</span><button id="zoom-in" aria-label="Zoom in">+</button></div>
+      <div class="canvas-hint">Drag to pan · scroll to zoom · click a connection for evidence</div>
+    </section>
+    <section id="list-panel" class="list-panel" aria-label="Complete relationship list" hidden><h2 id="list-title"></h2><p id="list-subtitle"></p><div id="relationship-list"></div><div id="list-pager" class="pager"></div></section>
+    <footer class="map-footer"><span id="legend"></span><strong id="projection-counts"></strong></footer>
+  </main>
+  <aside id="inspector" class="inspector" aria-label="Relationship inspector"></aside>
+</div>
+<dialog id="coverage-dialog"><button id="close-coverage" class="dialog-close" aria-label="Close coverage">Close ×</button><div id="coverage-body"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>

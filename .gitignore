@@ -1,0 +1,23 @@
+# Install/build outputs
+node_modules/
+dist/
+out/
+evidence/
+coverage/
+.cache/
+/.venv/
+.worktrees/
+*.tsbuildinfo
+
+# Local analyses can include private source and repository history
+reviews/
+analysis-cache/
+.notes/
+*.log
+
+# Local configuration and OS files
+.env
+.env.*
+!.env.example
+.DS_Store
+__pycache__/

@@ -1,0 +1,12 @@
+id: external-rule-visualization
+title: Preview external rule scope and evidence
+type: capability
+parent: local-source-review
+status: not_done
+description: >-
+  Planned focus is rule authoring backed by static scope and evidence
+  previews. The existing source-bound mock shows candidate path scope, hit
+  concentration, excluded files, and provider context without running a linter.
+  Rules and execution stay with ESLint and arch-engine via documented outputs.
+  Scope is not coverage; absent findings are not a pass. Executable prototype,
+  integration, and production remain pending.

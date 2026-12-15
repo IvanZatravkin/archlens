@@ -1,0 +1,16 @@
+id: image-agent-gate
+title: Image-only quality gate prototype
+type: capability
+parent: local-source-review
+status: not_done
+description: >-
+  Prototype image-based quality checks evaluated against self-contained
+  rendered pages. A test must not be answerable by matching words beside a
+  label that restates the rule, and tests on hand-drawn pages do not establish
+  that ArchLens can produce passing pages; validate on ArchLens-produced pages.
+
+  Binding only on proven obligations, covering structure and drawn behaviour.
+  Planned prototype stages: mocked scoped verdicts, synthetic harness, seeded
+  probes, fresh separate-reference cases, then audited shadow. Behaviour probes
+  depend on visual-change drawings. Judge supplied obligations only; citations
+  must exist and support the claim. Production adoption remains pending.

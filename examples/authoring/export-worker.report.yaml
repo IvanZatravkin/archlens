@@ -1,0 +1,51 @@
+# Report for one commit of the synthetic demo repository (`pnpm run workspace:demo`).
+format: archlens-report/1
+baseRevision: d4cc62a0b24e4e0bad527e9275287e4638df676e
+headRevision: c07003a5bac108e3ca62f903a3ff3c8263706200
+fingerprint: 91d35204cd100c01659c679b
+title: Export moves to a dedicated worker
+lead: The editor used to format each exported frame on the page. It now posts the frame to a worker, which renders it.
+lanes:
+    - id: page
+      label: Page
+      context: main
+      anchor: { at: head, file: apps/editor/index.html, lines: '1' }
+    - id: worker
+      label: Export worker
+      context: export.worker
+      anchor: { at: head, file: apps/editor/src/export.ts, lines: '1', quote: 'new Worker(' }
+pictures:
+    - id: before
+      side: base
+      title: Before
+      empty: nothing runs here yet
+      boxes:
+          - id: export
+            lane: page
+            row: 0
+            title: runExport()
+            marker: modified
+            anchors: [{ at: base, symbol: runExport }]
+    - id: after
+      side: head
+      title: After
+      boxes:
+          - id: export
+            lane: page
+            row: 0
+            title: runExport()
+            sub: posts the frame
+            marker: modified
+            anchors: [{ at: head, symbol: runExport }]
+          - id: render
+            lane: worker
+            row: 0
+            title: onmessage → render()
+            marker: added
+            anchors:
+                - at: head
+                  query:
+                      - [files, 'apps/editor/src/export.worker.ts']
+                      - [sites, { kind: call, target: { name: render } }]
+      arrows:
+          - { id: send, from: export, to: render, kind: message, message: m1, label: [frame] }

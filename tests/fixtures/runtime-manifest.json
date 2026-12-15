@@ -1,0 +1,26 @@
+{
+    "schemaVersion": 1,
+    "revision": "3af17adbd",
+    "cpuProfilePath": "battle.cpuprofile",
+    "cpuProfileSha256": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
+    "coveragePath": "coverage.json",
+    "coverageSha256": "f6e5d4c3b2a1f6e5d4c3b2a1f6e5d4c3b2a1f6e5d4c3b2a1f6e5d4c3b2a1f6e5",
+    "bundles": [
+        {
+            "bundlePath": "bundle/app.js",
+            "sourceMapPath": "bundle/app.js.map",
+            "sha256": "1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff",
+            "sourceMapSha256": "0000111122223333444455556666777788889999aaaabbbbccccddddeeeeffff"
+        },
+        {
+            "bundlePath": "bundle/vendor-chunk.js"
+        }
+    ],
+    "sourceRoot": ".worktrees/battle/",
+    "command": "node tools/capture-kit/browser-probe.cjs --scenario battle",
+    "toolVersions": {
+        "node": "22.20.0",
+        "chrome": "131.0.0"
+    },
+    "createdAt": "2026-11-16T12:00:00.000Z"
+}

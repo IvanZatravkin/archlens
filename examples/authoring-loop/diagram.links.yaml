@@ -1,0 +1,9 @@
+diagram: docs/architecture.md
+moduleScope: [src/**]
+boxes:
+    UI: { files: [src/ui/**] }
+    Editor: { files: [src/editor/**] }
+    State: { files: [src/state/**] }
+    Engine: { files: [src/engine/**] }
+    Resources: { files: [src/resources/**] }
+    Worker: { files: [src/worker/**] }

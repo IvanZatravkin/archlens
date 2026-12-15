@@ -1,0 +1,2 @@
+playwright==1.64.0
+PyMuPDF==1.27.2.2

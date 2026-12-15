@@ -1,0 +1,11 @@
+id: visual-change-diff
+title: Visual change overview and linked detail
+type: capability
+parent: local-source-review
+status: not_done
+description: >-
+  Desktop change overview with linked module-use map and detail panels.
+  Generates code-derived before/after facts once for Map, Matrix, and exports;
+  preserves retained uses, unknowns, and exact source drill-in, while short
+  expressions stay in source. No target execution, automatic fetch, or source
+  upload. Architecture review and production remain pending.

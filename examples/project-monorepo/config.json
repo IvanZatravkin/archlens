@@ -1,0 +1,12 @@
+{
+  "execution": {
+    "entries": [
+      {
+        "file": "apps/cli/src/main.ts",
+        "kind": "node-main",
+        "mode": "export",
+        "label": "CLI"
+      }
+    ]
+  }
+}

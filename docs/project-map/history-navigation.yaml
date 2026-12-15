@@ -1,0 +1,12 @@
+id: history-navigation
+title: Open exact history steps from an interval overview
+type: capability
+parent: local-source-review
+status: not_done
+description: >-
+  Interval-first scope and mock-up. Preserve event/revision provenance, exact
+  parent-to-commit graph/source navigation, and return to the period.
+  Commit-message PR numbers are not verified forge membership. Show possible
+  declaration moves/renames with edits, separate identities, and ambiguity;
+  absent historical models stay unknown. Static examples do not qualify a
+  matcher or production implementation.

@@ -1,0 +1,37 @@
+packages:
+    - .
+
+allowBuilds:
+    '@resvg/resvg-js': false
+    '@swc/core': false
+
+minimumReleaseAgeExclude:
+    - '@resvg/resvg-js-android-arm-eabi@2.6.2'
+    - '@resvg/resvg-js-android-arm64@2.6.2'
+    - '@resvg/resvg-js-darwin-arm64@2.6.2'
+    - '@resvg/resvg-js-darwin-x64@2.6.2'
+    - '@resvg/resvg-js-linux-arm-gnueabihf@2.6.2'
+    - '@resvg/resvg-js-linux-arm64-gnu@2.6.2'
+    - '@resvg/resvg-js-linux-arm64-musl@2.6.2'
+    - '@resvg/resvg-js-linux-x64-gnu@2.6.2'
+    - '@resvg/resvg-js-linux-x64-musl@2.6.2'
+    - '@resvg/resvg-js-win32-arm64-msvc@2.6.2'
+    - '@resvg/resvg-js-win32-ia32-msvc@2.6.2'
+    - '@resvg/resvg-js-win32-x64-msvc@2.6.2'
+    - '@resvg/resvg-js@2.6.2'
+    - '@swc/core-darwin-arm64@1.16.20'
+    - '@swc/core-darwin-x64@1.16.20'
+    - '@swc/core-linux-arm-gnueabihf@1.16.20'
+    - '@swc/core-linux-arm64-gnu@1.16.20'
+    - '@swc/core-linux-arm64-musl@1.16.20'
+    - '@swc/core-linux-ppc64-gnu@1.16.20'
+    - '@swc/core-linux-s390x-gnu@1.16.20'
+    - '@swc/core-linux-x64-gnu@1.16.20'
+    - '@swc/core-linux-x64-musl@1.16.20'
+    - '@swc/core-win32-arm64-msvc@1.16.20'
+    - '@swc/core-win32-ia32-msvc@1.16.20'
+    - '@swc/core-win32-x64-msvc@1.16.20'
+    - '@swc/core@1.16.20'
+
+patchedDependencies:
+    dependency-cruiser@18.7.0: patches/dependency-cruiser@18.7.0.patch

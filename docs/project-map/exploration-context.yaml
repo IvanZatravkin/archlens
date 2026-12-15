@@ -1,0 +1,12 @@
+id: exploration-context
+title: Explore relationships without losing owner context
+type: capability
+parent: local-source-review
+status: not_done
+description: >-
+  Planned behavior: open with deliberate detail via Follow or Reframe, and keep
+  detail stable across pan/zoom. Desktop only. Share map selection, complete
+  captured counterpart lists, and mixed-depth owner frames; preserve manual
+  openings and place when closing source. Folded/filtered known relationships
+  stay distinct from unresolved evidence. Static mock-up only; executable and
+  production stages remain unbuilt.

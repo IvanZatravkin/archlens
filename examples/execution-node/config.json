@@ -1,0 +1,11 @@
+{
+  "execution": {
+    "entries": [
+      {
+        "file": "main.ts",
+        "kind": "node-main",
+        "mode": "batch"
+      }
+    ]
+  }
+}

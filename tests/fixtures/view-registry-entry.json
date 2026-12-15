@@ -1,0 +1,11 @@
+{
+    "schemaVersion": 1,
+    "id": "runtime-routes",
+    "description": "Hot caller-to-callee folder routes, folder self time, and no-import flags from runtime profile",
+    "defaultOutput": "text",
+    "hasText": true,
+    "hasCards": true,
+    "hasPicture": false,
+    "techniques": [],
+    "interactiveTab": "radial"
+}

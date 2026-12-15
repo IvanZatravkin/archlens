@@ -1,0 +1,122 @@
+# Copy this file, replace the three binding lines with the first three lines of
+# `archlens-report facts`, then replace every lane, box and arrow with your change's own.
+# The example is synthetic: an audio app whose mixing moves from the page into a DSP worker.
+format: archlens-report/1
+baseRevision: <baseRevision from facts>
+headRevision: <headRevision from facts>
+fingerprint: <fingerprint from facts>
+# A `#` starts a YAML comment unless the title is quoted.
+title: 'Audio mixing moves to a DSP worker (#12)'
+lead: The page used to mix each audio block itself. It now starts a DSP worker and transfers the block buffer to it, so mixing no longer competes with UI work.
+terms:
+    - { term: Web Worker, text: a separate JavaScript thread with its own event loop }
+    - {
+          term: transfer,
+          text: hands an ArrayBuffer to the other thread without copying; the sender can no longer read it,
+      }
+lanes:
+    - {
+          id: page,
+          label: Page,
+          caption: UI thread,
+          context: main,
+          anchor: { at: head, file: src/main.ts, lines: '8', quote: 'startAudio();' },
+      }
+    - {
+          id: dsp,
+          label: DSP worker,
+          context: dsp.worker,
+          anchor: { at: head, file: src/main.ts, lines: '3', quote: 'new Worker(' },
+      }
+    # A device lane has no execution context: it is anchored at the code that opens the device, not analysed.
+    - {
+          id: speaker,
+          label: Audio device,
+          caption: output,
+          anchor: { at: head, file: src/main.ts, lines: '1', quote: 'new AudioContext(' },
+      }
+pictures:
+    - id: before
+      side: base
+      title: Before
+      empty: nothing runs here at base
+      laneEmpty: { dsp: no DSP worker at base }
+      boxes:
+          - id: start
+            lane: page
+            row: 0
+            title: startAudio()
+            anchors: [{ at: base, file: src/main.ts, lines: '8', quote: 'startAudio();' }]
+          - id: mix
+            lane: page
+            row: 1
+            title: mixBlock()
+            sub: fills one block
+            # moved: a base anchor in code the `from` lane reaches, and a head anchor in code the `to` lane reaches.
+            marker: moved
+            moved: { from: page, to: dsp }
+            panel: The same function now runs on the worker; only its caller changed.
+            anchors:
+                - { at: base, file: src/main.ts, lines: '5', quote: 'mixBlock(out)' }
+                - { at: base, symbol: mixBlock }
+                - { at: head, file: src/dsp.worker.ts, lines: '3', quote: 'mixBlock(' }
+          - id: out
+            lane: speaker
+            row: 1
+            title: destination
+            anchors: [{ at: base, file: src/main.ts, lines: '6', quote: 'ctx.destination' }]
+      arrows:
+          # A call arrow needs its own anchor: the call site. Its changed line is shown by the marked box.
+          - {
+                id: call,
+                from: start,
+                to: mix,
+                kind: call,
+                anchors: [{ at: base, file: src/main.ts, lines: '5', quote: 'mixBlock(out)' }],
+            }
+          - {
+                id: play,
+                from: mix,
+                to: out,
+                kind: gpu,
+                label: [plays block],
+                anchors: [{ at: base, file: src/main.ts, lines: '6' }],
+            }
+    - id: after
+      side: head
+      title: After
+      boxes:
+          - id: start
+            lane: page
+            row: 0
+            title: startAudio()
+            sub: spawns the worker
+            marker: modified
+            anchors: [{ at: head, symbol: startAudio, lines: '3-5' }]
+            outputs: [{ id: block-out, name: block, message: m1 }]
+          - id: mix
+            lane: dsp
+            row: 0
+            title: onmessage → mixBlock()
+            marker: added
+            panel: The worker mixes each block it receives.
+            anchors: [{ at: head, file: src/dsp.worker.ts, lines: '2-4' }]
+            inputs: [{ id: block-in, name: block, message: m1 }]
+          - id: out
+            lane: speaker
+            row: 1
+            title: destination
+            anchors: [{ at: head, file: src/main.ts, lines: '6', quote: 'ctx.destination' }]
+      arrows:
+          # Unmarked only because marked endpoint boxes anchor every changed line it anchors, including m1's send
+          # and receive lines; otherwise mark it.
+          # Port-addressed: the wire leaves start's block-out port and lands on mix's block-in port.
+          - { id: feed, from: start.block-out, to: mix.block-in, kind: transfer, message: m1, label: [block buffer] }
+          - {
+                id: play,
+                from: start,
+                to: out,
+                kind: gpu,
+                label: [plays block],
+                anchors: [{ at: head, file: src/main.ts, lines: '6', quote: 'ctx.destination' }],
+            }

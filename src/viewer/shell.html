@@ -1,0 +1,221 @@
+<a class="skip" href="#workspace">
+ Skip to review
+</a>
+<header class="topbar">
+ <div class="brand">
+  <span aria-hidden="true" class="brand-mark">
+   ◈
+  </span>
+  <div>
+   <b>
+    ArchLens
+   </b>
+   <small>
+    ARCHITECTURE CHANGE REVIEW
+   </small>
+  </div>
+ </div>
+ <div class="top-actions">
+  <span class="local-badge">
+   ● Local · no network
+  </span>
+  <button id="export-notes">
+   Export review
+  </button>
+  <button id="import-notes">
+   Import review
+  </button>
+  <input accept="application/json,.json" hidden="" id="notes-file" type="file"/>
+  <button class="primary" id="export-context">
+   Export agent packet ↗
+  </button>
+ </div>
+</header>
+<section class="heading">
+ <div>
+  <div class="eyebrow">
+   EVIDENCE FIRST / HUMAN DECISIONS
+  </div>
+  <h1 id="report-title">
+  </h1>
+  <div class="muted mono" id="revisions">
+  </div>
+ </div>
+ <div class="review-progress">
+  <b id="progress-count">
+   0 reviewed
+  </b>
+  <span class="muted" id="progress-detail">
+  </span>
+ </div>
+</section>
+<section aria-label="Change summary" class="summary" id="summary">
+</section>
+<div class="scope-banner" id="scope-banner">
+</div>
+<main class="workspace" id="workspace">
+ <aside aria-label="Review queue" class="sidebar">
+  <div class="search-wrap">
+   <label class="sr-only" for="search">
+    Search files and symbols
+   </label>
+   <input autocomplete="off" id="search" placeholder="Search files or symbols…  /" type="search"/>
+  </div>
+  <div aria-label="Review navigation" class="tabs" role="tablist">
+   <button aria-selected="true" id="tab-findings" role="tab">
+    Review
+   </button>
+   <button aria-selected="false" id="tab-files" role="tab">
+    Files
+   </button>
+   <button aria-selected="false" id="tab-coverage" role="tab">
+    Coverage
+   </button>
+  </div>
+  <div class="queue" id="queue" role="tabpanel">
+  </div>
+  <div class="sidebar-foot">
+   Observed structure ≠ runtime proof.
+   <br/>
+   <span id="sidebar-counts">
+   </span>
+  </div>
+ </aside>
+ <section aria-label="Architecture graph" class="graph-column">
+  <div class="graph-toolbar">
+   <div aria-label="Graph detail" class="segmented" id="level-buttons">
+    <button data-level="modules">
+     Modules
+    </button>
+    <button class="active" data-level="files">
+     Files
+    </button>
+    <button data-level="symbols">
+     Symbols
+    </button>
+   </div>
+   <div aria-label="Revision view" class="segmented" id="revision-buttons">
+    <button data-revision="base">
+     Before
+    </button>
+    <button class="active" data-revision="delta">
+     Changes
+    </button>
+    <button data-revision="head">
+     After
+    </button>
+   </div>
+  </div>
+  <div class="filters">
+   <button aria-pressed="false" disabled="" id="focus-selection" title="Show only the selected node and its direct neighbors">
+    Focus 1 hop
+   </button>
+   <label>
+    <input checked="" id="show-context" type="checkbox"/>
+    Context
+   </label>
+   <label>
+    <input checked="" id="show-tests" type="checkbox"/>
+    Tests
+   </label>
+   <label>
+    <input checked="" id="show-generated" type="checkbox"/>
+    Generated
+   </label>
+   <select aria-label="Relationship filter" id="edge-kind">
+    <option value="all">
+     All relationships
+    </option>
+    <option value="runtime">
+     Runtime imports
+    </option>
+    <option value="type">
+     Type imports
+    </option>
+    <option value="calls">
+     Calls / construction
+    </option>
+    <option value="reference">
+     References / JSX
+    </option>
+   </select>
+  </div>
+  <div class="graph-area" id="graph-area">
+   <svg aria-label="Interactive architecture change graph" id="graph" role="img" tabindex="0" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+     <marker id="arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke">
+      </path>
+     </marker>
+    </defs>
+    <g id="viewport">
+    </g>
+   </svg>
+   <div class="canvas-tag">
+    ELK LAYERED
+    <span>
+     ·
+    </span>
+    FIXED UNION LAYOUT
+   </div>
+   <div class="zoom-controls">
+    <button aria-label="Zoom out" id="zoom-out">
+     −
+    </button>
+    <button id="fit" title="Fit graph (F)">
+     Fit
+    </button>
+    <button aria-label="Zoom in" id="zoom-in">
+     +
+    </button>
+   </div>
+   <div hidden="" id="empty-graph">
+    No nodes match these filters.
+   </div>
+  </div>
+  <div class="legend">
+   <span>
+    <i class="dot added">
+    </i>
+    Added
+   </span>
+   <span>
+    <i class="dot modified">
+    </i>
+    Modified
+   </span>
+   <span>
+    <i class="dot removed">
+    </i>
+    Removed
+   </span>
+   <span>
+    <i class="dot unchanged">
+    </i>
+    Context
+   </span>
+   <span class="direction">
+    Arrow: consumer → dependency
+   </span>
+  </div>
+  <div class="graph-foot" id="graph-foot">
+  </div>
+ </section>
+ <aside aria-label="Evidence inspector" class="inspector">
+  <div class="inspector-top">
+   <span class="eyebrow">
+    EVIDENCE INSPECTOR
+   </span>
+   <button id="clear-selection" title="Clear selection (Esc)">
+    ×
+   </button>
+  </div>
+  <div id="inspector-content">
+  </div>
+ </aside>
+</main>
+<div aria-live="polite" id="toast" role="status">
+</div>
+<noscript>
+ This report needs JavaScript. The adjacent review.json and review.md remain readable without it.
+</noscript>
