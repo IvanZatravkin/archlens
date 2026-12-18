@@ -13,18 +13,40 @@ import type { DependencyKind, RustLimit } from '../rust/model';
 
 export const REPORT_FORMAT = 'archlens-report/1';
 export const MARKERS = ['added', 'modified', 'moved'] as const;
-export const ARROW_KINDS = ['call', 'return', 'message', 'transfer', 'gpu'] as const;
+export const ARROW_KINDS = ['call', 'return', 'message', 'transfer', 'gpu', 'render', 'channel'] as const;
 export const TIMING_UNITS = ['us', 'ms', 's'] as const;
 export const OUTCOME_SOURCES = ['test-results', 'gates'] as const;
 export const CRATE_MARKERS = ['added', 'removed', 'modified', 'unchanged'] as const;
 export const CRATE_NODE_MARKERS = ['added', 'removed', 'unchanged'] as const;
+export const SYNTACTIC_LANGUAGES = ['rust', 'python'] as const;
+export type SyntacticLanguage = (typeof SYNTACTIC_LANGUAGES)[number];
+export type SyntacticProofLevel = `syntactic-${SyntacticLanguage}`;
+export const SYNTACTIC_LANGUAGE_LABELS: Record<SyntacticLanguage, string> = { rust: 'Rust', python: 'Python' };
+export const SYNTACTIC_PROOF_LEVELS: readonly SyntacticProofLevel[] = SYNTACTIC_LANGUAGES.map(
+    (lang) => `syntactic-${lang}` as const,
+);
+
+const SYNTACTIC_LANGUAGE_BY_PROOF = new Map<string, SyntacticLanguage>(
+    SYNTACTIC_LANGUAGES.map((lang) => [`syntactic-${lang}`, lang]),
+);
+
+/** Returns the syntactic proof level for a language in `SYNTACTIC_LANGUAGES`. */
+export function syntacticProofFor(language: SyntacticLanguage): SyntacticProofLevel {
+    return `syntactic-${language}`;
+}
+
+/** Returns the `SyntacticLanguage` for a proof level, or `undefined` when it is not syntactic. */
+export function syntacticLanguageOf(level: string): SyntacticLanguage | undefined {
+    return SYNTACTIC_LANGUAGE_BY_PROOF.get(level);
+}
+
 export const FRAME_PROOF_LEVELS = ['call-shape', 'consistency', 'measured', 'authored'] as const;
 export const PROOF_LEVELS = [
     ...FRAME_PROOF_LEVELS,
     'verified-ts',
     'verified-message',
     'ir-wgsl',
-    'syntactic-rust',
+    ...SYNTACTIC_PROOF_LEVELS,
     'not-checked',
     'fault',
 ] as const;
@@ -32,11 +54,11 @@ export type ProofLevel = (typeof PROOF_LEVELS)[number];
 export type FrameProofLevel = Extract<ProofLevel, (typeof FRAME_PROOF_LEVELS)[number] | 'ir-wgsl' | 'fault'>;
 export type PortProofLevel = Extract<
     ProofLevel,
-    'verified-ts' | 'verified-message' | 'ir-wgsl' | 'syntactic-rust' | 'authored' | 'not-checked' | 'fault'
+    'verified-ts' | 'verified-message' | 'ir-wgsl' | SyntacticProofLevel | 'authored' | 'not-checked' | 'fault'
 >;
 export type ArrowProofLevel = PortProofLevel;
-export const VISIBLE_WIRE_PROOF_TAGS: ReadonlySet<ArrowProofLevel> = new Set([
-    'syntactic-rust',
+export const VISIBLE_WIRE_PROOF_TAGS: ReadonlySet<ArrowProofLevel> = new Set<ArrowProofLevel>([
+    ...SYNTACTIC_PROOF_LEVELS,
     'not-checked',
     'authored',
     'fault',
@@ -47,11 +69,23 @@ export interface ProofDisplayMeta {
     readonly shortTag: string;
     readonly pillClass: string;
 }
+
+const SYNTACTIC_PROOF_DISPLAY = Object.fromEntries(
+    SYNTACTIC_LANGUAGES.map((lang) => [
+        syntacticProofFor(lang),
+        {
+            label: `syntactic (${SYNTACTIC_LANGUAGE_LABELS[lang]})`,
+            shortTag: 'syntactic',
+            pillClass: 'proof-syntactic',
+        },
+    ]),
+) as Record<SyntacticProofLevel, ProofDisplayMeta>;
+
 export const PROOF_DISPLAY: Record<ProofLevel, ProofDisplayMeta> = {
     'verified-ts': { label: 'verified (TypeScript)', shortTag: 'verified-ts', pillClass: 'proof-verified' },
     'verified-message': { label: 'verified (message)', shortTag: 'message', pillClass: 'proof-verified' },
     'ir-wgsl': { label: 'Naga IR 30.0.2', shortTag: 'ir-wgsl', pillClass: 'proof-verified' },
-    'syntactic-rust': { label: 'syntactic (Rust)', shortTag: 'syntactic', pillClass: 'proof-syntactic' },
+    ...SYNTACTIC_PROOF_DISPLAY,
     'call-shape': { label: 'call-shape', shortTag: 'call-shape', pillClass: 'frame-call-shape' },
     consistency: { label: 'YAML consistency', shortTag: 'consistency', pillClass: 'frame-consistency' },
     measured: { label: 'measured', shortTag: 'measured', pillClass: 'frame-measured' },
@@ -138,6 +172,8 @@ export interface ReportElementSpec {
     toPort?: string;
     group?: string;
     kind?: ArrowKind;
+    /** Id of a configured channel; valid on arrows only. */
+    channel?: string;
     /** `mN`: the Nth message of the picture side's execution snapshot, in bundle order. */
     message?: string;
     backward?: boolean;
@@ -342,6 +378,8 @@ export interface ChangedFile {
     stat: string;
     /** Text unavailable on a side (binary, oversize, excluded): no line-level evidence. */
     uncaptured?: boolean;
+    binary?: boolean;
+    excluded?: boolean;
     /** The bounded line diff fell back to replacing the whole changed region. */
     coarse?: boolean;
     /** Changed lines with three lines of context, one section per nearby group of hunks. */
@@ -349,7 +387,7 @@ export interface ChangedFile {
 }
 
 export interface ReportFinding {
-    level: 'pass' | 'fail' | 'warn';
+    level: 'pass' | 'fail' | 'warn' | 'unknown';
     what: string;
     message: string;
 }
@@ -525,7 +563,6 @@ export interface ReportCrates {
     caption?: string;
     /** Sides whose revision captured no Cargo workspace. */
     missing: Array<{ side: FlowSide; revision: string }>;
-    otherWorkspaces: Array<{ manifest: string; crates: string[]; pathDepsIn: number }>;
     picture: CrateGraph;
     /** Collapsed groups with no drawn edge, listed beside the picture. */
     aside: Array<{ label: string; members: string[] }>;
@@ -759,6 +796,13 @@ export interface ArrowEndpointCheck {
     readonly detail: string;
 }
 
+export interface ChannelCorroboration {
+    channel: string;
+    keys: string[];
+    send: Array<{ file: string; line: number }>;
+    receive: Array<{ file: string; line: number }>;
+}
+
 export interface ArrowProofModel {
     proof: ArrowProofLevel;
     proofDetail: string;
@@ -770,6 +814,7 @@ export interface ArrowProofModel {
     endpointCheck?: ArrowEndpointCheck;
     fromEndpoint?: ArrowEndpointEvidence;
     toEndpoint?: ArrowEndpointEvidence;
+    corroboration?: ChannelCorroboration;
 }
 
 /** Reuses OmittedLink / Site (`src/diagram/model.ts`). */
@@ -857,6 +902,8 @@ export interface ReportElement {
     backward?: boolean;
     convert?: string;
     arrowKind?: ArrowKind;
+    channel?: string;
+    channelLabel?: string;
     arrowProof?: ArrowProofModel;
     marker?: Marker;
     refs: string[];
@@ -905,4 +952,11 @@ export interface ReportResult {
     findings: ReportFinding[];
     ok: boolean;
     model?: ReportModel;
+    /** Present on strict checks, including failing ones that withhold `model`. */
+    strictArrowCounts?: StrictArrowCounts;
+}
+
+export interface StrictArrowCounts {
+    readonly verified: number;
+    readonly syntactic: Partial<Record<SyntacticLanguage, number>>;
 }

@@ -1,8 +1,10 @@
 import {
+    languageForPath,
     readLimits,
     relationKey,
     type Engine,
     type Entity,
+    type LanguageEntry,
     type Limit,
     type Location,
     type Relation,
@@ -12,7 +14,11 @@ import type { FlowSide } from '../review/model';
 import { changedLines, type ReportFacts, type SideFacts } from './facts';
 import type { TsReturnReceiptChecker } from './ts-assignability';
 import {
+    SYNTACTIC_LANGUAGE_LABELS,
+    SYNTACTIC_LANGUAGES,
     PROOF_DISPLAY,
+    syntacticProofFor,
+    type SyntacticLanguage,
     type ArrowProofModel,
     type ReportElementSpec,
     type ReportFinding,
@@ -24,7 +30,6 @@ import {
 const CONTAINER_SUBKINDS = new Set(['class', 'interface', 'namespace', 'enum']);
 const CONCRETE_CALLABLE_SUBKINDS = new Set(['function', 'constructor', 'method']);
 const NON_CONCRETE_PARENT_SUBKINDS = new Set(['interface', 'type']);
-const TS_SOURCE_RE = /\.[cm]?[jt]sx?$/u;
 const TS_DECL_RE = /\.d\.[cm]?ts$/u;
 const MAX_OMITTED_SAMPLES = 3;
 
@@ -40,8 +45,8 @@ export interface CallSideIndex {
     readonly abstractClassIds: ReadonlySet<string>;
     readonly allCallRelations: readonly Relation[];
     readonly callRelationsByFile: ReadonlyMap<string, readonly Relation[]>;
+    readonly renderRelationsByFile: ReadonlyMap<string, readonly Relation[]>;
     readonly referencesByFile: ReadonlyMap<string, readonly Relation[]>;
-    readonly importsByFile: ReadonlyMap<string, readonly Relation[]>;
     readonly limits: readonly Limit[];
     readonly limitsByFile: ReadonlyMap<string, readonly Limit[]>;
     readonly limitsByProvider: ReadonlyMap<string, readonly Limit[]>;
@@ -92,11 +97,11 @@ function pushToMapList<K, V>(map: Map<K, V[]>, key: K, value: V): void {
     else map.set(key, [value]);
 }
 
-function spanEndLine(loc: { readonly line: number; readonly endLine?: number }): number {
+export function spanEndLine(loc: { readonly line: number; readonly endLine?: number }): number {
     return loc.endLine ?? loc.line;
 }
 
-function spansOverlapLines(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
+export function spansOverlapLines(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
     return aStart <= bEnd && bStart <= aEnd;
 }
 
@@ -143,7 +148,7 @@ function collectDescendants(rootId: string, containsChildren: ReadonlyMap<string
 }
 
 /**
- * Index entities, call/construct/contains/reference/import relations, and limits
+ * Index entities, call/construct/JSX/contains/reference relations, and limits
  * in a single pass per `(engine, side)`.
  */
 export function buildCallSideIndex(engine: Engine, side: FlowSide): CallSideIndex {
@@ -152,8 +157,9 @@ export function buildCallSideIndex(engine: Engine, side: FlowSide): CallSideInde
     const members = engine.graph.entities('member');
     const sites = engine.graph.entities('site');
     const callRelations = engine.graph.relations(['calls', 'constructs']);
+    const renderRelations = engine.graph.relations(['jsx']);
     const containsRelations = engine.graph.relations(['contains']);
-    const contextRelations = engine.graph.relations(['references', 'imports', 're-exports']);
+    const referenceRelations = engine.graph.relations(['references']);
     const limits = readLimits(engine);
     const sourceTreeFacts: readonly SourceTreeFacts[] =
         typeof engine.facts === 'function' ? engine.facts(sourceTreeFactsKey) : [];
@@ -232,14 +238,14 @@ export function buildCallSideIndex(engine: Engine, side: FlowSide): CallSideInde
         pushToMapList(callRelationsByFile, rel.location.file, rel);
     }
 
+    const renderRelationsByFile = new Map<string, Relation[]>();
+    for (const rel of renderRelations) {
+        pushToMapList(renderRelationsByFile, rel.location.file, rel);
+    }
+
     const referencesByFile = new Map<string, Relation[]>();
-    const importsByFile = new Map<string, Relation[]>();
-    for (const rel of contextRelations) {
-        if (rel.kind === 'references') {
-            pushToMapList(referencesByFile, rel.location.file, rel);
-        } else if (rel.kind === 'imports' || rel.kind === 're-exports') {
-            pushToMapList(importsByFile, rel.location.file, rel);
-        }
+    for (const rel of referenceRelations) {
+        pushToMapList(referencesByFile, rel.location.file, rel);
     }
 
     const limitsByFile = new Map<string, Limit[]>();
@@ -261,8 +267,8 @@ export function buildCallSideIndex(engine: Engine, side: FlowSide): CallSideInde
             pushToMapList(limitsByFile, limit.targetFile, limit);
         }
         if (limit.kind === 'uncaptured') {
-            if (locFile) uncapturedFiles.add(locFile);
-            if (limit.targetFile) uncapturedFiles.add(limit.targetFile);
+            const file = limit.targetFile ?? locFile;
+            if (file) uncapturedFiles.add(file);
         }
     }
 
@@ -278,8 +284,8 @@ export function buildCallSideIndex(engine: Engine, side: FlowSide): CallSideInde
         abstractClassIds,
         allCallRelations: callRelations,
         callRelationsByFile,
+        renderRelationsByFile,
         referencesByFile,
-        importsByFile,
         limits,
         limitsByFile,
         limitsByProvider,
@@ -297,6 +303,20 @@ interface RawBoxClaim {
     readonly isContainer: boolean;
     readonly isModuleLevel: boolean;
     readonly claimedEntityIds: Set<string>;
+}
+
+function matchesDeclSymbol(decl: Entity, qualifiedName: string): boolean {
+    const attrQname = typeof decl.attrs?.qualifiedName === 'string' ? decl.attrs.qualifiedName : undefined;
+    if (decl.qualifiedName === qualifiedName || attrQname === qualifiedName) return true;
+    return decl.qualifiedName === undefined && attrQname === undefined && decl.name === qualifiedName;
+}
+
+function matchesAnchorSymbol(anchorSymbol: string, decl: Entity): boolean {
+    const hash = anchorSymbol.indexOf('#');
+    const rawName = hash > 0 && hash < anchorSymbol.length - 1 ? anchorSymbol.slice(hash + 1) : anchorSymbol;
+    if (matchesDeclSymbol(decl, rawName)) return true;
+    const kindColon = /^[a-z][a-z0-9_-]*:(?!:)(.+)$/u.exec(rawName);
+    return kindColon !== null && matchesDeclSymbol(decl, kindColon[1]!);
 }
 
 /**
@@ -337,9 +357,11 @@ export function buildBoxScopes(
             const enclosing = decls.filter(
                 (d) => d.location.line <= anchor.line && spanEndLine(d.location) >= anchor.endLine,
             );
+            const symbolMatched = anchor.symbol ? enclosing.filter((d) => matchesAnchorSymbol(anchor.symbol!, d)) : [];
+            const candidates = symbolMatched.length > 0 ? symbolMatched : enclosing;
 
             let narrowest: Entity | undefined;
-            for (const candidate of enclosing) {
+            for (const candidate of candidates) {
                 if (!narrowest || compareSpans(candidate.location, narrowest.location) < 0) {
                     narrowest = candidate;
                 }
@@ -493,7 +515,7 @@ function entityOwnedByScope(entityId: string, scope: BoxScope): boolean {
     return scope.entityIds.has(entityId) && !scope.subtractedEntityIds.has(entityId);
 }
 
-function locationOwnedByScope(file: string, line: number, endLine: number, scope: BoxScope): boolean {
+export function locationOwnedByScope(file: string, line: number, endLine: number, scope: BoxScope): boolean {
     return (
         locationInRanges(file, line, endLine, scope.ranges) &&
         !locationInRanges(file, line, endLine, scope.subtractedRanges)
@@ -598,16 +620,25 @@ function isConcreteCallableOutsideToBox(rel: Relation, index: CallSideIndex): bo
 }
 
 function hasIndirectCallbackReference(
-    callRel: Relation,
+    siteRel: Relation,
     toBoxId: string,
     index: CallSideIndex,
     scopes: BoxScopeResult,
+    ownTargetRelation?: Relation,
 ): boolean {
-    const refs = index.referencesByFile.get(callRel.location.file) ?? [];
+    const refs = index.referencesByFile.get(siteRel.location.file) ?? [];
     for (const ref of refs) {
-        if (!positionInSpan(callRel.location, ref.location)) continue;
+        if (!positionInSpan(siteRel.location, ref.location)) continue;
+        // JSX tags also appear as references; the render target itself is not an indirect callback.
+        if (
+            ownTargetRelation &&
+            ((ref.to !== undefined && ref.to === ownTargetRelation.to) ||
+                (ref.to === undefined && ownTargetRelation.to === undefined && ref.toText === ownTargetRelation.toText))
+        ) {
+            continue;
+        }
         // Skip the callee identifier itself when it starts at the call expression start.
-        if (ref.location.line === callRel.location.line && ref.location.column === callRel.location.column) {
+        if (ref.location.line === siteRel.location.line && ref.location.column === siteRel.location.column) {
             continue;
         }
         if (!ref.resolved) return true;
@@ -618,19 +649,27 @@ function hasIndirectCallbackReference(
     return false;
 }
 
-function fileMatchesLanguage(file: string, lang: 'typescript' | 'rust'): boolean {
-    return lang === 'rust' ? file.endsWith('.rs') : TS_SOURCE_RE.test(file) && !TS_DECL_RE.test(file);
+interface AnchorLimitHit {
+    readonly reason: 'uncaptured' | 'no-provider' | 'parse-error';
+    readonly detail: string;
+    readonly limitKind?: Limit['kind'];
+}
+
+function fileMatchesLanguage(file: string, lang: string): boolean {
+    const entry = languageForPath(file);
+    if (!entry || entry.id !== lang) return false;
+    return lang === 'typescript' ? !TS_DECL_RE.test(file) : true;
 }
 
 function checkProviderLimits(
     relevantFiles: ReadonlySet<string>,
     anchorFiles: ReadonlySet<string>,
-    lang: 'typescript' | 'rust',
+    lang: string,
     index: CallSideIndex,
-): { reason: 'uncaptured' | 'no-provider' | 'parse-error'; detail: string } | undefined {
+): AnchorLimitHit | undefined {
     for (const file of relevantFiles) {
         if (index.uncapturedFiles.has(file)) {
-            return { reason: 'uncaptured', detail: `${file} was uncaptured` };
+            return { reason: 'uncaptured', detail: `${file} was uncaptured`, limitKind: 'uncaptured' };
         }
     }
 
@@ -638,7 +677,7 @@ function checkProviderLimits(
     const providerLimits = index.limitsByProvider.get(provider) ?? [];
     for (const limit of providerLimits) {
         if (limit.kind === 'not-collected' && !limit.location?.file) {
-            return { reason: 'no-provider', detail: limit.detail };
+            return { reason: 'no-provider', detail: limit.detail, limitKind: limit.kind };
         }
     }
 
@@ -646,22 +685,66 @@ function checkProviderLimits(
         const fileLimits = index.limitsByFile.get(file) ?? [];
         for (const limit of fileLimits) {
             if (limit.kind === 'parse-error') {
-                return { reason: 'parse-error', detail: limit.detail };
+                return { reason: 'parse-error', detail: limit.detail, limitKind: limit.kind };
             }
             if (limit.kind === 'not-collected' && limit.provider === provider) {
-                return { reason: 'no-provider', detail: limit.detail };
+                return { reason: 'no-provider', detail: limit.detail, limitKind: limit.kind };
             }
         }
     }
 
     for (const limit of providerLimits) {
         if (limit.kind === 'parse-error' && !limit.location?.file) {
-            return { reason: 'parse-error', detail: limit.detail };
+            return { reason: 'parse-error', detail: limit.detail, limitKind: limit.kind };
         }
     }
 
     for (const file of anchorFiles) {
         if (fileMatchesLanguage(file, lang) && !index.modulesByFile.has(file)) {
+            return { reason: 'no-provider', detail: `no ${provider} provider module for ${file}` };
+        }
+    }
+
+    return undefined;
+}
+
+function checkAnchorFileIntegrity(
+    anchorFiles: ReadonlySet<string>,
+    provider: string,
+    index: CallSideIndex,
+): AnchorLimitHit | undefined {
+    for (const file of anchorFiles) {
+        if (index.uncapturedFiles.has(file)) {
+            return { reason: 'uncaptured', detail: `${file} was uncaptured`, limitKind: 'uncaptured' };
+        }
+    }
+
+    for (const limit of index.limitsByProvider.get(provider) ?? []) {
+        if (!limit.location?.file) {
+            if (limit.kind === 'not-collected') {
+                return { reason: 'no-provider', detail: limit.detail, limitKind: limit.kind };
+            }
+            if (limit.kind === 'parse-error') {
+                return { reason: 'parse-error', detail: limit.detail, limitKind: limit.kind };
+            }
+        }
+    }
+
+    for (const limit of index.limits) {
+        if (limit.kind === 'parse-error' && limit.location?.file && anchorFiles.has(limit.location.file)) {
+            return { reason: 'parse-error', detail: limit.detail, limitKind: limit.kind };
+        }
+        if (
+            limit.kind === 'not-collected' &&
+            limit.provider === provider &&
+            (anchorFiles.has(limit.location?.file ?? '') || anchorFiles.has(limit.targetFile ?? ''))
+        ) {
+            return { reason: 'no-provider', detail: limit.detail, limitKind: limit.kind };
+        }
+    }
+
+    for (const file of anchorFiles) {
+        if (!index.modulesByFile.has(file)) {
             return { reason: 'no-provider', detail: `no ${provider} provider module for ${file}` };
         }
     }
@@ -686,145 +769,189 @@ function hasFileUnresolvedLimit(files: ReadonlySet<string>, index: CallSideIndex
     return index.globalLimits.find((l) => l.kind === 'dependency-types-off');
 }
 
-function parseRustUseSpecifier(specifier: string): { pathSegments: string[]; localName: string; isGlob: boolean } {
-    const asMatch = /^(.*?)\s+as\s+([A-Za-z_]\w*)$/u.exec(specifier.trim());
-    const rawPath = (asMatch ? asMatch[1]! : specifier).trim();
-    const alias = asMatch?.[2];
-    const pathSegments = rawPath.split('::').filter(Boolean);
-    const last = pathSegments.at(-1) ?? '';
-    const isGlob = last === '*';
-    const localName = alias ?? last;
-    return { pathSegments, localName, isGlob };
-}
-
-function moduleMatchesPrefix(moduleFile: string, prefixSegments: readonly string[]): boolean {
-    if (!prefixSegments.length) return false;
-    const clean = prefixSegments.filter((s) => s !== 'crate' && s !== 'self' && s !== 'super');
-    if (!clean.length) return true;
-    const suffixPath = `${clean.join('/')}.rs`;
-    const modPath = `${clean.join('/')}/mod.rs`;
-    return (
-        moduleFile === suffixPath ||
-        moduleFile.endsWith(`/${suffixPath}`) ||
-        moduleFile === modPath ||
-        moduleFile.endsWith(`/${modPath}`)
-    );
-}
-
-function resolveRustCallToBox(
-    site: Entity,
-    toBoxId: string,
-    index: CallSideIndex,
-    scopes: BoxScopeResult,
-): 'matched' | 'unresolved' | 'ambiguous' {
-    const scope = scopes.boxes.get(toBoxId);
-    if (!scope || !site.text) return 'unresolved';
-
-    const rawText = site.attrs?.callKind === 'macro' ? site.text.replace(/!$/u, '') : site.text;
-    const segments = rawText.split('::').filter(Boolean);
-    const itemName = segments.at(-1);
-    if (!itemName) return 'unresolved';
-    const prefix = segments.slice(0, -1);
-
-    const declMatchesInFile = (file: string, name: string): Entity[] =>
-        (index.declarationsByFile.get(file) ?? []).filter((d) => d.name === name);
-
-    const isDeclInToBox = (decl: Entity): boolean =>
-        entityOwnedByScope(decl.id, scope) ||
-        locationOwnedByScope(decl.location.file, decl.location.line, spanEndLine(decl.location), scope);
-
-    if (prefix.length === 0) {
-        const sameFileMatches = declMatchesInFile(site.location.file, itemName);
-        if (sameFileMatches.length === 1) {
-            return isDeclInToBox(sameFileMatches[0]!) ? 'matched' : 'unresolved';
-        }
-        if (sameFileMatches.length > 1) return 'ambiguous';
-
-        const fileImports = (index.importsByFile.get(site.location.file) ?? []).filter((r) => r.provider === 'rust');
-        const resolvedTargets: Entity[] = [];
-        for (const imp of fileImports) {
-            if (!imp.to) continue;
-            const targetMod = index.entitiesById.get(imp.to);
-            if (!targetMod) continue;
-            const spec = typeof imp.attrs?.specifier === 'string' ? imp.attrs.specifier : '';
-            const parsed = parseRustUseSpecifier(spec);
-            if (parsed.localName === itemName) {
-                const realName = parsed.pathSegments.at(-1) ?? itemName;
-                const hits = declMatchesInFile(targetMod.location.file, realName);
-                resolvedTargets.push(...hits);
-                if (hits.length === 0 && scope.files.has(targetMod.location.file)) {
-                    resolvedTargets.push(targetMod);
-                }
-            } else if (parsed.isGlob) {
-                resolvedTargets.push(...declMatchesInFile(targetMod.location.file, itemName));
-            }
-        }
-        if (resolvedTargets.length === 1) {
-            const target = resolvedTargets[0]!;
-            return target.kind === 'module'
-                ? scope.files.has(target.location.file)
-                    ? 'matched'
-                    : 'unresolved'
-                : isDeclInToBox(target)
-                  ? 'matched'
-                  : 'unresolved';
-        }
-        if (resolvedTargets.length > 1) return 'ambiguous';
-        return 'unresolved';
-    }
-
-    // Qualified call like `audio::encode_spectrum` or `crate::audio::encode_spectrum`
-    const fileImports = (index.importsByFile.get(site.location.file) ?? []).filter((r) => r.provider === 'rust');
-    const headSeg = prefix[0]!;
-    const candidates: Entity[] = [];
-
-    for (const imp of fileImports) {
-        if (!imp.to) continue;
-        const targetMod = index.entitiesById.get(imp.to);
-        if (!targetMod) continue;
-        const spec = typeof imp.attrs?.specifier === 'string' ? imp.attrs.specifier : '';
-        const parsed = parseRustUseSpecifier(spec);
-        if (parsed.localName === headSeg) {
-            candidates.push(...declMatchesInFile(targetMod.location.file, itemName));
-        }
-    }
-
-    if (candidates.length === 0) {
-        for (const file of scope.files) {
-            if (!file.endsWith('.rs')) continue;
-            if (moduleMatchesPrefix(file, prefix)) {
-                candidates.push(...declMatchesInFile(file, itemName));
-            }
-        }
-    }
-
-    const unique = [...new Map(candidates.map((c) => [c.id, c])).values()];
-    if (unique.length === 1 && isDeclInToBox(unique[0]!)) {
-        return 'matched';
-    }
-    return unique.length > 1 ? 'ambiguous' : 'unresolved';
-}
-
-function checkRustCallArrow(
+function checkSyntacticCallArrow(
+    lang: SyntacticLanguage,
     fromBoxId: string,
     toBoxId: string,
     sideAnchors: readonly ResolvedAnchor[],
     index: CallSideIndex,
     scopes: BoxScopeResult,
 ): ArrowCallCheckResult {
-    const anchorFiles = new Set(sideAnchors.map((a) => a.file));
-    const fromScope = scopes.boxes.get(fromBoxId);
-    const toScope = scopes.boxes.get(toBoxId);
-    const relevantFiles = new Set<string>([...anchorFiles, ...(fromScope?.files ?? []), ...(toScope?.files ?? [])]);
+    const anchorFiles = new Set(sideAnchors.map((anchor) => anchor.file));
+    const limitHit = checkAnchorFileIntegrity(anchorFiles, lang, index);
+    if (limitHit) return uncheckedLimitResult(limitHit);
 
-    const limitHit = checkProviderLimits(relevantFiles, anchorFiles, 'rust', index);
-    if (limitHit) {
-        const msg = `${PROOF_DISPLAY['not-checked'].label}: ${limitHit.detail}`;
+    const callSitesById = new Map<string, Entity>();
+    for (const anchor of sideAnchors) {
+        for (const site of index.sitesByFile.get(anchor.file) ?? []) {
+            if (
+                site.provider === lang &&
+                site.subkind === 'call' &&
+                spansOverlapLines(site.location.line, spanEndLine(site.location), anchor.line, anchor.endLine)
+            ) {
+                callSitesById.set(site.id, site);
+            }
+        }
+    }
+
+    const callSites = [...callSitesById.values()];
+    const label = SYNTACTIC_LANGUAGE_LABELS[lang];
+    if (callSites.length === 0) {
+        const places = sideAnchors.map((anchor) => `${anchor.file}:${anchor.line}`).join(', ');
+        const detail = `no ${label} call sites at anchored lines (${places})`;
         return {
-            proof: { proof: 'not-checked', proofDetail: msg, reason: limitHit.reason },
-            findingLevel: 'warn',
-            findingMessage: msg,
+            proof: { proof: 'fault', proofDetail: detail, matchedSites: 0 },
+            findingLevel: 'fail',
+            findingMessage: `${PROOF_DISPLAY.fault.label}: ${detail}`,
         };
+    }
+
+    const toScope = scopes.boxes.get(toBoxId);
+    const refusals: Array<{ reason: string; detail: string }> = [];
+    let matched = 0;
+
+    for (const site of callSites) {
+        const calleeName = site.name?.trim() || site.text?.trim() || 'call';
+        const relations = (index.callRelationsByFile.get(site.location.file) ?? []).filter(
+            (relation) =>
+                relation.kind === 'calls' &&
+                relation.from === site.id &&
+                relation.provider === lang &&
+                relation.certainty === 'syntax',
+        );
+        if (relations.length === 0) {
+            refusals.push({ reason: 'unresolved', detail: `${calleeName} has no syntax call relation` });
+            continue;
+        }
+
+        for (const relation of relations) {
+            const reason = typeof relation.attrs?.reason === 'string' ? relation.attrs.reason : undefined;
+            const relationDetail = typeof relation.attrs?.detail === 'string' ? relation.attrs.detail : undefined;
+            if (relation.resolved && !relation.external && relation.to) {
+                const target = index.entitiesById.get(relation.to);
+                if (
+                    target &&
+                    toScope &&
+                    (entityOwnedByScope(target.id, toScope) ||
+                        (target.kind === 'module' && toScope.files.has(target.location.file)))
+                ) {
+                    matched++;
+                    continue;
+                }
+
+                const targetName =
+                    target?.qualifiedName ??
+                    target?.name ??
+                    (typeof relation.attrs?.targetQualifiedName === 'string'
+                        ? relation.attrs.targetQualifiedName
+                        : relation.to);
+                const targetFile =
+                    target?.location.file ??
+                    (typeof relation.attrs?.targetFile === 'string'
+                        ? relation.attrs.targetFile
+                        : 'an unavailable file');
+                refusals.push({
+                    reason: 'unresolved',
+                    detail: `${calleeName} resolves to ${targetName} in ${targetFile}, outside ${toBoxId}`,
+                });
+            } else if (relation.external) {
+                const externalReason = reason ?? 'external';
+                refusals.push({
+                    reason: externalReason,
+                    detail: relationDetail ?? `${calleeName} is external/${externalReason}`,
+                });
+            } else {
+                refusals.push({
+                    reason: reason ?? 'unresolved',
+                    detail: relationDetail ?? `${calleeName} could not be resolved`,
+                });
+            }
+        }
+    }
+
+    if (matched > 0) {
+        const detail = `${PROOF_DISPLAY[syntacticProofFor(lang)].label}: ${matched} syntactic call(s) matching ${toBoxId}`;
+        return {
+            proof: { proof: syntacticProofFor(lang), proofDetail: detail, matchedSites: matched },
+            findingLevel: 'pass',
+            findingMessage: detail,
+        };
+    }
+
+    const reasonPrecedence = [
+        'ambiguous',
+        'reassigned',
+        'conditional-import',
+        'star-import',
+        'unresolved',
+        'dynamic',
+        'external',
+        'builtin',
+        'dispatch',
+    ];
+    const bestReason =
+        reasonPrecedence.find((reason) => refusals.some((refusal) => refusal.reason === reason)) ??
+        refusals[0]?.reason ??
+        'unresolved';
+    const details = [
+        ...new Set(refusals.filter((refusal) => refusal.reason === bestReason).map((refusal) => refusal.detail)),
+    ];
+    const detailSummary = details.slice(0, 3).join('; ');
+    const more = details.length > 3 ? `; ${details.length - 3} more` : '';
+    const summary =
+        bestReason === 'dispatch'
+            ? lang === 'rust'
+                ? 'Rust method/closure dispatch cannot be statically resolved'
+                : 'Python method dispatch cannot be statically resolved'
+            : `${detailSummary}${more}`;
+    const detail = `${PROOF_DISPLAY['not-checked'].label}: ${summary}`;
+    return {
+        proof: { proof: 'not-checked', proofDetail: detail, reason: bestReason },
+        findingLevel: 'warn',
+        findingMessage: detail,
+    };
+}
+
+function formatLimitDetail(limitHit: AnchorLimitHit, treatNoProviderAsNotCollected = false): string {
+    const isNotCollected =
+        limitHit.limitKind === 'not-collected' || (treatNoProviderAsNotCollected && limitHit.reason === 'no-provider');
+    if (isNotCollected && !/not[- ]collected/iu.test(limitHit.detail)) {
+        return `not collected (${limitHit.detail})`;
+    }
+    return limitHit.detail;
+}
+
+function uncheckedLimitResult(limitHit: AnchorLimitHit, treatNoProviderAsNotCollected = false): ArrowCallCheckResult {
+    const msg = `${PROOF_DISPLAY['not-checked'].label}: ${formatLimitDetail(limitHit, treatNoProviderAsNotCollected)}`;
+    return {
+        proof: { proof: 'not-checked', proofDetail: msg, reason: limitHit.reason },
+        findingLevel: 'warn',
+        findingMessage: msg,
+    };
+}
+
+function matchesCalleeName(decl: Entity, callName: string): boolean {
+    if (!callName) return false;
+    if (decl.name === callName) return true;
+    if (decl.qualifiedName === undefined) return false;
+    return (
+        decl.qualifiedName === callName ||
+        decl.qualifiedName.endsWith(`.${callName}`) ||
+        decl.qualifiedName.endsWith(`::${callName}`)
+    );
+}
+
+function checkGenericTreeSitterCallArrow(
+    entry: LanguageEntry,
+    toBoxId: string,
+    sideAnchors: readonly ResolvedAnchor[],
+    index: CallSideIndex,
+    scopes: BoxScopeResult,
+): ArrowCallCheckResult {
+    const anchorFiles = new Set(sideAnchors.map((a) => a.file));
+    const limitHit = checkAnchorFileIntegrity(anchorFiles, entry.id, index);
+    if (limitHit) {
+        return uncheckedLimitResult(limitHit);
     }
 
     const callSites: Entity[] = [];
@@ -832,7 +959,7 @@ function checkRustCallArrow(
         const sites = index.sitesByFile.get(anchor.file) ?? [];
         for (const s of sites) {
             if (
-                s.provider === 'rust' &&
+                s.provider === entry.id &&
                 s.subkind === 'call' &&
                 spansOverlapLines(s.location.line, spanEndLine(s.location), anchor.line, anchor.endLine)
             ) {
@@ -842,7 +969,16 @@ function checkRustCallArrow(
     }
 
     if (callSites.length === 0) {
-        const detail = `no Rust call sites at anchored lines (${sideAnchors.map((a) => `${a.file}:${a.line}`).join(', ')})`;
+        const places = sideAnchors.map((a) => `${a.file}:${a.line}`).join(', ');
+        if (entry.bareCallsAmbiguous) {
+            const detail = `${PROOF_DISPLAY['not-checked'].label}: ${entry.displayName} bare calls without arguments are syntactically indistinguishable from identifiers (${places})`;
+            return {
+                proof: { proof: 'not-checked', proofDetail: detail, reason: 'bare-call-ambiguous' },
+                findingLevel: 'warn',
+                findingMessage: detail,
+            };
+        }
+        const detail = `no ${entry.displayName} call sites at anchored lines (${places})`;
         return {
             proof: { proof: 'fault', proofDetail: detail, matchedSites: 0 },
             findingLevel: 'fail',
@@ -850,45 +986,70 @@ function checkRustCallArrow(
         };
     }
 
-    let matched = 0;
-    let sawDispatch = false;
-    let sawUnresolved = false;
+    const toScope = scopes.boxes.get(toBoxId);
+    const matches: string[] = [];
+    const seenMatches = new Set<string>();
+    const observedNames: string[] = [];
+    const seenNames = new Set<string>();
+    const dynamicExpressions: string[] = [];
+    const seenDynamic = new Set<string>();
 
     for (const site of callSites) {
-        const callKind = site.attrs?.callKind;
-        if ((callKind === 'function' || callKind === 'macro') && site.text && site.text !== '<expr>') {
-            const res = resolveRustCallToBox(site, toBoxId, index, scopes);
-            if (res === 'matched') {
-                matched++;
-            } else {
-                sawUnresolved = true;
+        // Keep empty/whitespace site.name distinct from named calls so indexed/anonymous calls stay unresolved.
+        const callName = (site.name !== undefined ? site.name : site.text)?.trim() ?? '';
+        if (!callName) {
+            const expr = site.text?.trim();
+            if (expr && !seenDynamic.has(expr)) {
+                seenDynamic.add(expr);
+                dynamicExpressions.push(expr);
             }
-        } else if (callKind === 'method' || site.text === '<expr>') {
-            sawDispatch = true;
-        } else {
-            sawUnresolved = true;
+            continue;
+        }
+        if (!seenNames.has(callName)) {
+            seenNames.add(callName);
+            observedNames.push(callName);
+        }
+        if (!toScope) continue;
+        for (const file of toScope.files) {
+            for (const decl of index.declarationsByFile.get(file) ?? []) {
+                if (!entityOwnedByScope(decl.id, toScope)) continue;
+                if (!matchesCalleeName(decl, callName)) continue;
+                const dedupeKey = `${callName}\0${decl.id}`;
+                if (seenMatches.has(dedupeKey)) continue;
+                seenMatches.add(dedupeKey);
+                const symbolLabel = decl.qualifiedName ?? decl.name ?? callName;
+                matches.push(`${callName} -> ${symbolLabel} at ${decl.location.file}:${decl.location.line}`);
+            }
         }
     }
 
-    if (matched > 0) {
-        const detail = `${PROOF_DISPLAY['syntactic-rust'].label}: ${matched} syntactic call${matched === 1 ? '' : 's'} matching ${toBoxId}`;
+    // Generic tree-sitter matching stays name-only and never promotes to verified or syntactic proof.
+    if (matches.length > 0) {
+        const detail = `${PROOF_DISPLAY['not-checked'].label}: Name-only match (not verified): ${matches.join(', ')} (generic syntax cannot prove call target)`;
         return {
-            proof: { proof: 'syntactic-rust', proofDetail: detail, matchedSites: matched },
-            findingLevel: 'pass',
+            proof: { proof: 'not-checked', proofDetail: detail, reason: 'name-only' },
+            findingLevel: 'warn',
             findingMessage: detail,
         };
     }
 
-    const hasUnresolvedUse = [...anchorFiles].some((file) =>
-        (index.limitsByFile.get(file) ?? []).some((l) => l.kind === 'unresolved-use'),
-    );
-    const reason = sawDispatch && !sawUnresolved && !hasUnresolvedUse ? 'dispatch' : 'unresolved';
-    const detail =
-        reason === 'dispatch'
-            ? `${PROOF_DISPLAY['not-checked'].label}: Rust method/closure dispatch cannot be statically resolved`
-            : `${PROOF_DISPLAY['not-checked'].label}: Rust call target could not be uniquely resolved to ${toBoxId}`;
+    const targetFiles = new Set([...(toScope?.files ?? [])].filter((file) => fileMatchesLanguage(file, entry.id)));
+    const targetLimit = targetFiles.size > 0 ? checkProviderLimits(targetFiles, new Set(), entry.id, index) : undefined;
+    const limitSuffix = targetLimit ? `; ${targetLimit.detail}` : '';
+    if (observedNames.length === 0) {
+        const exprSummary =
+            dynamicExpressions.length > 0 ? dynamicExpressions.join(', ') : `${callSites.length} call site(s)`;
+        const detail = `${PROOF_DISPLAY['not-checked'].label}: dynamic/indexed ${entry.displayName} call expression [${exprSummary}] cannot be statically matched to ${toBoxId}${limitSuffix}`;
+        return {
+            proof: { proof: 'not-checked', proofDetail: detail, reason: 'unresolved' },
+            findingLevel: 'warn',
+            findingMessage: detail,
+        };
+    }
+    const sitesSummary = [...observedNames, ...dynamicExpressions].join(', ');
+    const detail = `${PROOF_DISPLAY['not-checked'].label}: observed ${entry.displayName} call(s) [${sitesSummary}], no matching declaration name in ${toBoxId} (generic syntax does not resolve imports/aliases)${limitSuffix}`;
     return {
-        proof: { proof: 'not-checked', proofDetail: detail, reason },
+        proof: { proof: 'not-checked', proofDetail: detail, reason: targetLimit?.reason ?? 'unresolved' },
         findingLevel: 'warn',
         findingMessage: detail,
     };
@@ -943,11 +1104,14 @@ export function checkPictureArrowCall(
     }
 
     const sideAnchors = arrowAnchors.filter((a) => a.side === index.side);
+    const anchorLanguages = sideAnchors
+        .map((a) => languageForPath(a.file))
+        .filter((entry): entry is LanguageEntry => entry !== undefined);
     const isWgsl =
-        sideAnchors.some((a) => a.file.endsWith('.wgsl')) ||
+        anchorLanguages.some((entry) => entry.collector === 'wgsl') ||
         (sideAnchors.length === 0 &&
-            ([...(fromScope?.files ?? [])].some((f) => f.endsWith('.wgsl')) ||
-                [...(toScope?.files ?? [])].some((f) => f.endsWith('.wgsl'))));
+            ([...(fromScope?.files ?? [])].some((f) => languageForPath(f)?.collector === 'wgsl') ||
+                [...(toScope?.files ?? [])].some((f) => languageForPath(f)?.collector === 'wgsl')));
 
     if (isWgsl) {
         const detail = 'WGSL call arrow not checked: no call-fact provider';
@@ -967,11 +1131,35 @@ export function checkPictureArrowCall(
         };
     }
 
-    if (sideAnchors.some((a) => a.file.endsWith('.rs'))) {
-        return checkRustCallArrow(fromBoxId, toBoxId, sideAnchors, index, scopes);
+    const syntacticLanguage = SYNTACTIC_LANGUAGES.find((language) =>
+        anchorLanguages.some((entry) => entry.id === language),
+    );
+    if (syntacticLanguage) {
+        return checkSyntacticCallArrow(syntacticLanguage, fromBoxId, toBoxId, sideAnchors, index, scopes);
     }
 
     const anchorFiles = new Set(sideAnchors.map((a) => a.file));
+    const treeSitterEntry = anchorLanguages.find(
+        (entry) => entry.collector === 'tree-sitter' && !SYNTACTIC_LANGUAGES.some((language) => language === entry.id),
+    );
+    if (treeSitterEntry) {
+        return checkGenericTreeSitterCallArrow(treeSitterEntry, toBoxId, sideAnchors, index, scopes);
+    }
+
+    const noneEntry = anchorLanguages.find((entry) => entry.collector === 'none');
+    if (noneEntry && !sideAnchors.some((a) => fileMatchesLanguage(a.file, 'typescript'))) {
+        const limitHit = checkAnchorFileIntegrity(anchorFiles, noneEntry.id, index);
+        if (limitHit) {
+            return uncheckedLimitResult(limitHit, true);
+        }
+        const detail = `${PROOF_DISPLAY['not-checked'].label}: not collected (${noneEntry.displayName} files exist but no grammar is installed)`;
+        return {
+            proof: { proof: 'not-checked', proofDetail: detail, reason: 'no-provider' },
+            findingLevel: 'warn',
+            findingMessage: detail,
+        };
+    }
+
     if (!sideAnchors.some((a) => fileMatchesLanguage(a.file, 'typescript'))) {
         const detail = `${PROOF_DISPLAY['not-checked'].label}: no call-fact provider for ${[...anchorFiles].join(', ')}`;
         return {
@@ -981,17 +1169,17 @@ export function checkPictureArrowCall(
         };
     }
 
-    const relevantFiles = new Set<string>([...anchorFiles, ...(fromScope?.files ?? []), ...(toScope?.files ?? [])]);
-
-    const limitHit = checkProviderLimits(relevantFiles, anchorFiles, 'typescript', index);
-    if (limitHit) {
-        const detail = `${PROOF_DISPLAY['not-checked'].label}: ${limitHit.detail}`;
+    const anchorLimit = checkAnchorFileIntegrity(anchorFiles, 'typescript', index);
+    if (anchorLimit) {
+        const detail = `${PROOF_DISPLAY['not-checked'].label}: ${anchorLimit.detail}`;
         return {
-            proof: { proof: 'not-checked', proofDetail: detail, reason: limitHit.reason },
+            proof: { proof: 'not-checked', proofDetail: detail, reason: anchorLimit.reason },
             findingLevel: 'warn',
             findingMessage: detail,
         };
     }
+
+    const relevantFiles = new Set<string>([...anchorFiles, ...(fromScope?.files ?? []), ...(toScope?.files ?? [])]);
 
     const overlappingCalls: Relation[] = [];
     for (const anchor of sideAnchors) {
@@ -1020,26 +1208,7 @@ export function checkPictureArrowCall(
         };
     }
 
-    if (overlappingCalls.some((rel) => !rel.resolved || hasIndirectCallbackReference(rel, toBoxId, index, scopes))) {
-        const detail = `${PROOF_DISPLAY['not-checked'].label}: unresolved call or indirect callback reference`;
-        return {
-            proof: { proof: 'not-checked', proofDetail: detail, reason: 'unresolved' },
-            findingLevel: 'warn',
-            findingMessage: detail,
-        };
-    }
-
-    const unresolvedLimit = hasFileUnresolvedLimit(anchorFiles, index);
-
     if (overlappingCalls.length === 0) {
-        if (unresolvedLimit) {
-            const detail = `${PROOF_DISPLAY['not-checked'].label}: ${unresolvedLimit.detail}`;
-            return {
-                proof: { proof: 'not-checked', proofDetail: detail, reason: 'unresolved' },
-                findingLevel: 'warn',
-                findingMessage: detail,
-            };
-        }
         const detail = `no call or construct sites at anchored lines (${sideAnchors.map((a) => `${a.file}:${a.line}`).join(', ')})`;
         return {
             proof: { proof: 'fault', proofDetail: detail, matchedSites: 0 },
@@ -1048,18 +1217,31 @@ export function checkPictureArrowCall(
         };
     }
 
-    const allConcreteOutside = overlappingCalls.every((rel) => isConcreteCallableOutsideToBox(rel, index));
-    if (!allConcreteOutside) {
-        const detail = `${PROOF_DISPLAY['not-checked'].label}: call targets non-concrete or dynamic dispatch outside ${toBoxId}`;
+    const unresolvedCall = overlappingCalls.some(
+        (rel) => !rel.resolved || hasIndirectCallbackReference(rel, toBoxId, index, scopes),
+    );
+    if (!unresolvedCall && overlappingCalls.every((rel) => isConcreteCallableOutsideToBox(rel, index))) {
+        const detail = `anchored call(s) resolve to concrete targets outside ${toBoxId}`;
         return {
-            proof: { proof: 'not-checked', proofDetail: detail, reason: 'dispatch' },
+            proof: { proof: 'fault', proofDetail: detail, matchedSites: 0 },
+            findingLevel: 'fail',
+            findingMessage: `${PROOF_DISPLAY.fault.label}: ${detail}`,
+        };
+    }
+
+    const limitHit = checkProviderLimits(relevantFiles, anchorFiles, 'typescript', index);
+    if (limitHit) {
+        const detail = `${PROOF_DISPLAY['not-checked'].label}: ${limitHit.detail}`;
+        return {
+            proof: { proof: 'not-checked', proofDetail: detail, reason: limitHit.reason },
             findingLevel: 'warn',
             findingMessage: detail,
         };
     }
 
-    if (unresolvedLimit) {
-        const detail = `${PROOF_DISPLAY['not-checked'].label}: ${unresolvedLimit.detail}`;
+    const unresolvedLimit = hasFileUnresolvedLimit(anchorFiles, index);
+    if (unresolvedCall || unresolvedLimit) {
+        const detail = `${PROOF_DISPLAY['not-checked'].label}: ${unresolvedCall ? 'unresolved call or indirect callback reference' : unresolvedLimit!.detail}`;
         return {
             proof: { proof: 'not-checked', proofDetail: detail, reason: 'unresolved' },
             findingLevel: 'warn',
@@ -1067,11 +1249,168 @@ export function checkPictureArrowCall(
         };
     }
 
-    const detail = `anchored call(s) resolve to concrete targets outside ${toBoxId}`;
+    const detail = `${PROOF_DISPLAY['not-checked'].label}: call targets non-concrete or dynamic dispatch outside ${toBoxId}`;
     return {
-        proof: { proof: 'fault', proofDetail: detail, matchedSites: 0 },
-        findingLevel: 'fail',
-        findingMessage: `${PROOF_DISPLAY.fault.label}: ${detail}`,
+        proof: { proof: 'not-checked', proofDetail: detail, reason: 'dispatch' },
+        findingLevel: 'warn',
+        findingMessage: detail,
+    };
+}
+
+/** Verify a render arrow against compiler-resolved JSX component relations. */
+export function checkPictureArrowRender(
+    arrow: ReportElementSpec,
+    fromBoxId: string,
+    toBoxId: string,
+    arrowAnchors: readonly ResolvedAnchor[],
+    index: CallSideIndex,
+    scopes: BoxScopeResult,
+): ArrowCallCheckResult {
+    if (arrow.kind !== 'render') {
+        const detail = `${PROOF_DISPLAY['not-checked'].label}: unbacked ${arrow.kind ?? 'non-render'} arrow`;
+        return {
+            proof: { proof: 'not-checked', proofDetail: detail, reason: 'unbacked' },
+            findingLevel: 'warn',
+            findingMessage: detail,
+        };
+    }
+
+    const fromScope = scopes.boxes.get(fromBoxId);
+    const toScope = scopes.boxes.get(toBoxId);
+    if (
+        scopes.overlappingBoxes.has(fromBoxId) ||
+        scopes.overlappingBoxes.has(toBoxId) ||
+        fromScope?.overlapping ||
+        toScope?.overlapping
+    ) {
+        const detail = `${PROOF_DISPLAY['not-checked'].label}: ambiguous overlapping box scope on ${fromBoxId} -> ${toBoxId}`;
+        return {
+            proof: { proof: 'not-checked', proofDetail: detail, reason: 'ambiguous-scope' },
+            findingLevel: 'warn',
+            findingMessage: detail,
+        };
+    }
+
+    const sideAnchors = arrowAnchors.filter((a) => a.side === index.side);
+    const isWgsl =
+        sideAnchors.some((a) => a.file.endsWith('.wgsl')) ||
+        (sideAnchors.length === 0 &&
+            ([...(fromScope?.files ?? [])].some((f) => f.endsWith('.wgsl')) ||
+                [...(toScope?.files ?? [])].some((f) => f.endsWith('.wgsl'))));
+    if (isWgsl) {
+        const detail = 'WGSL render arrow not checked: no JSX fact provider';
+        return {
+            proof: { proof: 'not-checked', proofDetail: detail, reason: 'no call-fact provider' },
+            findingLevel: 'warn',
+            findingMessage: detail,
+        };
+    }
+
+    if (sideAnchors.length === 0) {
+        const detail = `${PROOF_DISPLAY['not-checked'].label}: no anchor at ${index.side}`;
+        return {
+            proof: { proof: 'not-checked', proofDetail: detail, reason: 'unanchored' },
+            findingLevel: 'warn',
+            findingMessage: detail,
+        };
+    }
+
+    const anchorFiles = new Set(sideAnchors.map((a) => a.file));
+    if (sideAnchors.some((a) => !fileMatchesLanguage(a.file, 'typescript'))) {
+        const detail = `${PROOF_DISPLAY['not-checked'].label}: no JSX fact provider for ${[...anchorFiles].join(', ')}`;
+        return {
+            proof: { proof: 'not-checked', proofDetail: detail, reason: 'no-provider' },
+            findingLevel: 'warn',
+            findingMessage: detail,
+        };
+    }
+
+    const anchorLimit = checkAnchorFileIntegrity(anchorFiles, 'typescript', index);
+    if (anchorLimit) {
+        const detail = `${PROOF_DISPLAY['not-checked'].label}: ${anchorLimit.detail}`;
+        return {
+            proof: { proof: 'not-checked', proofDetail: detail, reason: anchorLimit.reason },
+            findingLevel: 'warn',
+            findingMessage: detail,
+        };
+    }
+
+    const relevantFiles = new Set<string>([...anchorFiles, ...(fromScope?.files ?? []), ...(toScope?.files ?? [])]);
+    const overlappingRenders: Relation[] = [];
+    for (const anchor of sideAnchors) {
+        const fileRenders = (index.renderRelationsByFile.get(anchor.file) ?? []).filter(
+            (rel) =>
+                rel.provider === 'typescript' &&
+                spansOverlapLines(rel.location.line, spanEndLine(rel.location), anchor.line, anchor.endLine),
+        );
+        overlappingRenders.push(
+            ...(fromScope ? fileRenders.filter((rel) => entityOwnedByScope(rel.from, fromScope)) : fileRenders),
+        );
+    }
+
+    const matchedRenders = overlappingRenders.filter(
+        (rel) => rel.resolved && rel.certainty === 'compiler' && targetMatchesBox(rel, toBoxId, index, scopes),
+    );
+    if (matchedRenders.length > 0) {
+        const renderCount = `${matchedRenders.length} ${matchedRenders.length === 1 ? 'render' : 'renders'}`;
+        const detail = `${PROOF_DISPLAY['verified-ts'].label}: ${renderCount} of ${toBoxId}`;
+        return {
+            proof: { proof: 'verified-ts', proofDetail: detail, matchedSites: matchedRenders.length },
+            findingLevel: 'pass',
+            findingMessage: detail,
+        };
+    }
+
+    if (overlappingRenders.length === 0) {
+        const anchoredLines = sideAnchors.map((a) => `${a.file}:${a.line}`).join(', ');
+        const detail = `no JSX component sites at anchored lines (${anchoredLines})`;
+        return {
+            proof: { proof: 'fault', proofDetail: detail, matchedSites: 0 },
+            findingLevel: 'fail',
+            findingMessage: `${PROOF_DISPLAY.fault.label}: ${detail}`,
+        };
+    }
+
+    const unresolvedRender = overlappingRenders.some(
+        (rel) => !rel.resolved || hasIndirectCallbackReference(rel, toBoxId, index, scopes, rel),
+    );
+    if (!unresolvedRender && overlappingRenders.every((rel) => isConcreteCallableOutsideToBox(rel, index))) {
+        const detail = `anchored JSX render(s) resolve to concrete targets outside ${toBoxId}`;
+        return {
+            proof: { proof: 'fault', proofDetail: detail, matchedSites: 0 },
+            findingLevel: 'fail',
+            findingMessage: `${PROOF_DISPLAY.fault.label}: ${detail}`,
+        };
+    }
+
+    const limitHit = checkProviderLimits(relevantFiles, anchorFiles, 'typescript', index);
+    if (limitHit) {
+        const detail = `${PROOF_DISPLAY['not-checked'].label}: ${limitHit.detail}`;
+        return {
+            proof: { proof: 'not-checked', proofDetail: detail, reason: limitHit.reason },
+            findingLevel: 'warn',
+            findingMessage: detail,
+        };
+    }
+
+    const unresolvedLimit = hasFileUnresolvedLimit(anchorFiles, index);
+    if (unresolvedRender || unresolvedLimit) {
+        const unresolvedDetail = unresolvedRender
+            ? 'unresolved render or indirect callback reference'
+            : unresolvedLimit!.detail;
+        const detail = `${PROOF_DISPLAY['not-checked'].label}: ${unresolvedDetail}`;
+        return {
+            proof: { proof: 'not-checked', proofDetail: detail, reason: 'unresolved' },
+            findingLevel: 'warn',
+            findingMessage: detail,
+        };
+    }
+
+    const detail = `${PROOF_DISPLAY['not-checked'].label}: render targets non-concrete or dynamic dispatch outside ${toBoxId}`;
+    return {
+        proof: { proof: 'not-checked', proofDetail: detail, reason: 'dispatch' },
+        findingLevel: 'warn',
+        findingMessage: detail,
     };
 }
 
@@ -1143,6 +1482,10 @@ export function checkPictureArrowReturn(
         );
     }
 
+    const anchorLimit = checkAnchorFileIntegrity(anchorFiles, 'typescript', index);
+    if (anchorLimit)
+        return unchecked(anchorLimit.reason, `${PROOF_DISPLAY['not-checked'].label}: ${anchorLimit.detail}`);
+
     const toSideAnchors = toScope
         ? sideAnchors.filter(
               (a) =>
@@ -1154,11 +1497,6 @@ export function checkPictureArrowReturn(
     }
 
     const toAnchorFiles = new Set(toSideAnchors.map((a) => a.file));
-    const relevantFiles = new Set<string>([...toAnchorFiles, ...(fromScope?.files ?? []), ...(toScope?.files ?? [])]);
-    const limitHit = checkProviderLimits(relevantFiles, toAnchorFiles, 'typescript', index);
-    if (limitHit) {
-        return unchecked(limitHit.reason, `${PROOF_DISPLAY['not-checked'].label}: ${limitHit.detail}`);
-    }
 
     const overlappingCalls: Relation[] = [];
     const seenRelationKeys = new Set<string>();
@@ -1186,38 +1524,51 @@ export function checkPictureArrowReturn(
     const matchedCalls = overlappingCalls.filter(
         (rel) => rel.resolved && rel.certainty === 'compiler' && targetMatchesBox(rel, fromBoxId, index, scopes),
     );
+
+    const unresolvedCall = overlappingCalls.some(
+        (rel) => !rel.resolved || hasIndirectCallbackReference(rel, fromBoxId, index, scopes),
+    );
+    if (matchedCalls.length === 0 && overlappingCalls.length > 0) {
+        if (!unresolvedCall && overlappingCalls.every((rel) => isConcreteCallableOutsideToBox(rel, index))) {
+            const detail = `anchored call(s) resolve to concrete targets outside ${fromBoxId}`;
+            return {
+                proof: { proof: 'fault', proofDetail: detail, matchedSites: 0 },
+                findingLevel: 'fail',
+                findingMessage: `${PROOF_DISPLAY.fault.label}: ${detail}`,
+            };
+        }
+    }
+
     if (matchedCalls.length === 0) {
-        if (
-            overlappingCalls.some((rel) => !rel.resolved || hasIndirectCallbackReference(rel, fromBoxId, index, scopes))
-        ) {
-            return unchecked(
-                'unresolved',
-                `${PROOF_DISPLAY['not-checked'].label}: unresolved call or indirect callback reference`,
-            );
-        }
-        const unresolvedLimit = hasFileUnresolvedLimit(toAnchorFiles, index);
-        if (unresolvedLimit) {
-            return unchecked('unresolved', `${PROOF_DISPLAY['not-checked'].label}: ${unresolvedLimit.detail}`);
-        }
         if (overlappingCalls.length === 0) {
             return unchecked(
                 'no-receipt-call',
                 `${PROOF_DISPLAY['not-checked'].label}: no call to ${fromBoxId} at anchored ${toBoxId} lines`,
             );
         }
-        const allConcreteOutside = overlappingCalls.every((rel) => isConcreteCallableOutsideToBox(rel, index));
-        if (!allConcreteOutside) {
+        if (unresolvedCall) {
             return unchecked(
-                'dispatch',
-                `${PROOF_DISPLAY['not-checked'].label}: call targets non-concrete or dynamic dispatch outside ${fromBoxId}`,
+                'unresolved',
+                `${PROOF_DISPLAY['not-checked'].label}: unresolved call or indirect callback reference`,
             );
         }
-        const detail = `anchored call(s) resolve to concrete targets outside ${fromBoxId}`;
-        return {
-            proof: { proof: 'fault', proofDetail: detail, matchedSites: 0 },
-            findingLevel: 'fail',
-            findingMessage: `${PROOF_DISPLAY.fault.label}: ${detail}`,
-        };
+        const relevantFiles = new Set<string>([
+            ...toAnchorFiles,
+            ...(fromScope?.files ?? []),
+            ...(toScope?.files ?? []),
+        ]);
+        const limitHit = checkProviderLimits(relevantFiles, toAnchorFiles, 'typescript', index);
+        if (limitHit) {
+            return unchecked(limitHit.reason, `${PROOF_DISPLAY['not-checked'].label}: ${limitHit.detail}`);
+        }
+        const unresolvedLimit = hasFileUnresolvedLimit(toAnchorFiles, index);
+        if (unresolvedLimit) {
+            return unchecked('unresolved', `${PROOF_DISPLAY['not-checked'].label}: ${unresolvedLimit.detail}`);
+        }
+        return unchecked(
+            'dispatch',
+            `${PROOF_DISPLAY['not-checked'].label}: call targets non-concrete or dynamic dispatch outside ${fromBoxId}`,
+        );
     }
 
     if (!checkTsReturnReceipt) {

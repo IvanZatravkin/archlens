@@ -19,6 +19,9 @@ const MAX_TEXT_W = 160;
  */
 const MAX_ROW_W = 1100;
 const ROW_GAP = 28;
+const MAX_MULTI_ROW_ASPECT = 2.0;
+const MAX_SINGLE_ROW_ASPECT = 4.5;
+const MIN_FRAME_ASPECT = 0.45;
 
 type ElkEdges = NonNullable<ElkNode['edges']>;
 
@@ -89,6 +92,7 @@ interface RowGeometry {
 interface LaidRow {
     out: ElkNode;
     geometry: RowGeometry;
+    steps: FrameStepModel[];
 }
 
 function rowGeometry(frame: ReportFrame, steps: FrameStepModel[]): RowGeometry {
@@ -216,9 +220,52 @@ function rowGraph(geometry: RowGeometry): ElkNode {
 async function layoutRows(frame: ReportFrame, steps: FrameStepModel[]): Promise<LaidRow[]> {
     const geometry = rowGeometry(frame, steps);
     const out = await new ELK().layout(rowGraph(geometry));
-    if ((out.width ?? 0) <= MAX_ROW_W || steps.length < 2) return [{ out, geometry }];
+    if ((out.width ?? 0) <= MAX_ROW_W || steps.length < 2) return [{ out, geometry, steps }];
     const half = Math.ceil(steps.length / 2);
     return [...(await layoutRows(frame, steps.slice(0, half))), ...(await layoutRows(frame, steps.slice(half)))];
+}
+
+function measureRows(rows: readonly LaidRow[]): { W: number; H: number } {
+    const W = Math.ceil(Math.max(...rows.map((row) => row.out.width ?? 0), 300));
+    const totalH = rows.reduce((sum, row) => sum + (row.out.height ?? 0) + ROW_GAP, 0) - ROW_GAP;
+    const H = Math.ceil(Math.max(totalH, 160));
+    return { W, H };
+}
+
+/**
+ * Splits the widest multi-step row whenever a frame layout exceeds the visual audit's aspect ratio
+ * ceiling (`4.5:1` for one row, `2.0:1` for multi-row) without letting it become narrower than `0.45:1`.
+ */
+async function wrapRowsWithinAspectLimit(frame: ReportFrame, initialRows: LaidRow[]): Promise<LaidRow[]> {
+    const rows = [...initialRows];
+    for (;;) {
+        const { W, H } = measureRows(rows);
+        const limit = rows.length <= 1 ? MAX_SINGLE_ROW_ASPECT : MAX_MULTI_ROW_ASPECT;
+        if (W / H <= limit) break;
+        let widestIdx = -1;
+        let widestW = -1;
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i]!;
+            if (row.steps.length < 2) continue;
+            const w = row.out.width ?? 0;
+            if (w > widestW) {
+                widestW = w;
+                widestIdx = i;
+            }
+        }
+        if (widestIdx < 0) break;
+        const target = rows[widestIdx]!;
+        const half = Math.ceil(target.steps.length / 2);
+        const split = [
+            ...(await layoutRows(frame, target.steps.slice(0, half))),
+            ...(await layoutRows(frame, target.steps.slice(half))),
+        ];
+        const candidate = [...rows.slice(0, widestIdx), ...split, ...rows.slice(widestIdx + 1)];
+        const nextSize = measureRows(candidate);
+        if (nextSize.W / nextSize.H < MIN_FRAME_ASPECT) break;
+        rows.splice(widestIdx, 1, ...split);
+    }
+    return rows;
 }
 
 function renderRow(row: LaidRow, y: number): string {
@@ -302,15 +349,14 @@ function renderRow(row: LaidRow, y: number): string {
 
 /** Lays an ordered `frame:` graph out as left-to-right rows of ELK layered steps; returns inline SVG. */
 export async function frameSvg(frame: ReportFrame): Promise<string> {
-    const rows = await layoutRows(frame, frame.steps);
+    const rows = await wrapRowsWithinAspectLimit(frame, await layoutRows(frame, frame.steps));
     let y = 0;
     const body = rows.map((row) => {
         const svg = renderRow(row, y);
         y += (row.out.height ?? 0) + ROW_GAP;
         return svg;
     });
-    const W = Math.ceil(Math.max(...rows.map((row) => row.out.width ?? 0), 300));
-    const H = Math.ceil(Math.max(y - ROW_GAP, 160));
+    const { W, H } = measureRows(rows);
 
     const defs = [
         `<marker id="frame-tip-write" class="f-write" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="tip" d="M0,0L10,5L0,10z"/></marker>`,

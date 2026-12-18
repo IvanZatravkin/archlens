@@ -529,3 +529,63 @@ test('collects custom execution snapshot and fails closed when captured TypeScri
 
     assert.throws(() => executionEngineExtension().query.collect({}), /captured TypeScript collection/);
 });
+
+test('execution extension indexed base-entity lookup handles 5,000 entities without quadratic slowdown', () => {
+    const procedures = [];
+    const canonicalEntities = [];
+    for (let i = 0; i < 500; i++) {
+        const file = `src/exec_${i}.ts`;
+        canonicalEntities.push({
+            id: `mod:${i}`,
+            kind: 'module',
+            subkind: 'production',
+            qualifiedName: file,
+            location: location(file, 1),
+            provider: 'typescript',
+            certainty: 'syntax',
+        });
+        for (let j = 0; j < 9; j++) {
+            const name = `run_${i}_${j}`;
+            const symId = `${file}#function:${name}`;
+            const line = j * 3 + 1;
+            canonicalEntities.push({
+                id: `decl:${i}:${j}`,
+                kind: 'declaration',
+                subkind: 'function',
+                name,
+                qualifiedName: name,
+                location: location(file, line),
+                provider: 'typescript',
+                certainty: 'compiler',
+            });
+            procedures.push({
+                id: symId,
+                symbolId: symId,
+                name,
+                file,
+                kind: 'callable',
+                location: location(file, line),
+            });
+        }
+    }
+    const started = performance.now();
+    const { output } = normalise(
+        {
+            contexts: [],
+            procedures,
+            reachable: [],
+            bindings: [],
+            events: [],
+            messages: [],
+            gaps: [],
+            complete: true,
+            converged: true,
+            passes: 1,
+        },
+        canonicalEntities,
+    );
+    const elapsedMs = performance.now() - started;
+    assert.equal(output.limits.length, 0);
+    assert.equal(output.entities.filter((e) => e.subkind === 'archlens.execution.procedure').length, 4500);
+    assert.ok(elapsedMs < 1000, `expected sub-linear normalisation under 1000ms, got ${elapsedMs.toFixed(1)}ms`);
+});

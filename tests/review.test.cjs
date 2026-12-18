@@ -242,7 +242,9 @@ test('CLI emits all-file views and refuses overwriting results', (t) => {
     write('README.md', '# Updated');
     g('add', '-A');
     g('commit', '-qm', 'b');
-    const out = path.join(dir, 'report'),
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-review-out-'));
+    t.after(() => fs.rmSync(outDir, { recursive: true, force: true }));
+    const out = path.join(outDir, 'report'),
         cli = path.resolve(__dirname, '../dist/cli/review.js'),
         args = [cli, '--repo', dir, '--base', baseSha, '--out', out];
     cp.execFileSync(process.execPath, args, { stdio: 'pipe' });

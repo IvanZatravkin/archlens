@@ -51,6 +51,14 @@ export const defaultTests = [
 ];
 export const defaultGenerated = ['**/*.generated.*', '**/generated/**', '**/__generated__/**'];
 export const defaultExclude = ['**/node_modules/**', '**/.git/**', '**/dist/**', '**/build/**', '**/coverage/**'];
+export const pathExcluded = (file: string, config?: { exclude?: string[] }): boolean =>
+    matches(file, [...defaultExclude, ...(config?.exclude ?? [])]);
+export const pathSelected = (file: string, config?: { include?: string[]; exclude?: string[] }): boolean => {
+    if (pathExcluded(file, config)) return false;
+    if (!config?.include?.length) return true;
+    if (isConfig(file) || file === 'Cargo.toml' || file.endsWith('/Cargo.toml')) return true;
+    return matches(file, config.include);
+};
 export function assertPath(p: string): void {
     if (
         !p ||

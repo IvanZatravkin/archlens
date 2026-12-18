@@ -2,7 +2,10 @@ import { formatScenarioSummary } from './frame';
 import { lineLimit as changedFileLineLimit } from './facts';
 import {
     PROOF_DISPLAY,
+    SYNTACTIC_LANGUAGES,
+    SYNTACTIC_LANGUAGE_LABELS,
     feedbackLabel,
+    syntacticProofFor,
     type ArrowProofModel,
     type CodeSnippet,
     type FrameAccessModel,
@@ -18,6 +21,7 @@ import {
     type ReportOutcomeCell,
     type ReportTypeModel,
     type ResolvedPortTypeDef,
+    type StrictArrowCounts,
 } from './model';
 import { renderFooterText, summarizeReportProofs } from './report-footer';
 import { formatDuration } from './time-picture';
@@ -47,13 +51,27 @@ function formatOutcomeTextSource(cell: ReportOutcomeCell): string {
 export function renderFindingsText(findings: ReportFinding[]): string {
     const fails = findings.filter((f) => f.level === 'fail').length;
     const warns = findings.filter((f) => f.level === 'warn').length;
+    const unknowns = findings.filter((f) => f.level === 'unknown');
+    const ordinary = findings.filter((f) => f.level !== 'unknown');
+    const checks = findings.filter((f) => f.level === 'pass' || f.level === 'fail').length;
     return [
-        ...findings.map((f) => `${f.level.toUpperCase().padEnd(4)} ${f.what}: ${f.message}`),
+        ...ordinary.map((f) => `${f.level.toUpperCase().padEnd(4)} ${f.what}: ${f.message}`),
+        ...(unknowns.length ? ['', 'UNKNOWN', ...unknowns.map((f) => `UNKNOWN ${f.what}: ${f.message}`)] : []),
         '',
-        fails
-            ? `FAIL: ${fails} failing, ${warns} warnings`
-            : `PASS: ${findings.length - warns} checks, ${warns} warnings`,
+        fails || unknowns.length
+            ? `FAIL: ${fails} failing, ${warns} warnings${unknowns.length ? `, ${unknowns.length} unknown` : ''}`
+            : `PASS: ${checks} checks, ${warns} warnings`,
     ].join('\n');
+}
+
+/** The verified and per-language syntactic arrow counts, one per line, for `check --strict` console output. */
+export function formatStrictArrowSummary(counts: StrictArrowCounts): string {
+    const out = [`Arrows: ${counts.verified} verified`];
+    for (const lang of SYNTACTIC_LANGUAGES) {
+        const count = counts.syntactic[lang] ?? 0;
+        out.push(`${count} syntactic (${SYNTACTIC_LANGUAGE_LABELS[lang]})`);
+    }
+    return out.join('\n');
 }
 
 function formatSnippetBase(s: CodeSnippet, single: boolean): string {
@@ -927,6 +945,7 @@ export function renderReportTextWithLedger(model: ReportModel): { text: string; 
 
     const summary = summarizeReportProofs(model);
     emitRaw('');
+    const strict = 'strict' in model && model.strict === true;
     for (const line of renderFooterText(summary, {
         baseRevision: model.baseRevision,
         headRevision: model.headRevision,
@@ -934,6 +953,12 @@ export function renderReportTextWithLedger(model: ReportModel): { text: string; 
         previewFaults: model.previewFaults,
     })) {
         emit('footer', line);
+        if (strict && line.startsWith('  arrows (')) {
+            for (const lang of SYNTACTIC_LANGUAGES) {
+                const count = summary.arrows[syntacticProofFor(lang)];
+                emit(`footer:syntactic-${lang}`, `  ${count} syntactic (${SYNTACTIC_LANGUAGE_LABELS[lang]})`);
+            }
+        }
     }
 
     const drops = verifyEmittedReportLedger(model, ledger);

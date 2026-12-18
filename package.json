@@ -1,6 +1,6 @@
 {
     "name": "arch-lens",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "private": true,
     "description": "Agents use ArchLens to write explanations of a project or a change that are tied to the code and checked against it, so people and agents can judge it; automatic diffs are one input, not the product.",
     "license": "MIT",
@@ -61,14 +61,14 @@
         "test:browser:current": "python3 scripts/cluster-browser-tests.py && python3 scripts/atlas-browser-tests.py && python3 scripts/navigation-browser-tests.py && python3 scripts/execution-browser-tests.py && python3 scripts/unified-flow-browser-tests.py && python3 scripts/review-images-browser-tests.py && python3 scripts/change-view-browser-tests.py && python3 scripts/report-browser-tests.py && python3 scripts/browser-probes-tests.py && python3 scripts/serve-browser-tests.py"
     },
     "dependencies": {
-        "arch-engine": "file:.staging/arch-engine-0.1.0.tgz",
+        "arch-engine": "file:.staging/arch-engine-0.2.0.tgz",
         "@resvg/resvg-js": "2.6.2",
         "diff": "9.0.0",
         "elkjs": "0.12.0",
         "highlight.js": "11.10.0",
         "minimatch": "10.2.6",
         "toml-eslint-parser": "1.0.3",
-        "web-tree-sitter": "^0.27.2",
+        "web-tree-sitter": "0.27.2",
         "yaml": "2.9.1"
     },
     "devDependencies": {

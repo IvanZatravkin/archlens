@@ -2,7 +2,7 @@ import { parse as parseYaml } from 'yaml';
 import { FRAME_ACCESS_MODES, FRAME_LOAD_OPS } from '../connectors/model';
 import { validateDiagramConfig } from '../diagram/config';
 import { validateExecutionConfig } from '../execution/config';
-import { Config, EdgeKind, FrameConfig, WgslConfig } from './model';
+import { ChannelConfig, ChannelEndpointConfig, Config, EdgeKind, FrameConfig, WgslConfig } from './model';
 import { assertPath } from './util';
 import {
     asObject,
@@ -103,6 +103,56 @@ function validateFrameConfig(value: unknown): FrameConfig {
     }
     return obj as FrameConfig;
 }
+
+function validateChannelEndpointConfig(value: unknown, where: string): ChannelEndpointConfig {
+    const obj = asObject(value, where);
+    assertAllowedKeys(obj, ['scope', 'call', 'keyArg', 'keyProp'], where);
+    const scope =
+        typeof obj.scope === 'string'
+            ? [assertNonEmptyString(obj.scope, `${where}.scope`)]
+            : assertStringArray(obj.scope, `${where}.scope`);
+    if (scope.length === 0) throw new Error(`${where}.scope must contain at least one nonempty string`);
+    const call = assertNonEmptyString(obj.call, `${where}.call`);
+    if (!/^[A-Za-z_$][\w$]*$/.test(call)) throw new Error(`${where}.call must be a valid identifier`);
+    if (!Number.isSafeInteger(obj.keyArg) || Number(obj.keyArg) < 0 || Number(obj.keyArg) > 32) {
+        throw new Error(`${where}.keyArg must be a safe integer from 0 to 32`);
+    }
+    let keyProp: string | undefined;
+    if (obj.keyProp !== undefined) {
+        keyProp = assertNonEmptyString(obj.keyProp, `${where}.keyProp`);
+        if (!/^[A-Za-z_$][\w$]*$/.test(keyProp)) {
+            throw new Error(`${where}.keyProp must be a valid identifier`);
+        }
+    }
+    return { scope, call, keyArg: Number(obj.keyArg), ...(keyProp !== undefined ? { keyProp } : {}) };
+}
+
+function validateChannelsConfig(value: unknown): ChannelConfig[] {
+    if (!Array.isArray(value) || value.length > 64) {
+        throw new Error('channels must be an array of at most 64 entries');
+    }
+    const ids = new Set<string>();
+    return value.map((raw, index) => {
+        const where = `channels[${index}]`;
+        const entry = asObject(raw, where);
+        assertAllowedKeys(entry, ['id', 'label', 'send', 'receive'], where);
+        const id = assertNonEmptyString(entry.id, `${where}.id`);
+        if (!/^[a-z][a-z0-9-]{0,63}$/.test(id) || id === 'message' || id === 'transfer') {
+            throw new Error(`${where}.id must be a channel id other than message or transfer`);
+        }
+        if (ids.has(id)) throw new Error(`Duplicate channel id: ${id}`);
+        ids.add(id);
+        const label = assertOptionalString(entry.label, `${where}.label`);
+        if (label !== undefined && label.length > 80) throw new Error(`${where}.label exceeds 80 characters`);
+        return {
+            id,
+            ...(label !== undefined ? { label } : {}),
+            send: validateChannelEndpointConfig(entry.send, `${where}.send`),
+            receive: validateChannelEndpointConfig(entry.receive, `${where}.receive`),
+        };
+    });
+}
+
 /** Parse data-only configuration; reject typos rather than silently disabling checks. */
 export function validateConfig(value: unknown): Config {
     if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -110,6 +160,7 @@ export function validateConfig(value: unknown): Config {
     const data = value as Record<string, unknown>;
     const keys = new Set([
         'project',
+        'include',
         'exclude',
         'generated',
         'tests',
@@ -121,13 +172,14 @@ export function validateConfig(value: unknown): Config {
         'diagrams',
         'frame',
         'wgsl',
+        'channels',
     ]);
     for (const key of Object.keys(data)) if (!keys.has(key)) throw new Error(`Unknown configuration key: ${key}`);
     if (data.project !== undefined) {
         if (typeof data.project !== 'string') throw new Error('project must be a repository-relative string');
         assertPath(data.project);
     }
-    for (const key of ['exclude', 'generated', 'tests']) {
+    for (const key of ['include', 'exclude', 'generated', 'tests']) {
         const patterns = data[key];
         if (
             patterns !== undefined &&
@@ -176,6 +228,7 @@ export function validateConfig(value: unknown): Config {
     if (data.diagrams !== undefined) validateDiagramConfig(data.diagrams);
     if (data.frame !== undefined) validateFrameConfig(data.frame);
     if (data.wgsl !== undefined) validateWgslConfig(data.wgsl);
+    if (data.channels !== undefined) data.channels = validateChannelsConfig(data.channels);
     return data as Config;
 }
 

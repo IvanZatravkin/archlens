@@ -33,10 +33,11 @@ export function parseAnchorString(raw: string, hasSourceFile: (path: string) => 
         const endLine = m[3] ? Number(m[3]) : undefined;
         return { label: raw, file: m[1], line, ...(endLine !== undefined && endLine >= line ? { endLine } : {}) };
     }
+    // Bundled into browser viewers, so this stays free of arch-engine/engine; hasSourceFile and '/' cover captured/nested files.
     const isFile =
         hasSourceFile(raw) ||
         raw.includes('/') ||
-        /\.(?:[cm]?[tj]sx?|py|rs|go|md|json|ya?ml|css|html|txt|sh)$/i.test(raw);
+        /\.(?:[cm]?[tj]sx?|py|rs|go|rb|wgsl|md|json|ya?ml|css|html|txt|sh)$/i.test(raw);
     return isFile ? { label: raw, file: raw } : { label: raw, symbol: raw };
 }
 
@@ -73,7 +74,7 @@ export function resolveSymbolNode(
     side: FlowSide,
     symbol: string,
     file?: string,
-): { ok: true; node: NodeDelta } | { ok: false; reason: string } {
+): { ok: true; node: NodeDelta } | { ok: false; kind: 'not-found' | 'ambiguous'; reason: string } {
     const onSide = nodes.filter((n) => {
         const s = sideNode(n, side);
         return !!s && n.kind !== 'package' && n.kind !== 'unresolved' && (!file || s.file === file || n.file === file);
@@ -84,11 +85,13 @@ export function resolveSymbolNode(
         return s.qualifiedName === symbol || s.name === symbol || n.id.endsWith(`#${symbol}`);
     });
     const pool = exactId.length ? exactId : byQual;
-    if (!pool.length) return { ok: false, reason: `Symbol "${symbol}" not found on ${side} revision` };
+    if (!pool.length)
+        return { ok: false, kind: 'not-found', reason: `Symbol "${symbol}" not found on ${side} revision` };
     const files = new Set(pool.map((n) => sideNode(n, side)!.file));
     if (files.size > 1) {
         return {
             ok: false,
+            kind: 'ambiguous',
             reason: `Ambiguous symbol "${symbol}" across multiple files on ${side} revision (${[...files].join(', ')})`,
         };
     }

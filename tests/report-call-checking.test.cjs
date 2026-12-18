@@ -1049,3 +1049,50 @@ test('in-lane unported call and return wires between adjacent boxes route side-b
     assert.equal(g.wires.length, 2);
     assert.notEqual(g.wires[0].points[0].x, g.wires[1].points[0].x);
 });
+
+test('cross-crate qualified Rust calls resolve across snake_case/kebab-case Cargo crate boundaries', async () => {
+    const files = {
+        'Cargo.toml': '[workspace]\nmembers = ["crates/crate-a", "crates/crate-b"]\nresolver = "2"\n',
+        'crates/crate-a/Cargo.toml':
+            '[package]\nname = "crate-a"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\ncrate-b = { path = "../crate-b" }\n',
+        'crates/crate-a/src/lib.rs': 'pub fn caller() -> u32 {\n    crate_b::bar::baz()\n}\n',
+        'crates/crate-b/Cargo.toml': '[package]\nname = "crate-b"\nversion = "0.1.0"\nedition = "2021"\n',
+        'crates/crate-b/src/lib.rs': 'pub mod bar;\n',
+        'crates/crate-b/src/bar.rs': 'pub fn baz() -> u32 {\n    42\n}\n',
+    };
+    const rustParser = await getRustParser();
+    const engine = openEngine(snapshotFromFiles(files, { label: 'head' }), {
+        providers: [rust({ parser: rustParser })],
+    });
+    const index = buildCallSideIndex(engine, 'head');
+    const boxes = [
+        {
+            id: 'box-a',
+            lane: 'l',
+            title: 'caller',
+            anchors: [{ at: 'head', file: 'crates/crate-a/src/lib.rs', lines: '1-3' }],
+        },
+        {
+            id: 'box-b',
+            lane: 'l',
+            title: 'baz',
+            anchors: [{ at: 'head', file: 'crates/crate-b/src/bar.rs', lines: '1-3' }],
+        },
+    ];
+    const resolved = new Map([
+        ['box-a', [anchor('crates/crate-a/src/lib.rs', 1, 3)]],
+        ['box-b', [anchor('crates/crate-b/src/bar.rs', 1, 3)]],
+    ]);
+    const picture = { id: 'cross-pic', side: 'head', boxes, arrows: [] };
+    const scopes = buildBoxScopes(picture, resolved, index);
+    const result = checkPictureArrowCall(
+        { id: 'cross', from: 'box-a', to: 'box-b', kind: 'call' },
+        'box-a',
+        'box-b',
+        [anchor('crates/crate-a/src/lib.rs', 2, 2)],
+        index,
+        scopes,
+    );
+    assert.equal(result.proof.proof, 'syntactic-rust', result.findingMessage);
+    assert.equal(result.findingLevel, 'pass');
+});

@@ -2,23 +2,38 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Config, Snapshot } from './model';
-import { assertPath, defaultExclude, isConfig, isSource, matches, slash } from './util';
+import { assertPath, isConfig, isSource, pathExcluded, pathSelected, slash } from './util';
 const MAX_BUFFER = 256 * 1024 * 1024;
+export const READONLY_GIT_FLAGS = [
+    '-c',
+    'core.fsmonitor=false',
+    '-c',
+    'core.hooksPath=/dev/null',
+    '-c',
+    'gc.auto=0',
+    '-c',
+    'maintenance.auto=false',
+] as const;
+
+export function readonlyGitEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+    return {
+        ...baseEnv,
+        GIT_OPTIONAL_LOCKS: '0',
+        GIT_TERMINAL_PROMPT: '0',
+        GIT_NO_REPLACE_OBJECTS: '1',
+        GIT_NO_LAZY_FETCH: '1',
+        GIT_ALLOW_PROTOCOL: '',
+        GIT_PROTOCOL_FROM_USER: '0',
+    };
+}
+
 export function git(repo: string, args: string[], input?: string): Buffer {
-    return execFileSync('git', ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-C', repo, ...args], {
+    return execFileSync('git', [...READONLY_GIT_FLAGS, '-C', repo, ...args], {
         input,
         encoding: undefined,
         maxBuffer: MAX_BUFFER,
         timeout: 120000,
-        env: {
-            ...process.env,
-            GIT_OPTIONAL_LOCKS: '0',
-            GIT_TERMINAL_PROMPT: '0',
-            GIT_NO_REPLACE_OBJECTS: '1',
-            GIT_NO_LAZY_FETCH: '1',
-            GIT_ALLOW_PROTOCOL: '',
-            GIT_PROTOCOL_FROM_USER: '0',
-        },
+        env: readonlyGitEnv(),
     });
 }
 export function resolveRevision(repo: string, ref: string): string {
@@ -91,7 +106,7 @@ export function readGit(repo: string, ref: string, config: Config = {}): Snapsho
             e.type === 'blob' &&
             e.mode !== '120000' &&
             (isSource(e.file) || isConfig(e.file)) &&
-            !matches(e.file, [...defaultExclude, ...(config.exclude ?? [])]),
+            pathSelected(e.file, config),
     );
     if (selected.some((e) => !Number.isFinite(e.size)))
         throw new Error(
@@ -137,19 +152,15 @@ export function readDirectory(root: string, label: string, config: Config = {}):
             const absolute = path.join(dir, entry.name),
                 relative = slash(path.relative(root, absolute));
             if (relative === 'pnpm-workspace.yaml') inventory.add(relative);
-            if (
-                entry.isSymbolicLink() ||
-                matches(relative, [...defaultExclude, ...(config.exclude ?? [])]) ||
-                matches(relative + '/', [...defaultExclude, ...(config.exclude ?? [])])
-            )
-                continue;
+            if (entry.isSymbolicLink()) continue;
             if (entry.isDirectory()) {
+                if (pathExcluded(relative, config) || pathExcluded(relative + '/', config)) continue;
                 // Cargo's build output sits in `target/` beside the manifest that owns it.
                 if (entry.name === 'target' && fs.existsSync(path.join(dir, 'Cargo.toml'))) continue;
                 visit(absolute);
             } else if (entry.isFile()) {
                 inventory.add(relative);
-                if (isSource(relative) || isConfig(relative)) {
+                if ((isSource(relative) || isConfig(relative)) && pathSelected(relative, config)) {
                     const size = fs.statSync(absolute).size;
                     if (size > (config.maxFileBytes ?? 2 * 1024 * 1024))
                         throw new Error(`Source exceeds maxFileBytes: ${relative}`);

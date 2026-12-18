@@ -1,7 +1,6 @@
-import type { Engine } from 'arch-engine/engine';
+import type { Engine, StoreCache } from 'arch-engine/engine';
 import { defineFactKey, sourceTreeFactsKey, type QueryContext, type ReviewSourceTree } from 'arch-engine/querying';
 import { decisionExtension, decisionFactsKey } from '../decision/extension';
-import { extractExecution } from '../execution/extract';
 import { executionEngineExtension, executionFactsKey } from '../execution/extension';
 import { openReviewEngine } from './engine-context';
 import type { ReviewSideResult, TypeScriptEvidence, TypeScriptProviderOptions } from './engine-contract';
@@ -13,7 +12,7 @@ import { declRefId, projectRelations } from './project-relations';
 import { assertPath, stable } from './util';
 
 export type AnalysisContext = QueryContext;
-export type AnalyzeReviewSide = (snapshot: Snapshot, config?: Config) => ReviewSideResult;
+export type AnalyzeReviewSide = (snapshot: Snapshot, config?: Config, cache?: StoreCache | false) => ReviewSideResult;
 
 const observeFactKey = defineFactKey<null>('archlens.observe.v1');
 
@@ -125,23 +124,28 @@ export function analyze(
 }
 
 /** Analyze one review side (analysis, execution, decision) in a single arch-engine run. */
-export const analyzeReviewSide: AnalyzeReviewSide = (snapshot: Snapshot, config: Config = {}): ReviewSideResult => {
+export const analyzeReviewSide: AnalyzeReviewSide = (
+    snapshot: Snapshot,
+    config: Config = {},
+    cache?: StoreCache | false,
+): ReviewSideResult => {
     const start = performance.now();
     const { engineSnapshot, tsconfig } = prepareSnapshot(snapshot, config);
     const engine = openReviewEngine(engineSnapshot, {
         mode: 'review',
         ...(tsconfig !== undefined ? { tsconfig } : {}),
-        extensions: [
-            executionEngineExtension(engineSnapshot, (context, capture) =>
-                extractExecution(context, capture, idOf, config.execution),
-            ),
-            decisionExtension,
-        ],
+        ...(cache !== undefined ? { cache } : {}),
+        extensions: [executionEngineExtension(engineSnapshot, config.execution), decisionExtension],
     });
     const analysis = buildAnalysis(engine, snapshot, engineSnapshot, config, start);
     const execution = engine.facts(executionFactsKey)[0]?.snapshot;
     const decision = engine.facts(decisionFactsKey)[0]?.snapshot;
     if (!execution) throw new Error('Execution snapshot was not collected by arch-engine.');
     if (!decision) throw new Error('Decision snapshot was not collected by arch-engine.');
-    return { analysis, execution, decision };
+    // Clone top-level containers so downstream caller mutations cannot alias arch-engine's in-memory StoreCache.
+    return {
+        analysis,
+        execution,
+        decision: { functions: { ...decision.functions }, calls: [...decision.calls] },
+    };
 };

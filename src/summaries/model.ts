@@ -22,6 +22,8 @@ export interface SummariesInput {
     edges: Edge[];
     files: FileInfo[];
     packageJsons: Record<string, string>;
+    /** Repo-relative source texts used to extract file role comments without disk I/O. */
+    sources?: Record<string, string>;
     configFilesCount: number;
     moduleRoots: string[];
     /** True when SourceNode.externalPackages was populated by analyze(); false falls back to file-level @package edges. */
@@ -54,11 +56,19 @@ export interface SummaryExportFact {
 export interface ModuleEdgeCountFact {
     physicalDir: string;
     total: number;
+    symbols?: string[];
 }
 
 export interface WidelyUsedFact {
     name: string;
     physicalDir: string;
+    file?: string;
+}
+
+export interface SummaryFileFact {
+    file: string;
+    lines: number;
+    role?: string;
 }
 
 export interface ReusableHelperFact {
@@ -86,6 +96,7 @@ export interface ModuleSummaryFacts {
     fanInE: number;
     fanOutM: number;
     fanOutE: number;
+    files: SummaryFileFact[];
     entryPoints: EntryPointFact[];
     exports: SummaryExportFact[];
     dependsOn: ModuleEdgeCountFact[];
@@ -109,6 +120,8 @@ export interface RootSummaryFacts {
     moduleCount: number;
     crossModuleEdgeCount: number;
     topAreas: RootAreaFact[];
+    packageManager?: string;
+    checkCommands: string[];
     toolingEntries: string[];
     excludedStats: {
         testFiles: number;

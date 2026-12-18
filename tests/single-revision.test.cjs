@@ -240,3 +240,48 @@ test('within accepts a Rust array return type and rejects an empty header', () =
     assert.equal(empty.ok, false);
     assert.match(empty.reason, /within is empty/);
 });
+
+test('within supports HOC-wrapped functions with return types and concise-body arrow expressions', () => {
+    const hoc = [
+        'export const Comp = observer(function Comp({ id }: { id: string }): JSX.Element {',
+        '    return <Child key={id} />;',
+        '});',
+        'export const Other = () => <Child />;',
+    ].join('\n');
+    assert.deepEqual(selectLines('src/Comp.tsx', hoc, { within: 'export const Comp =', match: '<Child key={id}' }), {
+        ok: true,
+        startLine: 2,
+        endLine: 2,
+    });
+    assert.equal(selectLines('src/Comp.tsx', hoc, { within: 'export const Comp =', match: 'Other' }).ok, false);
+
+    const concise = [
+        'export const itemKey = (item: string) => formatItem(item, {',
+        '    side: "north",',
+        '});',
+        'export const other = () => formatItem("other", {});',
+    ].join('\n');
+    assert.deepEqual(
+        selectLines('src/items.ts', concise, { within: 'export const itemKey =', match: 'formatItem(item,' }),
+        {
+            ok: true,
+            startLine: 1,
+            endLine: 1,
+        },
+    );
+    assert.equal(
+        selectLines('src/items.ts', concise, { within: 'export const itemKey =', match: '"other"' }).ok,
+        false,
+    );
+
+    const fnType = 'declare const f: (x: number) => string;\nexport const g = () => "ok";\n';
+    assert.equal(selectLines('src/fn-type.ts', fnType, { within: 'declare const f:', match: 'string' }).ok, false);
+
+    const strArrows = "export const a = () => 'hi'\nexport const b = () => 'bye'\n";
+    assert.deepEqual(selectLines('src/str-arrows.ts', strArrows, { within: 'export const a =', match: "'hi'" }), {
+        ok: true,
+        startLine: 1,
+        endLine: 1,
+    });
+    assert.equal(selectLines('src/str-arrows.ts', strArrows, { within: 'export const a =', match: "'bye'" }).ok, false);
+});

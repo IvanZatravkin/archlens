@@ -29,6 +29,7 @@ import {
     type NewExpressionNode,
 } from './evaluate-call';
 import { evaluateConstruction } from './evaluate-construction';
+import { evaluateJsx } from './evaluate-jsx';
 import { emptyValues, mergeValues, type Invocation, type ValueState } from './value-state';
 
 export type {
@@ -290,6 +291,14 @@ export function evaluateExpression(
     }
 
     if (compiler.isCallExpression(expr)) return evaluateCall(expr, invocation, { ...deps, evaluate }, depth);
+
+    if (
+        compiler.isJsxElement(expr) ||
+        compiler.isJsxSelfClosingElement(expr) ||
+        compiler.isJsxOpeningElement(expr) ||
+        compiler.isJsxFragment(expr)
+    )
+        return evaluateJsx(expr, invocation, deps, evaluate, depth);
 
     // Traverse expression children for effects, but never invoke a nested callable just because it is declared.
     const sets: Set<string>[] = [];

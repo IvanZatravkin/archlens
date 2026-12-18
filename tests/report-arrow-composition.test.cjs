@@ -555,3 +555,106 @@ test('resolveReport runs checkGpuFlow for half-addressed gpu arrows and populate
     const fault = pictureSvg(faultGeometry).match(/data-wire-id="back_wire"[^]*?<\/g>/)?.[0] ?? '';
     assert.match(fault, /class="t-badge pill-t proof-fault"[^>]*>fault<\/text>/);
 });
+
+test('typed port render and channel wires compose type proof with their own flow evidence', async () => {
+    const data = await makeBundle({
+        'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, jsx: 'react-jsx' } }),
+        'src/types.ts': [
+            'export interface BasePayload { id: string; }',
+            'export interface RichPayload extends BasePayload { priority: number; }',
+        ].join('\n'),
+        'src/page.tsx': [
+            "import type { RichPayload } from './types';",
+            "import { Card } from './card';",
+            'export function Page(payload: RichPayload) {',
+            '    return <Card id={payload.id} />;',
+            '}',
+        ].join('\n'),
+        'src/card.tsx': [
+            "import type { BasePayload } from './types';",
+            'export function Card(payload: BasePayload) { return <div>{payload.id}</div>; }',
+        ].join('\n'),
+        'src/send.ts': [
+            "import type { RichPayload } from './types';",
+            'export function publish(ws: any, payload: RichPayload): void {',
+            "    ws.send({ type: 'ping', payload });",
+            '}',
+        ].join('\n'),
+        'src/receive.ts': [
+            "import type { BasePayload } from './types';",
+            'export function listen(bus: any, handle: (payload: BasePayload) => void): void {',
+            "    bus.on('ping', handle);",
+            '}',
+        ].join('\n'),
+    });
+    const at = (file, lines) => ({ at: 'head', file, lines });
+    const box = (id, row, file, lines, ports) => ({
+        id,
+        lane: 'cpu',
+        row,
+        title: id,
+        anchors: [at(file, lines)],
+        ...ports,
+    });
+    const output = { outputs: [{ id: 'out', name: 'payload', typeRef: 'RichType' }] };
+    const input = { inputs: [{ id: 'in', name: 'payload', typeRef: 'BaseType' }] };
+    const doc = {
+        format: 'archlens-report/1',
+        revision: REV,
+        title: 'Render and channel wires',
+        lanes: [{ id: 'cpu', label: 'CPU', anchor: at('src/page.tsx', '1') }],
+        types: {
+            BaseType: { kind: 'ts', label: 'BasePayload', anchor: at('src/types.ts', '1') },
+            RichType: { kind: 'ts', label: 'RichPayload', anchor: at('src/types.ts', '2') },
+        },
+        pictures: [
+            {
+                id: 'comp',
+                side: 'head',
+                boxes: [
+                    box('page', 0, 'src/page.tsx', '3-5', output),
+                    box('card', 1, 'src/card.tsx', '2', input),
+                    box('sender', 2, 'src/send.ts', '2-4', output),
+                    box('receiver', 3, 'src/receive.ts', '2-4', input),
+                ],
+                arrows: [
+                    {
+                        id: 'render_wire',
+                        from: 'page.out',
+                        to: 'card.in',
+                        kind: 'render',
+                        anchors: [at('src/page.tsx', '4')],
+                    },
+                    {
+                        id: 'channel_wire',
+                        from: 'sender.out',
+                        to: 'receiver.in',
+                        kind: 'channel',
+                        channel: 'bus',
+                        anchors: [at('src/send.ts', '3'), at('src/receive.ts', '3')],
+                    },
+                ],
+            },
+        ],
+    };
+    const bus = {
+        id: 'bus',
+        send: { scope: ['src/**'], call: 'send', keyArg: 0, keyProp: 'type' },
+        receive: { scope: ['src/**'], call: 'on', keyArg: 0 },
+    };
+
+    const resolved = resolveReport(doc, data, { channels: [bus] });
+    assert.equal(resolved.ok, true);
+    const elements = resolved.model.pictures.find((p) => p.id === 'comp').elements;
+
+    const render = elements.find((e) => e.id === 'render_wire').arrowProof;
+    assert.equal(render.typeCheck.proof, 'verified-ts');
+    assert.equal(render.flowCheck.proof, 'verified-ts');
+    assert.equal(render.proof, 'verified-ts');
+
+    const channel = elements.find((e) => e.id === 'channel_wire').arrowProof;
+    assert.equal(channel.typeCheck.proof, 'verified-ts');
+    assert.equal(channel.flowCheck.proof, 'not-checked');
+    assert.equal(channel.proof, 'not-checked');
+    assert.deepEqual(channel.corroboration.keys, ['ping']);
+});

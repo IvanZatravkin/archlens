@@ -1,18 +1,18 @@
 # src/cli
-CLI binaries (`archlens` and `archlens-*`), host input/runtime adapters, WGSL/Rust parser loaders, and persistent analysis/bundle cache.
+CLI binaries, host input/runtime adapters, WGSL/Rust parser loaders, and persistent analysis/bundle caches.
 
 ## What lives here
 - `main.ts`, `atlas.ts`: legacy review (`archlens`) and atlas (`archlens-atlas`) commands.
-- `review.ts`, `serve.ts`, `summaries.ts`: folder-tree review generator (`archlens-review`), local server (`archlens-serve`), and summary CLI (`archlens-summaries`).
-- `report.ts`, `diagram.ts`, `pictures.ts`: report check/render (`archlens-report`, `executeReportCheckAndRender`), diagram CLI (`archlens-diagram`), and PNG renderer (`archlens-pictures`, `renderSvgToPng` via `@resvg/resvg-js`).
+- `review.ts`, `report.ts`: folder-tree/report CLIs; share data-only JSON/YAML config. Capture reports inventoried/selected path counts; report checks warn once for excluded changed files. Review supports `--no-html`; both support `--timings`, report supports `--strict`.
+- `serve.ts`, `summaries.ts`, `diagram.ts`, `pictures.ts`: server and summary CLIs, diagram CLI, and PNG renderer (`renderSvgToPng` via `@resvg/resvg-js`).
 - `capture.ts`, `inputs.ts`, `runtime-adapter.ts`: `captureGitRevisions`, `loadCliBundleInputs`/`warnAcceptedHistories`, and `readRuntimeConnectorResult`/`readRuntimeDeltaFromManifests`.
-- `cache.ts`, `wgsl-loader.ts`: `resolveCacheLayout`, `openWrappedStoreCache`, `readCachedBundle`, `writeCachedBundle`, and `getWgslParser`/`getRustParserKey`.
+- `cache.ts`, `tree-sitter-loader.ts`, `wgsl-loader.ts`: `resolveCacheLayout`, wrapped v6 gzipped `.json.gz` engine stores (prunes legacy `.json`), bundle cache, and parser loaders/keys.
 
 ## Entry points
-- `package.json` `bin`: `archlens` (`main.ts`), `archlens-atlas` (`atlas.ts`), `archlens-review` (`review.ts`), `archlens-report` (`report.ts`), `archlens-diagram` (`diagram.ts`), `archlens-pictures` (`pictures.ts`), `archlens-serve` (`serve.ts`), `archlens-summaries` (`summaries.ts`).
+- `package.json` `bin`: `archlens` → `main.ts`, `archlens-atlas` → `atlas.ts`; remaining bins map to their CLI files here.
 
 ## Must not import
 - `tools/`, `typescript`. Analysis folders never import this folder.
 
 ## Commands
-- `pnpm run build`, then `node --test tests/atlas-cli.test.cjs tests/authoring-loop.test.cjs tests/authoring-loop-speed.test.cjs tests/connectors.test.cjs tests/diagram.test.cjs tests/flows.test.cjs tests/git-cli.test.cjs tests/picture-geometry-parity.test.cjs tests/pictures.test.cjs tests/quality.test.cjs tests/report-picture-contracts.test.cjs tests/report.test.cjs tests/review-tree.test.cjs tests/review.test.cjs tests/runtime-scenario.test.cjs tests/runtime.test.cjs tests/summaries-install.test.cjs tests/summaries.test.cjs tests/wgsl-compose.test.cjs`
+- `pnpm run build`, then `node --test tests/{atlas-cli,authoring-loop,authoring-loop-speed,connectors,diagram,flows,git-cli,picture-geometry-parity,pictures,quality,report-picture-contracts,report,review-tree,review,runtime-scenario,runtime,summaries-install,summaries,wgsl-compose}.test.cjs`

@@ -2,6 +2,7 @@ import type { ConnectorResult, RevisionCheck, TraceSpansFacts, TraceTrackId } fr
 import { asMeasuredList, type FlowSide, type ReviewViewsData } from '../review/model';
 import {
     checkReport,
+    type CheckState,
     sourcePathOf,
     suiteKeyOf,
     usesExplicitSuites,
@@ -15,6 +16,7 @@ import { resolveFrame } from './frame';
 import { changedLines, lineLimit, reportFacts, type ReportFacts } from './facts';
 import {
     NOT_ANALYSED,
+    syntacticLanguageOf,
     type CodeRow,
     type CodeSnippet,
     type ExploreItem,
@@ -42,6 +44,8 @@ import {
     type ReportTimingTrack,
     type ReportTimingTrackSpec,
     type ResolvedAnchor,
+    type StrictArrowCounts,
+    type SyntacticLanguage,
     type TimingUnit,
 } from './model';
 
@@ -68,6 +72,22 @@ function runsBackward(
     return from.row !== undefined && to.row !== undefined && to.row < from.row;
 }
 
+function countStrictArrows(state: CheckState): StrictArrowCounts {
+    let verified = 0;
+    const syntactic: Partial<Record<SyntacticLanguage, number>> = {};
+    for (const picture of state.pictures.values()) {
+        for (const { proof } of picture.arrowProofs.values()) {
+            if (proof === 'verified-ts' || proof === 'verified-message' || proof === 'ir-wgsl') {
+                verified++;
+            } else {
+                const lang = syntacticLanguageOf(proof);
+                if (lang !== undefined) syntactic[lang] = (syntactic[lang] ?? 0) + 1;
+            }
+        }
+    }
+    return { verified, syntactic };
+}
+
 /** Checks a report against a review bundle and, when nothing fails (or `previewOnFault` previews faults), resolves it into the presenters' model. */
 export function resolveReport(
     input: ReportDocument,
@@ -77,11 +97,16 @@ export function resolveReport(
     const f = reportFacts(data);
     const state = checkReport(input, f, options);
     const failFindings = state.findings.filter((x) => x.level === 'fail');
-    const ok = failFindings.length === 0;
+    const ok =
+        !state.findings.some((finding) => finding.level === 'fail') &&
+        (!options?.strict || !state.findings.some((finding) => finding.level === 'unknown'));
+    const counts = options?.strict ? { strictArrowCounts: countStrictArrows(state) } : {};
     const onlyFaultFailures =
-        failFindings.length > 0 && failFindings.every((finding) => state.faultFindings.has(finding));
+        failFindings.length > 0 &&
+        failFindings.every((finding) => state.faultFindings.has(finding)) &&
+        (!options?.strict || !state.findings.some((finding) => finding.level === 'unknown'));
     if (!ok && !(options?.previewOnFault === true && onlyFaultFailures)) {
-        return { findings: state.findings, ok };
+        return { findings: state.findings, ok, ...counts };
     }
 
     const doc = state.doc;
@@ -250,6 +275,9 @@ export function resolveReport(
             const toBox = el.to === undefined ? undefined : boxesById?.get(el.to);
             const fromPort = fromBox?.outputs?.find((p) => p.id === el.fromPort);
             const toPort = toBox?.inputs?.find((p) => p.id === el.toPort);
+            const channel = el.channel
+                ? options?.channels?.find((candidate) => candidate.id === el.channel)
+                : undefined;
             const fromEndpoint =
                 fromBox && fromPort ? { boxId: fromBox.id, boxTitle: fromBox.title, port: fromPort } : undefined;
             const toEndpoint = toBox && toPort ? { boxId: toBox.id, boxTitle: toBox.title, port: toPort } : undefined;
@@ -302,6 +330,8 @@ export function resolveReport(
                 ...(el.fromPort ? { fromPort: el.fromPort } : {}),
                 ...(el.toPort ? { toPort: el.toPort } : {}),
                 ...(el.group ? { group: el.group } : {}),
+                ...(el.channel ? { channel: el.channel } : {}),
+                ...(channel?.label !== undefined ? { channelLabel: channel.label } : {}),
                 ...(backward !== undefined ? { backward } : {}),
                 ...(el.convert ? { convert: el.convert } : {}),
                 ...(el.kind ? { arrowKind: el.kind } : {}),
@@ -399,7 +429,7 @@ export function resolveReport(
             if (text !== undefined) sources[side][file] = text;
         }
     const byFile = new Map(f.changed.map((c) => [c.file, c]));
-    const model: ReportModel = {
+    const model: ReportModel & { strict?: boolean } = {
         title: doc.title ?? 'Change report',
         ...(doc.lead ? { lead: doc.lead } : {}),
         ...(doc.note ? { note: doc.note } : {}),
@@ -424,8 +454,9 @@ export function resolveReport(
         changedFiles: f.changed,
         sources,
         ...(!ok ? { previewFaults: true } : {}),
+        ...(options?.strict ? { strict: true } : {}),
     };
-    return { findings: state.findings, ok, model };
+    return { findings: state.findings, ok, model, ...counts };
 }
 
 const UNIT_US: Record<TimingUnit, number> = { us: 1, ms: 1_000, s: 1_000_000 };

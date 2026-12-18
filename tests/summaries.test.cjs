@@ -263,9 +263,9 @@ test('reusable helpers allow only direct deps, exclude transitive/upward/cycle/T
     assert.doesNotMatch(helpersLine, /testUtilsZodHelper/, 'test_utils TEST_PATH must be excluded');
     assert.doesNotMatch(helpersLine, /testingZodHelper/, 'testing TEST_PATH must be excluded');
 
-    const testsLine = consumerSec.text.split('\n').find((l) => l.startsWith('- **Tests**:'));
+    const testsLine = consumerSec.text.split('\n').find((l) => l.startsWith('- **Tests'));
     assert.ok(testsLine);
-    assert.equal(testsLine, '- **Tests**: `node --test src/consumer/use.test.ts`, +1 more');
+    assert.equal(testsLine, '- **Tests** (`node --test`): `src/consumer/use.test.ts`, `src/other/cross.test.ts`');
 });
 
 test('saved summaries use package roots from the captured head', () => {
@@ -966,4 +966,260 @@ test('summaries modules stay pure and pass the architecture gate', () => {
     }
     const repoSnap = readGit(path.resolve(__dirname, '..'), 'HEAD');
     assert.ok(repoSnap.revision);
+});
+
+test('summaries extract file roles from leading or sole-export comments without inventing absent roles', (t) => {
+    const { root, write, commit } = makeGitFixture(t);
+    write('package.json', '{"name":"roles-repo","scripts":{"test":"node --test"}}');
+    write('tsconfig.json', '{"compilerOptions":{"module":"esnext","moduleResolution":"bundler","strict":true}}');
+    write(
+        'src/mod/cargo.ts',
+        [
+            '#!/usr/bin/env node',
+            '/** Purpose: Read Cargo workspace facts from the snapshot. */',
+            'export function buildCargoFacts(): number { return 1; }',
+        ].join('\n'),
+    );
+    write(
+        'src/mod/line.ts',
+        [
+            '// eslint-disable-next-line',
+            '// Parse manifest targets and dependency links.',
+            'export function parseTargets(): number { return 2; }',
+        ].join('\n'),
+    );
+    write(
+        'src/mod/sole.ts',
+        [
+            "import { buildCargoFacts } from './cargo';",
+            '',
+            '/** Aggregate workspace targets from Cargo facts. */',
+            'export function aggregateTargets(): number { return buildCargoFacts(); }',
+        ].join('\n'),
+    );
+    write(
+        'src/mod/multi.ts',
+        [
+            "import { parseTargets } from './line';",
+            '/** Only about firstFn. */',
+            'export function firstFn(): number { return parseTargets(); }',
+            'export function secondFn(): number { return 2; }',
+        ].join('\n'),
+    );
+    write('src/mod/plain.ts', 'export const plainFlag = true;\n');
+    commit('roles initial');
+
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-roles-out-'));
+    t.after(() => fs.rmSync(work, { recursive: true, force: true }));
+    const flatOut = path.join(work, 'flat');
+    const treeOut = path.join(work, 'tree');
+    const revDir = path.join(work, 'review');
+    const reportTreeOut = path.join(work, 'report-tree');
+
+    assert.equal(runCli(SUMMARIES_CLI, ['--repo', root, '--rev', 'HEAD', '--out', flatOut]).status, 0);
+    assert.equal(
+        runCli(SUMMARIES_CLI, ['--repo', root, '--rev', 'HEAD', '--layout', 'tree', '--out', treeOut]).status,
+        0,
+    );
+    assert.equal(runCli(REVIEW_CLI, ['--repo', root, '--head', 'HEAD', '--out', revDir]).status, 0);
+    assert.equal(runCli(SUMMARIES_CLI, ['--report', revDir, '--layout', 'tree', '--out', reportTreeOut]).status, 0);
+
+    const flatText = fs.readFileSync(path.join(flatOut, 'src__mod.md'), 'utf8');
+    const treeText = fs.readFileSync(path.join(treeOut, 'src/mod/ARCHLENS.md'), 'utf8');
+    const reportTreeText = fs.readFileSync(path.join(reportTreeOut, 'src/mod/ARCHLENS.md'), 'utf8');
+    assert.equal(treeText, reportTreeText);
+
+    for (const text of [flatText, treeText]) {
+        assert.match(text, /`cargo\.ts`: Read Cargo workspace facts from the snapshot\./);
+        assert.match(text, /`line\.ts`: Parse manifest targets and dependency links\./);
+        assert.match(text, /`sole\.ts`: Aggregate workspace targets from Cargo facts\./);
+        assert.match(text, /Other: `multi\.ts`, `plain\.ts`/);
+        assert.doesNotMatch(text, /no doc comment/);
+        assert.doesNotMatch(text, /Only about firstFn/);
+        assert.match(text, /`buildCargoFacts` \(`cargo\.ts`\)/);
+        assert.match(text, /`plainFlag` \(`plain\.ts`\)/);
+    }
+});
+
+test('summaries keep export source paths and report omissions under tight budgets', () => {
+    const files = {
+        'package.json': '{"name":"tight-paths"}',
+        'tsconfig.json': '{"compilerOptions":{"module":"esnext","moduleResolution":"bundler","strict":true}}',
+    };
+    for (let i = 0; i < 10; i++) {
+        const name = `mod${String(i).padStart(2, '0')}`;
+        files[`src/big/${name}.ts`] = [
+            `/** Purpose: Handle ${name} workspace analysis responsibilities and reporting. */`,
+            `export function fn${i}A(x: string): string { return x; }`,
+            `export function fn${i}B(x: string): string { return x; }`,
+        ].join('\n');
+    }
+    files['src/use/main.ts'] = ["import { fn00A } from '../big/mod00';", 'export const run = () => fn00A("ok");'].join(
+        '\n',
+    );
+
+    const analysis = analyze(snapshotFromText(files, 'tight-paths'));
+    const bundle = encodeSummaries(
+        buildSummariesFacts(fromAnalysis(analysis, files, { repoName: 'tight-paths', maxTokens: 250 })),
+        { layout: 'tree' },
+    );
+    const sec = bundle.sections.find((s) => s.physicalDir === 'src/big');
+    assert.ok(sec);
+    assert.equal(sec.overBudget, false, `expected <= 875 bytes, got ${sec.bytes}:\n${sec.text}`);
+
+    const lines = sec.text.split('\n');
+    const filesHeader = lines.find((l) => l.startsWith('- **Files**'));
+    assert.match(filesHeader, /top \d+ by callers\/exports\/lines, \+\d+ omitted/);
+    const exportsLine = lines.find((l) => l.startsWith('- **Exports**'));
+    assert.match(exportsLine, /top \d+ by callers\/kind.*?, \+\d+$/);
+    const listedExports = exportsLine.slice(exportsLine.indexOf(': ') + 2).replace(/, \+\d+$/, '');
+    for (const entry of listedExports.split(', ')) {
+        assert.match(entry, /^`[^`]+` \(`mod\d+\.ts`\)(?: `[^`]+`)?$/, `missing file path in export entry: ${entry}`);
+    }
+});
+
+test('summaries keep root check commands, all covering tests, dependency symbols, no filler rows, and budget cap', () => {
+    const files = {
+        'package.json': JSON.stringify({
+            name: 'summary-signals',
+            packageManager: 'pnpm@12.15.0',
+            scripts: {
+                'build:a': 'node scripts/a.js',
+                'build:b': 'node scripts/b.js',
+                'build:c': 'node scripts/c.js',
+                'build:d': 'node scripts/d.js',
+                'build:e': 'node scripts/e.js',
+                'build:f': 'node scripts/f.js',
+                format: 'node scripts/q.js format',
+                'format:check': 'node scripts/q.js format:check',
+                lint: 'node scripts/q.js lint',
+                'check:fast': 'node scripts/fast.js',
+                test: 'node --test tests/*.test.ts',
+            },
+        }),
+        'tsconfig.json': '{"compilerOptions":{"module":"esnext","moduleResolution":"bundler","strict":true}}',
+        'scripts/a.js': 'export const a = 1;\n',
+        'scripts/b.js': 'export const b = 1;\n',
+        'scripts/c.js': 'export const c = 1;\n',
+        'scripts/d.js': 'export const d = 1;\n',
+        'scripts/e.js': 'export const e = 1;\n',
+        'scripts/f.js': 'export const f = 1;\n',
+        'scripts/q.js': 'export const q = 1;\n',
+        'scripts/fast.js': 'export const fast = 1;\n',
+        'src/alpha/one.ts': [
+            "import { SharedToken, type SharedShape } from '../beta/types';",
+            'export function useAlpha(s: SharedShape): string { return `${SharedToken}:${s.id}`; }',
+        ].join('\n'),
+        'src/alpha/two.ts': 'export const alphaFlag = true;\n',
+        'src/beta/types.ts': [
+            "import { alphaFlag } from '../alpha/two';",
+            'export const SharedToken = alphaFlag ? "on" : "off";',
+            'export interface SharedShape { id: string; }',
+            'export function extraBetaA(): number { return 1; }',
+            'export function extraBetaB(): number { return 2; }',
+        ].join('\n'),
+        'src/broad/hub.ts': [
+            'export const b1 = 1;',
+            'export const b2 = 2;',
+            'export const b3 = 3;',
+            'export const b4 = 4;',
+            'export const b5 = 5;',
+        ].join('\n'),
+        'src/alpha/broad-use.ts': [
+            "import { b1, b2, b3, b4, b5 } from '../broad/hub';",
+            'export const sumBroad = () => b1 + b2 + b3 + b4 + b5;',
+        ].join('\n'),
+        'src/alpha/alpha.test.ts': "import { useAlpha } from './one'; useAlpha({ id: 'x' });\n",
+        'tests/t1.test.ts': "import { useAlpha } from '../src/alpha/one'; useAlpha({ id: '1' });\n",
+        'tests/t2.test.ts': "import { useAlpha } from '../src/alpha/one'; useAlpha({ id: '2' });\n",
+        'tests/t3.test.ts': "import { useAlpha } from '../src/alpha/one'; useAlpha({ id: '3' });\n",
+    };
+
+    const bundle = encodeSummaries(
+        buildSummariesFacts(fromAnalysis(analyze(snapshotFromText(files, 'signals')), files, { repoName: 'signals' })),
+        { layout: 'tree' },
+    );
+    const rootSec = bundle.sections.find((s) => s.physicalDir === '.');
+    const alphaSec = bundle.sections.find((s) => s.physicalDir === 'src/alpha');
+    assert.ok(rootSec && alphaSec);
+    assert.equal(rootSec.overBudget, false, `root exceeded budget (${rootSec.bytes}B):\n${rootSec.text}`);
+    assert.equal(alphaSec.overBudget, false, `alpha exceeded budget (${alphaSec.bytes}B):\n${alphaSec.text}`);
+    assert.ok(rootSec.bytes <= 1225 && rootSec.approxTokens <= 350);
+    assert.ok(alphaSec.bytes <= 1225 && alphaSec.approxTokens <= 350);
+
+    const checksLine = rootSec.text.split('\n').find((l) => l.startsWith('- **Checks**'));
+    assert.ok(checksLine, `expected Checks line in root:\n${rootSec.text}`);
+    for (const cmd of ['format:check', 'lint', 'check:fast', 'test']) {
+        assert.ok(checksLine.includes(`\`${cmd}\``), `missing ${cmd} in ${checksLine}`);
+    }
+    assert.doesNotMatch(checksLine, /\+\d+\s+more/);
+
+    for (const sec of bundle.sections) {
+        assert.doesNotMatch(sec.text, /no doc comment/, `filler row found in ${sec.physicalDir}`);
+    }
+
+    const testsLine = alphaSec.text.split('\n').find((l) => l.startsWith('- **Tests**'));
+    assert.ok(testsLine);
+    for (const tf of ['src/alpha/alpha.test.ts', 'tests/t1.test.ts', 'tests/t2.test.ts', 'tests/t3.test.ts']) {
+        assert.ok(testsLine.includes(`\`${tf}\``), `missing test ${tf} in ${testsLine}`);
+    }
+    assert.doesNotMatch(testsLine, /\+\d+\s+more/);
+
+    const depsLine = alphaSec.text.split('\n').find((l) => l.startsWith('- **Depends on**'));
+    assert.ok(depsLine, `expected Depends on line in:\n${alphaSec.text}`);
+    assert.match(depsLine, /`src\/beta` \(\d+e: `SharedShape`, `SharedToken`\)/);
+    assert.match(depsLine, /`src\/broad` \(\d+e\)/);
+    assert.doesNotMatch(depsLine, /`src\/broad` \(\d+e: /);
+});
+
+test('summaries exclude non-test fixtures, compact 30+ tests within 350-token cap, and retain core module sections', () => {
+    const files = {
+        'package.json': JSON.stringify({
+            name: 'many-tests',
+            scripts: { test: 'node --test tests/*.test.ts' },
+        }),
+        'tsconfig.json': '{"compilerOptions":{"module":"esnext","moduleResolution":"bundler","strict":true}}',
+        'src/shared/util.ts': 'export function helperUtil(x: string): string { return x; }\n',
+        'src/core/engine.ts': [
+            "import { helperUtil } from '../shared/util';",
+            '/** Core orchestrator entrypoint for processing inputs. */',
+            'export function runCore(v: string): string { return helperUtil(v); }',
+            'export function buildState(v: string): string { return v; }',
+            'export const CORE_VERSION = 1;',
+        ].join('\n'),
+        'src/core/extra.ts': 'export function coreExtra(): number { return 42; }\n',
+        'src/consumer/app.ts': [
+            "import { runCore } from '../core/engine';",
+            'export const runApp = () => runCore("ok");',
+        ].join('\n'),
+        'tests/fixtures/helper.cjs': [
+            "import { runCore } from '../../src/core/engine';",
+            'export const fixtureCall = () => runCore("fixture");',
+        ].join('\n'),
+    };
+    for (let i = 0; i < 16; i++) {
+        const idx = String(i).padStart(2, '0');
+        files[`tests/alpha-${idx}.test.ts`] = `import { runCore } from '../src/core/engine'; runCore('a${idx}');\n`;
+        files[`tests/beta-${idx}.test.ts`] =
+            `import { buildState } from '../src/core/engine'; buildState('b${idx}');\n`;
+    }
+
+    const bundle = encodeSummaries(
+        buildSummariesFacts(
+            fromAnalysis(analyze(snapshotFromText(files, 'many-tests')), files, { repoName: 'many-tests' }),
+        ),
+        { layout: 'tree' },
+    );
+    const coreSec = bundle.sections.find((s) => s.physicalDir === 'src/core');
+    assert.ok(coreSec);
+    assert.equal(coreSec.overBudget, false, `src/core exceeded budget (${coreSec.bytes}B):\n${coreSec.text}`);
+    assert.ok(coreSec.bytes <= 1225 && coreSec.approxTokens <= 350);
+    assert.match(coreSec.text, /- \*\*Files\*\*/);
+    assert.match(coreSec.text, /- \*\*Exports\*\*/);
+    assert.match(coreSec.text, /- \*\*Depends on\*\*/);
+    assert.match(coreSec.text, /- \*\*Depended on by\*\*/);
+    assert.match(coreSec.text, /- \*\*Tests\*\*/);
+    assert.match(coreSec.text, /tests\/alpha-\*\.test\.ts` \(16\)/);
+    assert.match(coreSec.text, /tests\/beta-\*\.test\.ts` \(16\)/);
+    assert.doesNotMatch(coreSec.text, /tests\/fixtures\/helper\.cjs/);
 });

@@ -162,11 +162,24 @@ function bodyOpen(code: string, at: number): number {
     let outerOpen = -1;
     let paramsClosed = false;
     let typed = false;
+    let innerFn: { depth: number; paramsClosed: boolean } | undefined;
     for (let j = at; j < code.length; j++) {
         const ch = code[j]!;
         if (/\s/.test(ch)) continue;
         const before = code[j - 1] ?? '';
         const top = stack[stack.length - 1];
+        if (
+            stack.length >= 1 &&
+            top === '(' &&
+            !innerFn &&
+            code.startsWith('function', j) &&
+            !/[A-Za-z0-9_$]/.test(before) &&
+            !/[A-Za-z0-9_$]/.test(code[j + 8] ?? '')
+        ) {
+            innerFn = { depth: stack.length, paramsClosed: false };
+            j += 7;
+            continue;
+        }
         if (ch === '(' || ch === '[' || (ch === '<' && /[\w:>]/.test(before) && /[\w&'([{]/.test(code[j + 1] ?? ''))) {
             if (stack.length === 0) outerOpen = j;
             stack.push(ch);
@@ -176,10 +189,15 @@ function bodyOpen(code: string, at: number): number {
             if (open < 0) return -1;
             stack.length = open;
             if (open === 0 && ch === ')') paramsClosed = true;
+            if (innerFn) {
+                if (open === innerFn.depth && ch === ')') innerFn.paramsClosed = true;
+                else if (open < innerFn.depth) innerFn = undefined;
+            }
         } else if (ch === '>' && top === '<' && before !== '-' && before !== '=') {
             stack.pop();
         } else if (stack.length === 1 && top === '(' && ch === ',') {
             typed = false;
+            if (innerFn && innerFn.depth === 1) innerFn = undefined;
         } else if (stack.length === 1 && top === '(' && ch === ':' && before !== ':' && code[j + 1] !== ':') {
             typed = true;
         } else if (ch === ';' && stack.length === 0) {
@@ -188,13 +206,21 @@ function bodyOpen(code: string, at: number): number {
             return -1;
         } else if (ch === '{') {
             const lead = code.slice(at, j).trimEnd();
+            const isOuterFnHeader =
+                outerOpen >= 0 &&
+                /\b(?:fn|function)\b/.test(code.slice(code.lastIndexOf('\n', outerOpen) + 1, outerOpen));
+            const wrappedFnBody =
+                innerFn !== undefined &&
+                stack.length === innerFn.depth &&
+                innerFn.paramsClosed &&
+                !/(?:[:|&,]|\bis|\basserts)$/.test(lead);
             const callback =
                 stack.length === 1 &&
                 top === '(' &&
-                !/\b(?:fn|function)\b/.test(code.slice(code.lastIndexOf('\n', outerOpen) + 1, outerOpen)) &&
+                !isOuterFnHeader &&
                 ((/(=>|[)|])$/.test(lead) && !(typed && lead.endsWith('=>'))) || /\b(?:async|move)$/.test(lead));
             const returnType = stack.length === 0 && paramsClosed && /(?:[:|&,]|\bis|\basserts)$/.test(lead);
-            if (callback || (stack.length === 0 && !returnType)) return j;
+            if (wrappedFnBody || callback || (stack.length === 0 && !returnType)) return j;
             const close = closingBrace(code, j);
             if (close < 0) return -1;
             j = close;
@@ -203,16 +229,131 @@ function bodyOpen(code: string, at: number): number {
     return -1;
 }
 
-/** Brace blocks whose header (`within`) occurs in code; each block runs from the header to its body's `}`. */
-function headerBlocks(text: string, code: string, header: string): Span[] | string {
+/**
+ * Concise-body arrow (`=> expr`) span starting at `at` when no `{ ... }` function body opens, or
+ * undefined when `at` does not lead to an arrow expression.
+ */
+function conciseArrowBlock(code: string, at: number, lang: ScanLanguage, text = code): Span | undefined {
+    if (lang !== 'ecmascript') return undefined;
+    const lineBefore = code.slice(code.lastIndexOf('\n', at) + 1, at);
+    const sliceFromAt = code.slice(at);
+    if (
+        /\b(?:type|interface|declare)\b/.test(lineBefore) ||
+        /^(?:export\s+)?(?:type|interface|declare)\b/.test(sliceFromAt)
+    ) {
+        return undefined;
+    }
+    const hasVarDecl =
+        /\b(?:const|let|var)\b/.test(lineBefore) || /^(?:export\s+)?(?:const|let|var)\b/.test(sliceFromAt);
+    const stack: string[] = [];
+    let arrowPos = -1;
+    let inTypeAnnot = false;
+    for (let j = at; j < code.length; j++) {
+        const ch = code[j]!;
+        if (/\s/.test(ch)) continue;
+        const before = code[j - 1] ?? '';
+        const top = stack[stack.length - 1];
+        if (ch === '(' || ch === '[' || (ch === '<' && /[\w:>]/.test(before) && /[\w&'([{]/.test(code[j + 1] ?? ''))) {
+            stack.push(ch);
+        } else if (ch === ')' || ch === ']') {
+            const open = stack.lastIndexOf(ch === ')' ? '(' : '[');
+            if (open < 0) break;
+            stack.length = open;
+        } else if (ch === '>' && top === '<' && before !== '-' && before !== '=') {
+            stack.pop();
+        } else if (stack.length === 0 && hasVarDecl && ch === ':' && before !== ':' && code[j + 1] !== ':') {
+            inTypeAnnot = true;
+        } else if (
+            stack.length === 0 &&
+            ch === '=' &&
+            code[j + 1] !== '=' &&
+            code[j + 1] !== '>' &&
+            before !== '=' &&
+            before !== '!' &&
+            before !== '<' &&
+            before !== '>'
+        ) {
+            inTypeAnnot = false;
+        } else if (ch === '=' && code[j + 1] === '>') {
+            if (!inTypeAnnot && (stack.length === 0 || (stack.length === 1 && top === '('))) {
+                arrowPos = j;
+                break;
+            }
+            j++;
+        } else if ((ch === ';' && stack.length === 0) || ch === '}') {
+            break;
+        } else if (ch === '{') {
+            const close = closingBrace(code, j);
+            if (close < 0) return undefined;
+            j = close;
+        }
+    }
+    if (arrowPos < 0) return undefined;
+    const isMaskedQuote = (idx: number) =>
+        code[idx] === ' ' && (text[idx] === '"' || text[idx] === "'" || text[idx] === '`');
+    let bodyStart = arrowPos + 2;
+    while (bodyStart < code.length && /\s/.test(code[bodyStart]!) && !isMaskedQuote(bodyStart)) bodyStart++;
+    if (bodyStart >= code.length || code[bodyStart] === '{') return undefined;
+
+    const exprStack: string[] = [];
+    let seenToken = false;
+    let lastNonWs = '';
+    for (let j = bodyStart; j < code.length; j++) {
+        const ch = code[j]!;
+        if (isMaskedQuote(j)) {
+            seenToken = true;
+            lastNonWs = text[j]!;
+            j = literalEnd(text, j, lang) - 1;
+            continue;
+        }
+        if (ch === '\n') {
+            if (exprStack.length === 0 && seenToken) {
+                let k = j + 1;
+                while (k < code.length && (code[k] === ' ' || code[k] === '\t' || code[k] === '\r')) k++;
+                const next = code[k] ?? '';
+                const contPrev = /[+\-*/%?:&|^=<>.,!(~[{]$/.test(lastNonWs);
+                const contNext = next !== '' && /^[.?:&|+\-*/%=<>)\]},;]/.test(next);
+                if (!contPrev && !contNext) return { from: at, to: j };
+            }
+            continue;
+        }
+        if (/\s/.test(ch)) continue;
+        seenToken = true;
+        if (ch === '(' || ch === '[' || ch === '{') {
+            exprStack.push(ch);
+            lastNonWs = ch;
+        } else if (ch === ')' || ch === ']' || ch === '}') {
+            const want = ch === ')' ? '(' : ch === ']' ? '[' : '{';
+            if (exprStack.length === 0) return { from: at, to: j };
+            const open = exprStack.lastIndexOf(want);
+            if (open < 0) return { from: at, to: j };
+            exprStack.length = open;
+            lastNonWs = ch;
+        } else if (ch === ';' && exprStack.length === 0) {
+            return { from: at, to: j + 1 };
+        } else if (ch === ',' && exprStack.length === 0) {
+            return { from: at, to: j };
+        } else {
+            lastNonWs = ch;
+        }
+    }
+    return { from: at, to: code.length };
+}
+
+/** Brace blocks (or concise arrow expressions) whose header (`within`) occurs in code. */
+function headerBlocks(text: string, code: string, header: string, lang: ScanLanguage): Span[] | string {
     const blocks: Span[] = [];
     for (let at = text.indexOf(header); at >= 0; at = text.indexOf(header, at + 1)) {
         if (code[at] !== text[at]) continue;
         const open = bodyOpen(code, at);
-        if (open < 0) continue;
-        const close = closingBrace(code, open);
-        if (close < 0) return `the block opened at line ${lineOf(text, open)} never closes`;
-        blocks.push({ from: at, to: close + 1 });
+        if (open >= 0) {
+            const close = closingBrace(code, open);
+            if (close < 0) return `the block opened at line ${lineOf(text, open)} never closes`;
+            blocks.push({ from: at, to: close + 1 });
+            continue;
+        }
+        const concise = conciseArrowBlock(code, at, lang, text);
+        if (concise) blocks.push(concise);
     }
     return blocks;
 }
@@ -225,7 +366,7 @@ export function selectLines(file: string, text: string, spec: SelectSpec): Selec
         if (spec.within === '') return { ok: false, reason: 'within is empty' };
         const lang = scanLanguageOf(file);
         if (!lang) return { ok: false, reason: `within needs a Rust, WGSL or TS/JS file; ${file} is not one` };
-        const blocks = headerBlocks(text, maskNonCode(text, lang), spec.within);
+        const blocks = headerBlocks(text, maskNonCode(text, lang), spec.within, lang);
         if (typeof blocks === 'string') return { ok: false, reason: `within "${spec.within}": ${blocks}` };
         if (blocks.length !== 1) {
             const where = blocks.length

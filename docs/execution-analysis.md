@@ -64,6 +64,8 @@ A framework whose external implementation is not captured can leave callback bod
 
 This is a **configured premise**, visibly marked in the evidence path. It is not a general adapter for RPC, state replication or ownership. It must not be used to assert that an API invokes callbacks in the same context when it actually serializes/executes remotely. The matcher uses import origin/export, not any method with the same name. Do not trust a target PR to silently modify the reviewer's configuration.
 
+Set `execution.callbackPresets: ["react"]` to opt into callback reachability for React's `useEffect`, `useLayoutEffect`, `useCallback`, and `useMemo`, plus handlers on intrinsic JSX DOM props named `on*`. JSX component render relations are collected separately. These are possible source paths, not proof that a hook or event ran.
+
 ## Algorithm and boundaries
 
 The execution `engineExtension` collects from the same captured TypeScript project and declaration associations as the `arch-engine` provider's source-tree evidence. It registers module initializers, callable bodies and separate callback/instance initialization procedures without opening another compiler project or re-discovering symbols. Reachability and abstract values propagate to a fixed point over runtime-context/procedure pairs. Imports initialize captured modules but do not invoke every exported body. Calls and supported callback registrations introduce reachability. Messages connect matching endpoint peers and deliver abstract cloned/transfer payloads to registered handlers. These are possible source relations, not observed causality. Only serializable execution facts leave collection.

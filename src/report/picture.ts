@@ -24,6 +24,7 @@ import {
     type PortRowGeometry,
 } from './contract-svg';
 import {
+    ARROW_KINDS,
     NOT_ANALYSED,
     PROOF_DISPLAY,
     VISIBLE_WIRE_PROOF_TAGS,
@@ -140,13 +141,15 @@ const MAX_PORT_TYPE_CHARS = 44;
 export const text = (t: TextLine, cls = '') =>
     `<text class="t-${t.cls}${cls ? ` ${cls}` : ''}" x="${t.x}" y="${t.y}">${escSvg(t.text)}</text>`;
 const path = (ps: Point[]) => 'M' + ps.map((p) => `${p.x},${p.y}`).join('L');
-export const KINDS: readonly ArrowKind[] = ['call', 'return', 'message', 'transfer', 'gpu'];
+export const KINDS: readonly ArrowKind[] = ARROW_KINDS;
 export const TIP_PATHS: Record<ArrowKind, string> = {
     call: 'M0,0L10,5L0,10z',
     return: 'M0,1L10,5L0,9L3,5z',
     message: 'M0,0L10,5L0,10',
     transfer: 'M0,5L5,0L10,5L5,10z',
     gpu: 'M0,0L7,0L10,5L7,10L0,10z',
+    render: 'M0,0L5,5L0,10M5,0L10,5L5,10',
+    channel: 'M0,5A5,5 0 1 0 10,5A5,5 0 1 0 0,5z',
 };
 export const KIND_WORDS: Record<ArrowKind, string> = {
     call: 'call in one thread',
@@ -154,6 +157,8 @@ export const KIND_WORDS: Record<ArrowKind, string> = {
     message: 'message (a copy)',
     transfer: 'transfer (the sender loses it)',
     gpu: 'GPU commands',
+    render: 'renders (JSX)',
+    channel: 'declared channel (pattern only, not proof)',
 };
 
 /**
@@ -971,15 +976,22 @@ export async function layoutPicture(model: ReportModel, pic: Picture): Promise<P
     const markerOf = (id: string) => byId.get(id)!.element.marker;
     // An arrow without an authored label carries a generated title; the wire's kind already says it.
     const authored = (a: ReportElement) => a.title !== `${a.arrowKind}: ${a.from} → ${a.to}`;
+    const channelText = (a: ReportElement) =>
+        a.channelLabel && a.channel && a.channelLabel !== a.channel
+            ? `${a.channelLabel} (${a.channel})`
+            : (a.channelLabel ?? a.channel);
     const showBadge = (a: ReportElement) =>
         !!a.marker && markerOf(a.from!) !== a.marker && markerOf(a.to!) !== a.marker;
     const labelBlock = (t: string): [TextClass, string] => ['label', t];
-    const labelBlocks = (a: ReportElement, width: number): Array<[TextClass, string]> => [
-        ...(showBadge(a) ? [['badge', a.marker!] as [TextClass, string]] : []),
-        ...(authored(a) ? wrap(a.title, 'label', width).map((t) => ['label', t] as [TextClass, string]) : []),
-        ...(a.convert ? wrap(`convert: ${a.convert}`, 'label', width).map(labelBlock) : []),
-        ...mappingBlocks(a, width),
-    ];
+    const labelBlocks = (a: ReportElement, width: number): Array<[TextClass, string]> => {
+        const label = authored(a) ? a.title : a.arrowKind === 'channel' ? channelText(a) : undefined;
+        return [
+            ...(showBadge(a) ? [['badge', a.marker!] as [TextClass, string]] : []),
+            ...(label ? wrap(label, 'label', width).map((t) => ['label', t] as [TextClass, string]) : []),
+            ...(a.convert ? wrap(`convert: ${a.convert}`, 'label', width).map(labelBlock) : []),
+            ...mappingBlocks(a, width),
+        ];
+    };
     const blockHeight = (blocks: LabelBlock[]) => blocks.reduce((h, [cls]) => h + FONTS[cls].size * LINE, 0);
     const emptyLanes = activeLanes.map((_, i) => i).filter((i) => !boxes.some((b) => b.lane === i));
 

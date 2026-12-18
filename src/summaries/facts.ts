@@ -21,6 +21,8 @@ const ENTRY_BASENAMES = new Set(['index.ts', 'index.tsx', 'index.js', 'index.jsx
 const TYPE_ONLY_KINDS = new Set<SourceNode['kind']>(['interface', 'type', 'enum']);
 export const TEST_PATH_RE = /(^|\/)(testing|test_utils|test-utils|__tests__|__mocks__|tests?|fixtures?)\//i;
 export const EXCLUDED_SECTION_SEGMENT_RE = /^(?:\..*|__mocks__|__tests__|tests?|fixtures?)$/i;
+const NON_RUNNABLE_TEST_PATH_RE = /(^|\/)(?:fixtures?|__mocks__|test[_-]utils?)(\/|$)/i;
+const RUNNABLE_TEST_FILE_RE = /\.(?:test|spec|e2e|pw)\.[^/]+$/i;
 const TOP_K_EXCLUDE = 10;
 const MAX_WIDELY_USED = 10;
 const MAX_PER_SRC_FOLDER = 2;
@@ -99,9 +101,141 @@ function discoverRoots(packageJsons: Record<string, string>): string[] {
         .sort((a, b) => b.length - a.length || cmpCi(a, b));
 }
 
+const DIRECTIVE_COMMENT_RE =
+    /^(?:eslint-|oxlint-|prettier-ignore|stylelint-|biome-ignore|istanbul\s+ignore|v8\s+ignore|c8\s+ignore|@ts-|\/\/\/\s*<reference|SPDX-License-Identifier\b|Copyright\s+(?:\(c\)|©|\d)|Licensed\s+under\b)/i;
+const MODULE_TAG_RE = /^@(?:fileoverview|file|module|packageDocumentation)\b\s*/i;
+const ROLE_PREFIX_RE = /^(?:Purpose|Role|Summary):\s+/i;
+
+function cleanCommentLines(rawLines: readonly string[]): { kind: 'directive' | 'empty' | 'role'; text?: string } {
+    const trimmed = rawLines.map((l) => l.trim());
+    let sawDirective = false;
+    while (trimmed.length) {
+        const head = trimmed[0]!;
+        if (!head) {
+            trimmed.shift();
+            continue;
+        }
+        const stripped = head.replace(MODULE_TAG_RE, '').trim();
+        if (DIRECTIVE_COMMENT_RE.test(stripped) || DIRECTIVE_COMMENT_RE.test(head)) {
+            sawDirective = true;
+            trimmed.shift();
+            continue;
+        }
+        break;
+    }
+    while (trimmed.length && !trimmed[trimmed.length - 1]) trimmed.pop();
+    if (!trimmed.length) return { kind: sawDirective ? 'directive' : 'empty' };
+
+    const first = trimmed[0]!.replace(MODULE_TAG_RE, '').trim();
+    const paragraph: string[] = [];
+    for (let idx = 0; idx < trimmed.length; idx++) {
+        const line = idx === 0 ? first : trimmed[idx]!;
+        if (!line || /^@[a-zA-Z]/.test(line) || DIRECTIVE_COMMENT_RE.test(line)) {
+            if (paragraph.length > 0) break;
+            if (!line) continue;
+            break;
+        }
+        paragraph.push(line);
+    }
+    const joined = paragraph.join(' ').replace(/\s+/g, ' ').replace(ROLE_PREFIX_RE, '').trim();
+    return joined ? { kind: 'role', text: joined } : { kind: 'empty' };
+}
+
+function parseBlockComment(body: string): { kind: 'directive' | 'empty' | 'role'; text?: string } {
+    const raw = body.startsWith('*') ? body.slice(1) : body;
+    const lines = raw.split('\n').map((l) => l.replace(/^\s*\*\s?/, ''));
+    return cleanCommentLines(lines);
+}
+
+/** Extract a file's short role from its leading module comment, or a sole export's doc comment, without executing code. */
+export function extractFileRole(sourceText: string | undefined, soleExportLine?: number): string | undefined {
+    if (!sourceText) return undefined;
+    const text = sourceText.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    let i = 0;
+    if (text.startsWith('#!')) {
+        const nl = text.indexOf('\n');
+        if (nl === -1) return undefined;
+        i = nl + 1;
+    }
+
+    while (i < text.length) {
+        while (i < text.length && /\s/.test(text[i]!)) i++;
+        if (i >= text.length) break;
+
+        const directiveMatch = /^['"]use\s+[^'"]+['"]\s*;?/.exec(text.slice(i));
+        if (directiveMatch) {
+            i += directiveMatch[0].length;
+            continue;
+        }
+
+        if (text.startsWith('/*', i)) {
+            const end = text.indexOf('*/', i + 2);
+            if (end === -1) break;
+            const parsed = parseBlockComment(text.slice(i + 2, end));
+            i = end + 2;
+            if (parsed.kind === 'role') return parsed.text;
+            continue;
+        }
+
+        if (text.startsWith('//', i)) {
+            const commentLines: string[] = [];
+            while (i < text.length) {
+                const lineEnd = text.indexOf('\n', i);
+                const end = lineEnd === -1 ? text.length : lineEnd;
+                const line = text.slice(i, end);
+                const trimmedLine = line.trimStart();
+                if (!trimmedLine.startsWith('//')) break;
+                commentLines.push(trimmedLine.slice(2).replace(/^\s?/, ''));
+                i = lineEnd === -1 ? text.length : lineEnd + 1;
+                if (lineEnd === -1) break;
+            }
+            const parsed = cleanCommentLines(commentLines);
+            if (parsed.kind === 'role') return parsed.text;
+            continue;
+        }
+
+        break;
+    }
+
+    if (soleExportLine === undefined || soleExportLine < 2) return undefined;
+    const lines = text.split('\n');
+    let idx = Math.min(soleExportLine - 2, lines.length - 1);
+    while (idx >= 0 && (!lines[idx]!.trim() || /^\s*@/.test(lines[idx]!))) idx--;
+    if (idx < 0) return undefined;
+
+    const endLine = lines[idx]!.trim();
+    if (endLine.endsWith('*/')) {
+        const startIdx = (() => {
+            for (let k = idx; k >= 0; k--) {
+                if (lines[k]!.trimStart().startsWith('/*')) return k;
+            }
+            return -1;
+        })();
+        if (startIdx >= 0) {
+            const block = lines.slice(startIdx, idx + 1).join('\n');
+            const openPos = block.indexOf('/*');
+            const closePos = block.lastIndexOf('*/');
+            if (openPos !== -1 && closePos > openPos + 1) {
+                const parsed = parseBlockComment(block.slice(openPos + 2, closePos));
+                if (parsed.kind === 'role') return parsed.text;
+            }
+        }
+    } else if (endLine.startsWith('//')) {
+        const collected: string[] = [];
+        while (idx >= 0 && lines[idx]!.trimStart().startsWith('//')) {
+            collected.unshift(lines[idx]!.trimStart().slice(2).replace(/^\s?/, ''));
+            idx--;
+        }
+        const parsed = cleanCommentLines(collected);
+        if (parsed.kind === 'role') return parsed.text;
+    }
+
+    return undefined;
+}
+
 export function fromAnalysis(
     analysis: Analysis,
-    packageJsons: Record<string, string>,
+    files: Record<string, string>,
     opts: {
         repoName: string;
         configFilesCount?: number;
@@ -112,7 +246,7 @@ export function fromAnalysis(
 ): SummariesInput {
     const revision = analysis.revision ?? null;
     const pinned = Boolean(revision && /^[0-9a-f]{40,64}$/i.test(revision));
-    const filteredPkgJsons = extractPackageJsons(packageJsons);
+    const filteredPkgJsons = extractPackageJsons(files);
     return {
         repoName: opts.repoName,
         revision,
@@ -123,6 +257,7 @@ export function fromAnalysis(
         edges: analysis.edges,
         files: analysis.files.filter((f) => isSource(f.path) && !isDeclaration(f.path)),
         packageJsons: filteredPkgJsons,
+        sources: files,
         configFilesCount: opts.configFilesCount ?? Object.keys(filteredPkgJsons).length,
         moduleRoots: opts.moduleRoots ?? discoverRoots(filteredPkgJsons),
         hasDeclExtPackages: true,
@@ -159,7 +294,8 @@ export function fromReview(
         if (after && isSource(after.path) && !isDeclaration(after.path)) headFiles.push(after);
     }
 
-    const packageJsons = extractPackageJsons(data.review.sources?.head ?? {});
+    const headSources = data.review.sources?.head ?? {};
+    const packageJsons = extractPackageJsons(headSources);
     const configFilesCount = data.artifacts.filter(
         (a) => a.after && a.after.availability === 'embedded' && isConfig(a.path),
     ).length;
@@ -178,6 +314,7 @@ export function fromReview(
         edges: headEdges,
         files: headFiles,
         packageJsons,
+        sources: headSources,
         configFilesCount,
         moduleRoots,
         hasDeclExtPackages,
@@ -220,6 +357,74 @@ function buildWorkspaceDeps(packageJsons: Record<string, string>, roots: readonl
         allowedRootsFor.set(r, allowed);
     }
     return allowedRootsFor;
+}
+
+const MAX_DEP_SYMBOLS = 4;
+const CHECK_SCRIPT_NAME_RE =
+    /^(?:format(?::check)?|lint(?::[a-z0-9-]+)?|check(?::(?!full\b)[a-z0-9-]+)?|typecheck|test(?::(?:unit|fast|integration))?)$/i;
+
+function extractImportedSymbols(rawText: string): string[] {
+    const names: string[] = [];
+    const header = rawText
+        .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const named = /\{([^}]*)\}/.exec(header);
+    if (named?.[1]) {
+        for (const part of named[1].split(',')) {
+            const cleaned = part
+                .trim()
+                .replace(/^type\s+/, '')
+                .trim();
+            if (!cleaned) continue;
+            const orig = cleaned.split(/\s+as\s+/)[0]?.trim();
+            if (orig) names.push(orig);
+        }
+    }
+    const defMatch = /^(?:import|export)\s+(?:type\s+)?([A-Za-z_$][\w$]*)\s*(?:,|\s+from\b)/.exec(header);
+    if (defMatch?.[1] && defMatch[1] !== 'type' && defMatch[1] !== '*') {
+        names.push(defMatch[1]);
+    }
+    return names;
+}
+
+function collectRootCheckCommands(packageJsons: Record<string, string>): {
+    packageManager?: string;
+    checkCommands: string[];
+} {
+    const pkgContent =
+        packageJsons['package.json'] ?? Object.entries(packageJsons).sort((a, b) => cmpCi(a[0], b[0]))[0]?.[1];
+    if (!pkgContent) return { checkCommands: [] };
+    try {
+        const parsed = JSON.parse(pkgContent) as {
+            packageManager?: unknown;
+            scripts?: Record<string, unknown>;
+        };
+        const pmRaw =
+            typeof parsed.packageManager === 'string' ? parsed.packageManager.split('@')[0]?.trim() : undefined;
+        const packageManager = pmRaw && /^(?:pnpm|npm|yarn|bun)$/.test(pmRaw) ? pmRaw : undefined;
+        const scripts = parsed.scripts ?? {};
+        const names = Object.keys(scripts).filter(
+            (name) => typeof scripts[name] === 'string' && CHECK_SCRIPT_NAME_RE.test(name),
+        );
+        const hasFormatCheck = names.includes('format:check');
+        const filtered = hasFormatCheck ? names.filter((n) => n !== 'format') : names;
+        const rank = (name: string): number => {
+            if (name === 'format:check') return 0;
+            if (name === 'lint') return 1;
+            if (name.startsWith('lint:')) return 2;
+            if (name === 'check:context') return 3;
+            if (name === 'typecheck') return 4;
+            if (name === 'check:fast') return 5;
+            if (name === 'check') return 6;
+            if (name === 'test') return 7;
+            return 8;
+        };
+        filtered.sort((a, b) => rank(a) - rank(b) || cmpCi(a, b));
+        return { ...(packageManager ? { packageManager } : {}), checkCommands: filtered };
+    } catch {
+        return { checkCommands: [] };
+    }
 }
 
 function collectNpmScriptsByFile(
@@ -521,6 +726,8 @@ interface InternalModule {
     exportedSymbols: ExportFact[];
     reexportNames: Set<string>;
     outPairs: Map<string, number>;
+    outPairSymbols: Map<string, Set<string>>;
+    outPairImportNames: Map<string, Set<string>>;
     inPairs: Map<string, number>;
     extPackages: Map<string, number>;
     extCallTargets: Map<string, { node: SourceNode; callerFolders: Set<string>; count: number }>;
@@ -584,6 +791,8 @@ export function buildSummariesFacts(input: SummariesInput): SummariesFacts {
                 exportedSymbols: [],
                 reexportNames: new Set(),
                 outPairs: new Map(),
+                outPairSymbols: new Map(),
+                outPairImportNames: new Map(),
                 inPairs: new Map(),
                 extPackages: new Map(),
                 extCallTargets: new Map(),
@@ -615,11 +824,14 @@ export function buildSummariesFacts(input: SummariesInput): SummariesFacts {
 
     const fileCallers = new Map<string, Set<string>>();
     const folderCallers = new Map<string, Set<string>>();
+    const extFileImporters = new Map<string, Set<string>>();
+    const allFileUsers = new Map<string, Set<string>>();
     const importedByFolder = new Map<string, Set<string>>();
     const fileExtPackages = new Map<string, Set<string>>();
     const symbolReuse = new Map<string, SymbolReuseRecord>();
     const testsByMod = new Map<string, Set<string>>();
     const addTest = (physDir: string, testFile: string) => {
+        if (NON_RUNNABLE_TEST_PATH_RE.test(testFile) && !RUNNABLE_TEST_FILE_RE.test(testFile)) return;
         if (physDir && physDir !== '.' && modules.has(physDir)) addToSet(testsByMod, physDir, testFile);
     };
     for (const tf of testFileSet) addTest(physicalDirOf(tf, roots, depth), tf);
@@ -673,7 +885,21 @@ export function buildSummariesFacts(input: SummariesInput): SummariesFacts {
             crossModuleEdgeCount += count;
             sMod.outPairs.set(tPhys, (sMod.outPairs.get(tPhys) ?? 0) + count);
             tMod.inPairs.set(sPhys, (tMod.inPairs.get(sPhys) ?? 0) + count);
+            addToSet(extFileImporters, tn.file, sPhys);
+            if (tn.kind !== 'file' && tn.kind !== 'property' && tn.name) {
+                addToSet(sMod.outPairSymbols, tPhys, tn.name);
+            } else if (
+                (e.kind === 'import' || e.kind === 'type-import' || e.kind === 'reexport') &&
+                e.occurrences?.length
+            ) {
+                for (const occ of e.occurrences) {
+                    for (const sym of extractImportedSymbols(occ.text)) {
+                        addToSet(sMod.outPairImportNames, tPhys, sym);
+                    }
+                }
+            }
         }
+        if (sn.file !== tn.file) addToSet(allFileUsers, tn.file, sn.file);
 
         if (e.kind === 'import' || e.kind === 'type-import' || e.kind === 'reexport') continue;
         if (tn.kind === 'file') continue;
@@ -1001,8 +1227,50 @@ export function buildSummariesFacts(input: SummariesInput): SummariesFacts {
                     return false;
                 })
                 .slice(0, MAX_WIDELY_USED)
-                .map((sr) => ({ name: sr.node.name, physicalDir: sr.physicalDir }));
+                .map((sr) => ({ name: sr.node.name, physicalDir: sr.physicalDir, file: sr.node.file }));
         }
+
+        const extCallerByFile = new Map<string, Set<string>>();
+        for (const ct of m.extCallTargets.values()) {
+            let dirs = extCallerByFile.get(ct.node.file);
+            if (!dirs) {
+                dirs = new Set();
+                extCallerByFile.set(ct.node.file, dirs);
+            }
+            for (const dir of ct.callerFolders) dirs.add(dir);
+        }
+        const fileScore = (f: FileInfo): number => {
+            const base = posix.basename(f.path);
+            const exportCount = Object.keys(f.exports ?? {}).length;
+            const isEntry = npmScriptsByFile.has(f.path) || (ENTRY_BASENAMES.has(base) && exportCount > 0);
+            const extCallers = extCallerByFile.get(f.path)?.size ?? 0;
+            const extImporters = extFileImporters.get(f.path)?.size ?? 0;
+            const fileUsers = allFileUsers.get(f.path)?.size ?? 0;
+            return (
+                extCallers * 8 +
+                extImporters * 4 +
+                (isEntry ? 6 : 0) +
+                Math.min(fileUsers, 8) * 2 +
+                Math.min(exportCount, 12) +
+                Math.min(Math.floor(f.lines / 30), 10)
+            );
+        };
+        const summaryFiles = m.files
+            .slice()
+            .sort((a, b) => fileScore(b) - fileScore(a) || b.lines - a.lines || cmpCi(a.path, b.path))
+            .map((f) => {
+                const localExports = exportedByFile.get(f.path) ?? [];
+                const soleExportLine =
+                    Object.keys(f.exports ?? {}).length === 1 && localExports.length === 1
+                        ? localExports[0]!.line
+                        : undefined;
+                const role = extractFileRole(input.sources?.[f.path], soleExportLine);
+                return {
+                    file: f.path,
+                    lines: f.lines,
+                    ...(role ? { role } : {}),
+                };
+            });
 
         const ownPrefix = m.physicalDir + '/';
         const modTests = [...(testsByMod.get(m.physicalDir) ?? [])]
@@ -1023,11 +1291,21 @@ export function buildSummariesFacts(input: SummariesInput): SummariesFacts {
             fanInE,
             fanOutM,
             fanOutE,
+            files: summaryFiles,
             entryPoints: buildEntryPoints(m),
             exports: summaryExports,
             dependsOn: [...m.outPairs.entries()]
                 .sort((a, b) => b[1] - a[1] || cmpCi(a[0], b[0]))
-                .map(([physicalDir, total]) => ({ physicalDir, total })),
+                .map(([physicalDir, total]) => {
+                    const symSet = m.outPairSymbols.get(physicalDir);
+                    const fallbackSet = m.outPairImportNames.get(physicalDir);
+                    const chosen = symSet && symSet.size > 0 ? symSet : fallbackSet;
+                    const symbols =
+                        chosen && chosen.size > 0 && chosen.size <= MAX_DEP_SYMBOLS
+                            ? [...chosen].sort(cmpCi)
+                            : undefined;
+                    return { physicalDir, total, ...(symbols ? { symbols } : {}) };
+                }),
             extPackages: [...m.extPackages.entries()]
                 .sort((a, b) => b[1] - a[1] || cmpCi(a[0], b[0]))
                 .map(([name, count]) => ({ name, count })),
@@ -1054,9 +1332,12 @@ export function buildSummariesFacts(input: SummariesInput): SummariesFacts {
         .sort((a, b) => b[1].lines - a[1].lines || cmpCi(a[0], b[0]))
         .map(([area, agg]) => ({ area, ...agg }));
 
+    const { packageManager, checkCommands } = collectRootCheckCommands(input.packageJsons);
+    const checkSet = new Set(checkCommands);
     const toolingEntries: string[] = [];
     for (const [file, names] of [...npmScriptsByFile.entries()].sort((a, b) => cmpCi(a[0], b[0]))) {
-        toolingEntries.push(`pnpm ${names[0]} -> ${file}`);
+        const nonCheckNames = names.filter((n) => !checkSet.has(n));
+        if (nonCheckNames.length) toolingEntries.push(`pnpm ${nonCheckNames[0]} -> ${file}`);
     }
     const rootMod = modules.get('.');
     if (rootMod) {
@@ -1081,6 +1362,8 @@ export function buildSummariesFacts(input: SummariesInput): SummariesFacts {
             moduleCount: allModules.length,
             crossModuleEdgeCount,
             topAreas,
+            ...(packageManager ? { packageManager } : {}),
+            checkCommands,
             toolingEntries,
             excludedStats,
         },

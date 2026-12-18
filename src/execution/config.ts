@@ -14,7 +14,7 @@ function string(v: unknown, where: string) {
 }
 export function validateExecutionConfig(value: unknown): ExecutionConfig {
     const v = object(value, 'execution');
-    keys(v, ['entries', 'discoverHtml', 'callbacks', 'maxContexts', 'maxPasses'], 'execution');
+    keys(v, ['entries', 'discoverHtml', 'callbacks', 'callbackPresets', 'maxContexts', 'maxPasses'], 'execution');
     if (v.discoverHtml !== undefined && typeof v.discoverHtml !== 'boolean')
         throw new Error('execution.discoverHtml must be boolean');
     for (const k of ['maxContexts', 'maxPasses'])
@@ -45,6 +45,14 @@ export function validateExecutionConfig(value: unknown): ExecutionConfig {
             if (!Number.isSafeInteger(r.argument) || Number(r.argument) < 0 || Number(r.argument) > 32)
                 throw new Error('callback.argument must be 0..32');
         }
+    }
+    if (
+        v.callbackPresets !== undefined &&
+        (!Array.isArray(v.callbackPresets) ||
+            v.callbackPresets.some((preset) => preset !== 'react') ||
+            new Set(v.callbackPresets).size !== v.callbackPresets.length)
+    ) {
+        throw new Error('execution.callbackPresets must contain unique known preset names');
     }
     return v as ExecutionConfig;
 }

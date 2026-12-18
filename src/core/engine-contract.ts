@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import type { Engine, EngineProvider, Limit, typescript } from 'arch-engine/engine';
+import type { Engine, EngineProvider, Limit, StoreCache, typescript } from 'arch-engine/engine';
 import type { DeclRef, QueryContext, SourceTreeFacts } from 'arch-engine/querying';
 import type { Snapshot as EngineSnapshot } from 'arch-engine/snapshot';
 
@@ -27,7 +27,10 @@ export type TypeScriptProviderOptions = Parameters<typeof typescript>[0];
 
 export type ConfigureTypeScript = (options: TypeScriptProviderOptions) => EngineProvider;
 export type ReadLimits = (engine: Engine, provider?: 'typescript') => readonly Limit[];
-export type OpenTypeScript = (capture: EngineSnapshot, options?: TypeScriptProviderOptions) => Engine;
+export type OpenTypeScript = (
+    capture: EngineSnapshot,
+    options?: TypeScriptProviderOptions & { readonly cache?: StoreCache | false },
+) => Engine;
 
 export type ExtensionLinkRole =
     | 'execution-context'

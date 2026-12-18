@@ -754,23 +754,12 @@ export function resolveCrates(
         }
     }
     const limits = [...limitsByKey.values()];
-    const otherWorkspaces = (() => {
-        const byManifest = new Map<string, { manifest: string; crates: string[]; pathDepsIn: number }>();
-        for (const s of ['head', 'base'] as const)
-            for (const ow of f.rust?.[s]?.otherWorkspaces ?? [])
-                if (!byManifest.has(ow.manifest)) byManifest.set(ow.manifest, ow);
-        return [...byManifest.values()];
-    })();
     const short = (s: FlowSide) => f.sides[s].revision.slice(0, 9);
     const at = (e: { anchor: { file: string; line: number } } | undefined, s: FlowSide) =>
         e ? `${e.anchor.file}:${e.anchor.line}@${s}` : '';
     const agentText = [
         `crates ${short('base')}..${short('head')}: ${f.edges.base.size} -> ${f.edges.head.size} workspace edges, ${f.crates.base.size} -> ${f.crates.head.size} crates, ${f.modules.base.size} -> ${f.modules.head.size} modules, ${f.uses.base.size} -> ${f.uses.head.size} local uses`,
         ...missing.map((m) => `  No Cargo workspace captured at ${m.revision}`),
-        ...otherWorkspaces.map(
-            (ow) =>
-                `  other workspace not drawn: ${ow.manifest} (${ow.crates.join(', ') || 'none'}; ${ow.pathDepsIn} path deps in)`,
-        ),
         ...[...f.changes.values()].map(
             (c) =>
                 `  ${c.change} ${c.key}${c.change === 'modified' ? ` optional ${JSON.stringify(c.base!.optional?.features ?? null)} -> ${JSON.stringify(c.head!.optional?.features ?? null)}` : ''} ${[at(c.base, 'base'), at(c.head, 'head')].filter(Boolean).join(' ')}`,
@@ -796,7 +785,6 @@ export function resolveCrates(
         title: spec.title ?? 'Crate dependencies',
         ...(spec.caption ? { caption: spec.caption } : {}),
         missing,
-        otherWorkspaces,
         picture: {
             bands: spec.bands ?? [],
             nodes,

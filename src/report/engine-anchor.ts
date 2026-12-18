@@ -1,18 +1,24 @@
 import {
+    createTreeSitterProvider,
+    getTreeSitterTable,
+    LANGUAGE_REGISTRY,
+    languageForPath,
     openEngine,
     QueryError,
     rust,
     typescript,
     unavailable,
+    yaml,
     type Engine,
     type EngineProvider,
     type StoreCache,
+    type TreeSitterLanguageRuntime,
 } from 'arch-engine/engine';
 import { isSourceFile } from 'arch-engine/core';
 import type { RustParser } from 'arch-engine/rust';
 import type { WgslParser } from 'arch-engine/wgsl';
 import { resolveSnapshotTsconfig, storedReviewSnapshot } from '../core/engine-snapshot';
-import type { WgslConfig } from '../core/model';
+import type { ChannelConfig, WgslConfig } from '../core/model';
 import type { FlowSide, ReviewViewsData } from '../review/model';
 import type { ReportDocument } from './model';
 import { createComposedWgslProvider } from './wgsl-compose';
@@ -24,14 +30,19 @@ export interface ReportCheckOptions {
     wgslParser?: WgslParser;
     wgslParserKey?: string;
     wgslConfig?: WgslConfig;
+    channels?: readonly ChannelConfig[];
+    strict?: boolean;
     tsconfig?: string;
     cacheDirectory?: string;
     cacheRepositoryRoot?: string;
     cache?: StoreCache | false;
     previewOnFault?: boolean;
+    readonly treeSitter?: Partial<Record<string, TreeSitterLanguageRuntime>>;
+    readonly unavailableLanguages?: Partial<Record<string, string>>;
+    includeTypeScript?: boolean;
 }
 
-/** Opens an `arch-engine` instance for one review side with TypeScript, Rust, and WGSL providers as needed. */
+/** Opens an `arch-engine` instance for one review side with TypeScript, Rust, WGSL, YAML, and tree-sitter providers as needed. */
 export function openReportEngine(
     data: ReviewViewsData,
     side: FlowSide,
@@ -39,36 +50,79 @@ export function openReportEngine(
 ): Engine | undefined {
     const snapshot = storedReviewSnapshot(data, side, { label: side });
     const paths = [...Object.keys(snapshot.files), ...snapshot.uncaptured.map((entry) => entry.path)];
+    const presentLanguages = new Set<string>();
+    for (const filePath of paths) {
+        const entry = languageForPath(filePath);
+        if (entry) presentLanguages.add(entry.id);
+    }
     const providers: EngineProvider[] = [];
-    if (paths.some(isSourceFile)) {
-        const { tsconfig = 'tsconfig.json', captured } = resolveSnapshotTsconfig(snapshot, options);
-        providers.push(
-            captured
-                ? typescript({ tsconfig })
-                : unavailable('typescript', `TypeScript files exist but ${tsconfig} was not captured`),
-        );
-    }
-    if (paths.some((filePath) => filePath.endsWith('.rs'))) {
-        providers.push(
-            options?.rustParser !== undefined
-                ? rust({
-                      parser: options.rustParser,
-                      ...(options.rustParserKey ? { parserKey: options.rustParserKey } : {}),
-                  })
-                : unavailable('rust', 'Rust files exist but tree-sitter-rust parser was not initialized'),
-        );
-    }
-    if (paths.some((filePath) => filePath.endsWith('.wgsl'))) {
-        const wgslConfig = options?.wgslConfig ?? data.wgslConfig;
-        providers.push(
-            options?.wgslParser !== undefined
-                ? createComposedWgslProvider({
-                      parser: options.wgslParser,
-                      ...(options.wgslParserKey ? { parserKey: options.wgslParserKey } : {}),
-                      ...(wgslConfig ? { wgslConfig } : {}),
-                  })
-                : unavailable('wgsl', 'WGSL files exist but Naga IR parser was not initialized'),
-        );
+    for (const entry of LANGUAGE_REGISTRY) {
+        if (!presentLanguages.has(entry.id)) continue;
+        switch (entry.collector) {
+            case 'typescript': {
+                if (options?.includeTypeScript === false || !paths.some(isSourceFile)) break;
+                const { tsconfig = 'tsconfig.json', captured } = resolveSnapshotTsconfig(snapshot, options);
+                providers.push(
+                    captured
+                        ? typescript({ tsconfig })
+                        : unavailable('typescript', `TypeScript files exist but ${tsconfig} was not captured`),
+                );
+                break;
+            }
+            case 'rust':
+                providers.push(
+                    options?.rustParser !== undefined
+                        ? rust({
+                              parser: options.rustParser,
+                              ...(options.rustParserKey ? { parserKey: options.rustParserKey } : {}),
+                          })
+                        : unavailable('rust', 'Rust files exist but tree-sitter-rust parser was not initialized'),
+                );
+                break;
+            case 'wgsl': {
+                const wgslConfig = options?.wgslConfig ?? data.wgslConfig;
+                providers.push(
+                    options?.wgslParser !== undefined
+                        ? createComposedWgslProvider({
+                              parser: options.wgslParser,
+                              ...(options.wgslParserKey ? { parserKey: options.wgslParserKey } : {}),
+                              ...(wgslConfig ? { wgslConfig } : {}),
+                          })
+                        : unavailable('wgsl', 'WGSL files exist but Naga IR parser was not initialized'),
+                );
+                break;
+            }
+            case 'yaml':
+                providers.push(yaml());
+                break;
+            case 'tree-sitter': {
+                const unavailableReason = options?.unavailableLanguages?.[entry.id];
+                const runtime = options?.treeSitter?.[entry.id];
+                const table = getTreeSitterTable(entry.id);
+                if (unavailableReason !== undefined) {
+                    providers.push(
+                        unavailable(
+                            entry.id,
+                            unavailableReason ||
+                                `${entry.displayName} files exist but the ${entry.displayName} grammar was not loaded`,
+                        ),
+                    );
+                } else if (runtime !== undefined && table !== undefined) {
+                    providers.push(createTreeSitterProvider(table, { runtime }));
+                } else {
+                    providers.push(
+                        unavailable(
+                            entry.id,
+                            `${entry.displayName} files exist but the ${entry.displayName} grammar was not loaded`,
+                        ),
+                    );
+                }
+                break;
+            }
+            case 'none':
+                providers.push(unavailable(entry.id, `${entry.displayName} files exist but no grammar is installed`));
+                break;
+        }
     }
     if (!providers.length) return undefined;
 
@@ -87,17 +141,37 @@ export function openReportEngine(
     });
 }
 
+export interface ResolvedQueryEntity {
+    readonly kind: string;
+    readonly subkind: string;
+    readonly provider?: string;
+    readonly name?: string;
+    readonly qualifiedName?: string;
+}
+
 export function resolveQueryAnchor(
     engine: Engine,
     query: unknown,
-): { ok: true; file: string; line: number; endLine: number } | { ok: false; message: string } {
+):
+    | { ok: true; file: string; line: number; endLine: number; entity: ResolvedQueryEntity }
+    | { ok: false; message: string } {
     try {
         const entity = engine.fromJSON(query as Parameters<Engine['fromJSON']>[0]).one();
+        const attrQualifiedName =
+            typeof entity.attrs?.qualifiedName === 'string' ? entity.attrs.qualifiedName : undefined;
+        const qualifiedName = attrQualifiedName ?? entity.qualifiedName ?? entity.name;
         return {
             ok: true,
             file: entity.location.file,
             line: entity.location.line,
             endLine: entity.location.endLine ?? entity.location.line,
+            entity: {
+                kind: entity.kind,
+                subkind: entity.subkind,
+                provider: entity.provider,
+                ...(entity.name !== undefined ? { name: entity.name } : {}),
+                ...(qualifiedName !== undefined ? { qualifiedName } : {}),
+            },
         };
     } catch (error) {
         if (error instanceof QueryError) return { ok: false, message: error.message };
@@ -105,89 +179,167 @@ export function resolveQueryAnchor(
     }
 }
 
-export function reportQueryAnchorSides(doc: ReportDocument): { base: boolean; head: boolean } {
+function visitReportAnchors(
+    doc: ReportDocument,
+    onAnchor: (anc: Record<string, unknown>, side: FlowSide | undefined) => void,
+    onDocMeta?: (meta: { typeKind?: unknown; arrowKind?: unknown; side?: FlowSide }) => void,
+): void {
     const single = doc.revision !== undefined;
-    const sides = { base: false, head: false };
     const record = (value: unknown): Record<string, unknown> | undefined =>
         value !== null && typeof value === 'object' && !Array.isArray(value)
             ? (value as Record<string, unknown>)
             : undefined;
     const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-    const mark = (value: unknown) => {
+    const visit = (value: unknown, fallbackSide?: FlowSide) => {
         const anc = record(value);
-        if (!anc || anc.query === undefined) return;
-        const side = anc.at ?? (single ? 'head' : undefined);
-        if (side === 'base') sides.base = true;
-        else if (side === 'head') sides.head = true;
+        if (!anc) return;
+        const rawAt = anc.at ?? fallbackSide ?? (single ? 'head' : undefined);
+        const side = rawAt === 'base' || rawAt === 'head' ? rawAt : undefined;
+        onAnchor(anc, side);
     };
-    const anchors = (value: unknown) => list(value).forEach(mark);
+    const anchors = (value: unknown, fallbackSide?: FlowSide) => list(value).forEach((v) => visit(v, fallbackSide));
 
     const types = record(doc.types);
     if (types) {
         for (const spec of Object.values(types)) {
             const typeSpec = record(spec);
             if (!typeSpec) continue;
-            mark(typeSpec.anchor);
+            onDocMeta?.({ typeKind: typeSpec.kind });
+            visit(typeSpec.anchor);
             anchors(typeSpec.anchors);
         }
     }
 
-    for (const lane of list(doc.lanes)) mark(record(lane)?.anchor);
+    for (const lane of list(doc.lanes)) visit(record(lane)?.anchor);
     for (const pic of list(doc.pictures)) {
         const picture = record(pic);
         if (!picture) continue;
+        const picSide = picture.side === 'base' || picture.side === 'head' ? picture.side : single ? 'head' : undefined;
         for (const boxValue of list(picture.boxes)) {
             const box = record(boxValue);
             if (!box) continue;
-            anchors(box.anchors);
+            anchors(box.anchors, picSide);
             for (const portValue of [...list(box.inputs), ...list(box.outputs)]) {
                 const port = record(portValue);
                 if (!port) continue;
-                mark(port.anchor);
-                anchors(port.anchors);
+                visit(port.anchor, picSide);
+                anchors(port.anchors, picSide);
             }
         }
-        for (const arrow of list(picture.arrows)) anchors(record(arrow)?.anchors);
+        for (const arrowValue of list(picture.arrows)) {
+            const arrow = record(arrowValue);
+            if (!arrow) continue;
+            onDocMeta?.({ arrowKind: arrow.kind, side: picSide });
+            anchors(arrow.anchors, picSide);
+        }
     }
     const frame = record(doc.frame);
     if (frame) {
+        const frameSide = frame.side === 'base' ? 'base' : 'head';
         for (const res of list(frame.resources)) {
             const resource = record(res);
             if (!resource) continue;
-            mark(resource.anchor);
-            anchors(resource.anchors);
+            visit(resource.anchor, frameSide);
+            anchors(resource.anchors, frameSide);
         }
         for (const value of list(frame.steps)) {
             const step = record(value);
             if (!step) continue;
-            mark(step.anchor);
-            anchors(step.anchors);
+            visit(step.anchor, frameSide);
+            anchors(step.anchors, frameSide);
             const coalesces = record(step.coalesces);
             if (coalesces) {
-                mark(coalesces.anchor);
-                anchors(coalesces.anchors);
+                visit(coalesces.anchor, frameSide);
+                anchors(coalesces.anchors, frameSide);
             }
             for (const access of [...list(step.reads), ...list(step.writes)]) {
                 const acc = record(access);
                 if (!acc) continue;
-                mark(acc.anchor);
-                anchors(acc.anchors);
+                visit(acc.anchor, frameSide);
+                anchors(acc.anchors, frameSide);
             }
         }
     }
+}
+
+export function reportQueryAnchorSides(doc: ReportDocument): { base: boolean; head: boolean } {
+    const sides = { base: false, head: false };
+    visitReportAnchors(doc, (anc, side) => {
+        if (anc.query === undefined || !side) return;
+        sides[side] = true;
+    });
     return sides;
 }
 
-export function sideHasRustSources(data: ReviewViewsData, side: FlowSide): boolean {
-    return (
-        Object.keys(data.review.sources[side]).some((filePath) => filePath.endsWith('.rs')) ||
-        data.review[side].inventory.some((filePath) => filePath.endsWith('.rs'))
+function sidePaths(data: ReviewViewsData, side: FlowSide): string[] {
+    return [...Object.keys(data.review.sources[side]), ...data.review[side].inventory];
+}
+
+function queryTargetsOnlyNonTs(query: unknown): boolean {
+    if (!Array.isArray(query) || query.length === 0) return false;
+    const first = query[0];
+    if (!Array.isArray(first) || first[0] !== 'files') return false;
+    const arg = first[1];
+    const patterns = typeof arg === 'string' ? [arg] : Array.isArray(arg) ? arg : [];
+    return patterns.length > 0 && patterns.every((p) => typeof p === 'string' && /\.(?:rs|wgsl)$/i.test(p));
+}
+
+/**
+ * True when checking `doc` on `side` touches any TypeScript/JavaScript source, symbol, query, or arrow kind
+ * that requires the TypeScript compiler provider.
+ */
+export function reportNeedsTypeScript(doc: ReportDocument, data: ReviewViewsData, side: FlowSide): boolean {
+    const nodeFiles = new Map<string, string>();
+    for (const node of data.review.nodes) {
+        const s =
+            side === 'head'
+                ? (node.after ?? (node.status !== 'removed' ? node : undefined))
+                : (node.before ?? (node.status !== 'added' ? node : undefined));
+        if (s) nodeFiles.set(node.id, s.file);
+    }
+    let needed = false;
+    visitReportAnchors(
+        doc,
+        (anc, ancSide) => {
+            if (needed || ancSide !== side) return;
+            if (typeof anc.file === 'string' && isSourceFile(anc.file)) {
+                needed = true;
+                return;
+            }
+            if (typeof anc.symbol === 'string') {
+                const file = nodeFiles.get(anc.symbol) ?? anc.symbol.split('#')[0] ?? '';
+                if (!file.endsWith('.rs') && !file.endsWith('.wgsl')) {
+                    needed = true;
+                    return;
+                }
+            }
+            if (anc.query !== undefined && !queryTargetsOnlyNonTs(anc.query)) {
+                needed = true;
+            }
+        },
+        (meta) => {
+            if (needed) return;
+            if (meta.typeKind === 'ts') needed = true;
+            if ((meta.arrowKind === 'render' || meta.arrowKind === 'channel') && meta.side === side) needed = true;
+        },
     );
+    return needed;
+}
+
+export function sideHasRustSources(data: ReviewViewsData, side: FlowSide): boolean {
+    return sidePaths(data, side).some((filePath) => languageForPath(filePath)?.id === 'rust');
 }
 
 export function sideHasWgslSources(data: ReviewViewsData, side: FlowSide): boolean {
-    return (
-        Object.keys(data.review.sources[side]).some((filePath) => filePath.endsWith('.wgsl')) ||
-        data.review[side].inventory.some((filePath) => filePath.endsWith('.wgsl'))
-    );
+    return sidePaths(data, side).some((filePath) => languageForPath(filePath)?.id === 'wgsl');
+}
+
+/** Returns sorted unique tree-sitter language ids present in `side` sources or inventory. */
+export function sideTreeSitterLanguages(data: ReviewViewsData, side: FlowSide): readonly string[] {
+    const ids = new Set<string>();
+    for (const filePath of sidePaths(data, side)) {
+        const lang = languageForPath(filePath);
+        if (lang?.collector === 'tree-sitter') ids.add(lang.id);
+    }
+    return [...ids].sort();
 }

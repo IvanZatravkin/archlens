@@ -161,6 +161,39 @@ test('resolveCacheLayout rejects cache directories inside repo, review, or cwd g
     assert.equal(fromEnv.cacheRoot, path.resolve(outsideDir));
 });
 
+test('wrapped StoreCache uses gzip files and pruneCache removes legacy JSON stores', (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-gzip-store-cache-'));
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+    const layout = resolveCacheLayout({
+        repo: path.join(tmp, 'repo'),
+        cacheDir: path.join(tmp, 'cache'),
+        cwd: tmp,
+        contentIdentity: 'a'.repeat(64),
+    });
+    const key = 'gzip-store-key';
+    const payload = { v: 6, key, outputs: [], catalogs: [] };
+    const stats = createCacheRunStats();
+    const storeCache = openWrappedStoreCache(layout, layout.excludeRoots, stats);
+    const storeFile = path.join(layout.engineDir, `${key}.json.gz`);
+
+    storeCache.set(key, payload);
+    assert.equal(fs.existsSync(storeFile), true);
+    assert.deepEqual(storeCache.get(key), payload);
+    assert.equal(stats.storeWrites, 1);
+    assert.equal(stats.storeHits, 1);
+    assert.equal(stats.activeStoreFiles.has(storeFile), true);
+
+    const legacyFile = path.join(layout.engineDir, 'legacy.json');
+    fs.writeFileSync(legacyFile, JSON.stringify(payload));
+    const pruned = pruneCache(layout, { maxEngineBytes: 0, stats });
+
+    assert.equal(fs.existsSync(storeFile), true);
+    assert.equal(fs.existsSync(legacyFile), false);
+    assert.equal(pruned.engineCount, 1);
+    assert.equal(pruned.prunedStores, 1);
+});
+
 test('StoreCache hits deterministically with Rust + WGSL parserKeys, touches mtime, cleans orphans, and preserves active files on prune', async (t) => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-store-cache-'));
     t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -624,8 +657,8 @@ test('cache temp cleanup preserves live sibling PIDs, tolerates concurrent ENOEN
     fs.mkdirSync(deadBundleTmp, { recursive: true });
 
     // Simulate concurrent ENOENT between readdirSync and statSync / unlinkSync during pruneCache.
-    const vanishingStore = path.join(layout.engineDir, 'vanishing.json');
-    const evictedStore = path.join(layout.engineDir, 'evicted.json');
+    const vanishingStore = path.join(layout.engineDir, 'vanishing.json.gz');
+    const evictedStore = path.join(layout.engineDir, 'evicted.json.gz');
     fs.writeFileSync(vanishingStore, '{"v":5}');
     fs.writeFileSync(evictedStore, '{"v":5,"pad":"123456"}');
 
@@ -705,4 +738,151 @@ test('cache temp cleanup preserves live sibling PIDs, tolerates concurrent ENOEN
     assert.equal(stats.storeHits, 1);
     assert.equal(stats.storeMisses, 2);
     assert.equal(stats.storeWrites, 2);
+});
+
+test('facts populates store cache, non-execution config reuses stores, review honors --cache, and cached check prints timings', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-cache-wiring-'));
+    try {
+        const repo = path.join(tmp, 'repo');
+        const cacheDir = path.join(tmp, 'cache');
+        const reviewOut = path.join(tmp, 'review-out');
+        fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+        runGit(repo, ['init', '-q']);
+        runGit(repo, ['config', 'user.name', 'Test']);
+        runGit(repo, ['config', 'user.email', 'test@localhost']);
+        fs.writeFileSync(path.join(repo, 'tsconfig.json'), '{"compilerOptions":{"strict":true}}');
+        fs.writeFileSync(path.join(repo, 'src/lib.ts'), 'export function work(): number { return 1; }\n');
+        runGit(repo, ['add', '.']);
+        runGit(repo, ['commit', '-qm', 'base']);
+        const baseSha = runGit(repo, ['rev-parse', 'HEAD']).trim();
+        fs.writeFileSync(path.join(repo, 'src/lib.ts'), 'export function work(): number { return 2; }\n');
+        runGit(repo, ['add', '.']);
+        runGit(repo, ['commit', '-qm', 'head']);
+        const headSha = runGit(repo, ['rev-parse', 'HEAD']).trim();
+
+        const cfgA = path.join(tmp, 'cfg-a.json');
+        const cfgB = path.join(tmp, 'cfg-b.json');
+        fs.writeFileSync(cfgA, JSON.stringify({ execution: { entries: [{ file: 'src/lib.ts', kind: 'node-main' }] } }));
+        fs.writeFileSync(
+            cfgB,
+            JSON.stringify({
+                execution: { entries: [{ file: 'src/lib.ts', kind: 'node-main' }] },
+                frame: { callShapes: [{ mode: 'sample', pattern: 'custom(', label: 's' }] },
+            }),
+        );
+
+        const facts1 = spawnSync(
+            process.execPath,
+            [
+                path.join(ROOT, 'dist/cli/report.js'),
+                'facts',
+                '--repo',
+                repo,
+                '--base',
+                baseSha,
+                '--head',
+                headSha,
+                '--config',
+                cfgA,
+                '--cache',
+                cacheDir,
+            ],
+            { encoding: 'utf8', timeout: 60_000 },
+        );
+        assert.equal(facts1.status, 0, facts1.stderr);
+        assert.match(facts1.stderr, /\(2 stores, 1 bundles, /);
+        const fp = facts1.stdout.match(/fingerprint: (\S+)/)[1];
+
+        // Changing non-execution config misses bundle cache but hits both TS+execution stores.
+        const facts2 = spawnSync(
+            process.execPath,
+            [
+                path.join(ROOT, 'dist/cli/report.js'),
+                'facts',
+                '--repo',
+                repo,
+                '--base',
+                baseSha,
+                '--head',
+                headSha,
+                '--config',
+                cfgB,
+                '--cache',
+                cacheDir,
+                '--timings',
+            ],
+            { encoding: 'utf8', timeout: 60_000 },
+        );
+        assert.equal(facts2.status, 0, facts2.stderr);
+        assert.match(facts2.stderr, /\(2 stores, 2 bundles, /);
+
+        // Unconditional review --cache hits the shared bundle cache (no "Inventoried " capture).
+        const revCached = spawnSync(
+            process.execPath,
+            [
+                path.join(ROOT, 'dist/cli/review.js'),
+                '--repo',
+                repo,
+                '--base',
+                baseSha,
+                '--head',
+                headSha,
+                '--config',
+                cfgA,
+                '--cache',
+                cacheDir,
+                '--no-html',
+                '--out',
+                reviewOut,
+            ],
+            { encoding: 'utf8', timeout: 60_000 },
+        );
+        assert.equal(revCached.status, 0, revCached.stderr);
+        assert.doesNotMatch(revCached.stderr, /Inventoried /);
+        assert.match(revCached.stderr, /^Cache: .+ \(2 stores, 2 bundles,/m);
+
+        const reportPath = path.join(tmp, 'change.report.yaml');
+        fs.writeFileSync(
+            reportPath,
+            [
+                'format: archlens-report/1',
+                `baseRevision: ${baseSha}`,
+                `headRevision: ${headSha}`,
+                `fingerprint: ${fp}`,
+                'title: Cached timings check',
+                'lanes:',
+                '  - { id: app, label: App, anchor: { at: head, file: src/lib.ts, lines: "1" } }',
+                'pictures:',
+                '  - id: after',
+                '    side: head',
+                '    boxes:',
+                '      - { id: w, lane: app, title: work(), marker: modified, anchors: [{ at: head, file: src/lib.ts, lines: "1" }] }',
+            ].join('\n'),
+        );
+        const checkTimed = spawnSync(
+            process.execPath,
+            [
+                path.join(ROOT, 'dist/cli/report.js'),
+                'check',
+                '--report',
+                reportPath,
+                '--repo',
+                repo,
+                '--base',
+                baseSha,
+                '--head',
+                headSha,
+                '--config',
+                cfgA,
+                '--cache',
+                cacheDir,
+                '--timings',
+            ],
+            { encoding: 'utf8', timeout: 60_000 },
+        );
+        assert.equal(checkTimed.status, 0, checkTimed.stdout + checkTimed.stderr);
+        assert.match(checkTimed.stderr, /Phase timings \(phase, ms\):\nBundle cache read\t\d+\nReport check\t\d+/);
+    } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
 });

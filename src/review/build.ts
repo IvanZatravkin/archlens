@@ -1,3 +1,4 @@
+import type { StoreCache } from 'arch-engine/engine';
 import { canonicalizeExecution } from '../execution/identity';
 import type { Analysis, Config, Snapshot } from '../core/model';
 import { analyzeReviewSide } from '../core/analyze';
@@ -92,10 +93,23 @@ export function buildViews(
     renames: Record<string, string> = {},
     links: LinksSource[] = [],
     flows?: AuthoredFlowsDocument | { error: string; path: string },
+    onPhase?: (phase: string, stage: 'start' | 'end', ms?: number) => void,
+    storeCache?: StoreCache | false,
 ): ReviewViewsData {
-    const baseSide = analyzeReviewSide(base, config);
+    const analysisStarted = performance.now();
+    onPhase?.('TS and execution analysis', 'start');
+    let baseSide: ReturnType<typeof analyzeReviewSide>;
+    let headSide: ReturnType<typeof analyzeReviewSide>;
+    try {
+        baseSide = analyzeReviewSide(base, config, storeCache);
+        headSide = base === head ? baseSide : analyzeReviewSide(head, config, storeCache);
+    } finally {
+        onPhase?.('TS and execution analysis', 'end', performance.now() - analysisStarted);
+    }
+
+    const assemblyStarted = performance.now();
+    onPhase?.('Execution/views assembly', 'start');
     const a = withArtifacts(baseSide.analysis, base);
-    const headSide = base === head ? baseSide : analyzeReviewSide(head, config);
     const b = base === head ? a : withArtifacts(headSide.analysis, head);
     const beforeFlow = baseSide.decision;
     let afterFlow = headSide.decision;
@@ -194,5 +208,6 @@ export function buildViews(
                 : 'Partial source capture; not a full project.'),
     };
     data.changeFlows = projectChangeFlows(data, flows, routeNodeIds(data));
+    onPhase?.('Execution/views assembly', 'end', performance.now() - assemblyStarted);
     return data;
 }

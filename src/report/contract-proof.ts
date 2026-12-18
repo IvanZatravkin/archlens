@@ -1,6 +1,14 @@
 import type { WgslIrEntryAccessMode, WgslIrResourceClass, WgslIrStorageAccess } from 'arch-engine/wgsl';
 import type { FrameAccessMode } from '../connectors/model';
-import type { ArrowProofLevel, ReportDocument, ReportElement, ReportElementSpec, ReportPortSpec } from './model';
+import {
+    SYNTACTIC_PROOF_LEVELS,
+    type ArrowProofLevel,
+    type ReportDocument,
+    type ReportElement,
+    type ReportElementSpec,
+    type ReportPortSpec,
+    type SyntacticProofLevel,
+} from './model';
 
 export interface WgslSlotInfo {
     group?: number;
@@ -553,11 +561,16 @@ export const FRAME_WRITE_MODES = WRITE_MODES;
  * Severity of each verdict, used wherever report stages combine proofs: a higher rank is a worse verdict,
  * so a combined proof is the worst of its parts and a fault always wins.
  */
+const SYNTACTIC_PROOF_RANK = Object.fromEntries(SYNTACTIC_PROOF_LEVELS.map((level) => [level, 3])) as Record<
+    SyntacticProofLevel,
+    number
+>;
+
 export const PROOF_RANK: Record<ArrowProofLevel, number> = {
     fault: 6,
     'not-checked': 5,
     authored: 4,
-    'syntactic-rust': 3,
+    ...SYNTACTIC_PROOF_RANK,
     'ir-wgsl': 2,
     'verified-message': 1,
     'verified-ts': 0,
@@ -576,10 +589,10 @@ const VERIFIED_PROOFS: ReadonlySet<ArrowProofLevel> = new Set<ArrowProofLevel>([
     'verified-ts',
     'ir-wgsl',
     'verified-message',
-    'syntactic-rust',
+    ...SYNTACTIC_PROOF_LEVELS,
 ]);
 
-/** True only for the four proofs that a checker confirmed; `authored`, `not-checked` and `fault` are not. */
+/** True only for proofs confirmed by a checker; `authored`, `not-checked` and `fault` are not. */
 export function isVerifiedProof(level: ArrowProofLevel): boolean {
     return VERIFIED_PROOFS.has(level);
 }

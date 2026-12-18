@@ -7,7 +7,7 @@ import {
     type UncapturedEntry,
 } from 'arch-engine/snapshot';
 import type { Config, Snapshot } from './model';
-import { assertPath, defaultExclude, matches, slash } from './util';
+import { assertPath, pathExcluded, pathSelected, slash } from './util';
 
 export type { EngineSnapshot, SnapshotInput, UncapturedEntry };
 
@@ -36,7 +36,7 @@ export interface ArchLensSnapshotInput extends Omit<Snapshot, 'inventory'> {
     readonly root?: string;
 }
 
-export interface EngineSnapshotConfig extends Pick<Config, 'exclude' | 'project'> {
+export interface EngineSnapshotConfig extends Pick<Config, 'exclude' | 'include' | 'project'> {
     readonly tsconfig?: string;
     readonly root?: string;
     readonly label?: string;
@@ -141,7 +141,6 @@ export function toEngineSnapshot(snapshot: ArchLensSnapshotInput, config: Engine
     const explicitConfig = config.tsconfig ?? config.project;
     if (explicitConfig !== undefined) assertPath(explicitConfig);
 
-    const excludePatterns = [...defaultExclude, ...(config.exclude ?? [])];
     const entriesByPath = new Map<string, CapturedEntry>();
     for (const entry of snapshot.entries ?? []) {
         assertPath(entry.path);
@@ -156,7 +155,7 @@ export function toEngineSnapshot(snapshot: ArchLensSnapshotInput, config: Engine
         assertPath(filePath);
         const text = snapshot.files[filePath]!;
         seen.add(filePath);
-        if (matches(filePath, excludePatterns)) {
+        if (!pathSelected(filePath, config)) {
             const entry = entriesByPath.get(filePath);
             if (entry && entry.availability !== 'embedded') {
                 uncaptured.push(uncapturedFromEntry(entry));
@@ -187,14 +186,14 @@ export function toEngineSnapshot(snapshot: ArchLensSnapshotInput, config: Engine
             assertPath(linkPath);
             const target = snapshot.links[linkPath]!;
             assertPath(target);
-            if (!matches(linkPath, excludePatterns)) setOwnProperty(links, linkPath, target);
+            if (!pathExcluded(linkPath, config)) setOwnProperty(links, linkPath, target);
         }
     }
 
     const directories: string[] = [];
     for (const directory of snapshot.directories ?? []) {
         assertPath(directory);
-        if (!matches(directory, excludePatterns) && !matches(`${directory}/`, excludePatterns)) {
+        if (!pathExcluded(directory, config) && !pathExcluded(`${directory}/`, config)) {
             directories.push(directory);
         }
     }
@@ -253,4 +252,19 @@ export function resolveSnapshotTsconfig(
     if (Object.hasOwn(snapshot.files, 'tsconfig.json')) return { tsconfig: 'tsconfig.json', captured: true };
     if (Object.hasOwn(snapshot.files, 'jsconfig.json')) return { tsconfig: 'jsconfig.json', captured: true };
     return { tsconfig: undefined, captured: false };
+}
+
+/** Lists captured nested tsconfig.json paths (excluding root and node_modules) in deterministic order. */
+export function discoverNestedTsconfigs(paths: Iterable<string>): string[] {
+    const found: string[] = [];
+    for (const filePath of paths) {
+        if (
+            filePath.endsWith('/tsconfig.json') &&
+            !filePath.startsWith('node_modules/') &&
+            !filePath.includes('/node_modules/')
+        ) {
+            found.push(filePath);
+        }
+    }
+    return found.sort();
 }

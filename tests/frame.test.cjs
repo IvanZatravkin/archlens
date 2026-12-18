@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { parseGpuFrame } = require('../dist/connectors/gpu-frame');
 const { validateConfig } = require('../dist/core/config');
 const { parseReportFile } = require('../dist/report/file');
+const { frameSvg } = require('../dist/report/frame-picture');
 const { renderReportPages } = require('../dist/report/html');
 const { resolveReport } = require('../dist/report/resolve');
 const { renderFindingsText, renderReportText } = require('../dist/report/text');
@@ -415,4 +416,59 @@ frame:
         ),
         renderFindingsText(multiWrite.findings),
     );
+});
+
+test('multi-row frameSvg wraps rows dynamically to stay within the 2:1 aspect ratio ceiling', async () => {
+    for (const stepCount of [4, 5]) {
+        const steps = Array.from({ length: stepCount }, (_, idx) => ({
+            id: `step-${idx}`,
+            order: idx,
+            title: `Render pass stage ${idx + 1} with wide label`,
+            kind: 'render-pass',
+            panelId: `p-${idx}`,
+            reads:
+                idx > 0
+                    ? [
+                          {
+                              id: `r-${idx}`,
+                              resource: 'tex',
+                              resourceTitle: 'SceneColor',
+                              version: `v${idx - 1}`,
+                              mode: 'sample',
+                              direction: 'read',
+                              proof: 'authored',
+                              panelId: `p-${idx}`,
+                          },
+                      ]
+                    : [],
+            writes: [
+                {
+                    id: `w-${idx}`,
+                    resource: 'tex',
+                    resourceTitle: 'SceneColor',
+                    version: `v${idx}`,
+                    mode: 'clear-write',
+                    direction: 'write',
+                    proof: 'authored',
+                    panelId: `p-${idx}`,
+                },
+            ],
+            measurements: [],
+        }));
+        const resources = Array.from({ length: stepCount }, (_, idx) => ({
+            resource: 'tex',
+            version: `v${idx}`,
+            title: 'SceneColor',
+            panelId: `res-${idx}`,
+        }));
+        const svg = await frameSvg({ title: `${stepCount}-step frame`, steps, resources });
+        const match = /viewBox="0 0 (\d+) (\d+)"/.exec(svg);
+        assert.ok(match, svg);
+        const w = Number(match[1]);
+        const h = Number(match[2]);
+        const rowsCount = (svg.match(/class="frame-row"/g) ?? []).length;
+        const limit = rowsCount <= 1 ? 4.5 : 2.0;
+        assert.ok(w / h <= limit, `${stepCount}-step aspect ${w}x${h} (${(w / h).toFixed(2)}:1) exceeds ${limit}:1`);
+        assert.ok(w / h >= 0.45, `${stepCount}-step aspect ${w}x${h} below 0.45:1`);
+    }
 });

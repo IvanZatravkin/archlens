@@ -6,7 +6,7 @@ export interface RustAnchor {
     line: number;
 }
 export interface RustCrate {
-    /** The package name; edges and report specs name crates by it. */
+    /** The package name, or `<name>@<dir>` when names collide across workspaces or standalone crates. */
     id: string;
     manifest: string;
     line: number;
@@ -67,22 +67,15 @@ export interface RustLimit {
         | 'macro-module'
         | 'module-missing'
         | 'use-unresolved'
-        | 'use-unverified';
+        | 'use-unverified'
+        | 'unreachable-file';
     file: string;
     line?: number;
     detail: string;
 }
-export interface OtherRustWorkspace {
-    manifest: string;
-    crates: string[];
-    /** Path dependencies from this workspace pointing into the primary workspace's member directories. */
-    pathDepsIn: number;
-}
 export interface RustGraphSide {
     revision: string;
     workspaces: Array<{ manifest: string; members: string[] }>;
-    /** Secondary workspaces in the same revision (e.g. a standalone tool manifest with its own `[workspace]`), never merged into `crates`/`edges`. */
-    otherWorkspaces?: OtherRustWorkspace[];
     crates: RustCrate[];
     edges: RustEdge[];
     modules: RustModule[];
@@ -107,7 +100,7 @@ export interface RustUseChange {
     base?: RustUseEdge;
     head?: RustUseEdge;
 }
-/** A side is absent when its revision captured no Cargo workspace. */
+/** A side is absent when its revision captured no Cargo manifest. */
 export interface RustGraphData {
     base?: RustGraphSide;
     head?: RustGraphSide;

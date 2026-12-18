@@ -173,8 +173,8 @@ importers:
         specifier: 2.6.2
         version: 2.6.2
       arch-engine:
-        specifier: file:.staging/arch-engine-0.1.0.tgz
-        version: file:.staging/arch-engine-0.1.0.tgz(toml-eslint-parser@1.0.3)(web-tree-sitter@0.27.2)
+        specifier: file:.staging/arch-engine-0.2.0.tgz
+        version: file:.staging/arch-engine-0.2.0.tgz(toml-eslint-parser@1.0.3)
       diff:
         specifier: 9.0.0
         version: 9.0.0
@@ -191,7 +191,7 @@ importers:
         specifier: 1.0.3
         version: 1.0.3
       web-tree-sitter:
-        specifier: ^0.27.2
+        specifier: 0.27.2
         version: 0.27.2
       yaml:
         specifier: 2.9.1
@@ -1039,24 +1039,15 @@ packages:
     resolution: {integrity: sha512-zbB9rCJAT1rbjiVDb2hqKFHNYLxgtk8NURxZ3IZwD3F6NtxbXZQCnnSi1Lkx+IDohdPlFp222wVALIheZJQSEg==}
     engines: {node: '>=8'}
 
-  arch-engine@file:.staging/arch-engine-0.1.0.tgz:
-    resolution: {integrity: sha512-hWCLvbbTlKvl0JaaJhdg481CpBV+xuVmImmGM09fXDD+dPABrSLhu/BkRC0Vhr2gZIasUfat4Ml9w7qYNtIrhg==, tarball: file:.staging/arch-engine-0.1.0.tgz}
-    version: 0.1.0
+  arch-engine@file:.staging/arch-engine-0.2.0.tgz:
+    resolution: {integrity: sha512-z5k+9SL5gjSTgLvM7J/AWpLK3iuX4x1+ItGHzwQf+1Dm3clpa4L1oBP/T7+DNrnauEbCQWQ0GJzWw6B2RWCccA==, tarball: file:.staging/arch-engine-0.2.0.tgz}
+    version: 0.2.0
     engines: {node: '>=22.20.0'}
     hasBin: true
     peerDependencies:
       toml-eslint-parser: 1.0.3
-      tree-sitter-go: 0.25.0
-      tree-sitter-python: 0.25.0
-      web-tree-sitter: 0.27.2
     peerDependenciesMeta:
       toml-eslint-parser:
-        optional: true
-      tree-sitter-go:
-        optional: true
-      tree-sitter-python:
-        optional: true
-      web-tree-sitter:
         optional: true
 
   argparse@3.0.4:
@@ -2079,13 +2070,13 @@ snapshots:
     dependencies:
       color-convert: 2.0.1
 
-  arch-engine@file:.staging/arch-engine-0.1.0.tgz(toml-eslint-parser@1.0.3)(web-tree-sitter@0.27.2):
+  arch-engine@file:.staging/arch-engine-0.2.0.tgz(toml-eslint-parser@1.0.3):
     dependencies:
       ts-morph: 28.0.0
+      web-tree-sitter: 0.27.2
       yaml: 2.9.1
     optionalDependencies:
       toml-eslint-parser: 1.0.3
-      web-tree-sitter: 0.27.2
 
   argparse@3.0.4: {}
 

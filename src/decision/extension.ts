@@ -35,6 +35,7 @@ export interface DecisionFacts {
 export const decisionFactsKey = defineFactKey<DecisionFacts>('archlens.decision.v1');
 
 const decisionFacts: FactQuery<DecisionFacts> = {
+    cacheKey: 'archlens.decision.v1',
     key: decisionFactsKey,
     collect(context: QueryContext): readonly DecisionFacts[] {
         if (context.typescript === undefined || context.project === undefined) {
@@ -81,15 +82,32 @@ function modelDeclarationRef(id: string): { file: string; kind: string; qualifie
     return { file: id.slice(0, hash), kind: id.slice(hash + 1, colon), qualifiedName: id.slice(colon + 1) };
 }
 
-function ownerFromContains(base: CollectorBase): Map<string, Entity> {
-    const byId = new Map(base.entities.map((item) => [item.id, item]));
+interface EntityFileIndex {
+    readonly entitiesByFile: ReadonlyMap<string, readonly Entity[]>;
+    readonly moduleByFile: ReadonlyMap<string, Entity>;
+    readonly parentOf: ReadonlyMap<string, Entity>;
+}
+
+function buildEntityFileIndex(base: CollectorBase): EntityFileIndex {
+    const byId = new Map<string, Entity>();
+    const moduleByFile = new Map<string, Entity>();
+    const entitiesByFile = new Map<string, Entity[]>();
+    for (const item of base.entities) {
+        byId.set(item.id, item);
+        if (item.kind === 'module' && !moduleByFile.has(item.location.file)) {
+            moduleByFile.set(item.location.file, item);
+        }
+        const list = entitiesByFile.get(item.location.file);
+        if (list) list.push(item);
+        else entitiesByFile.set(item.location.file, [item]);
+    }
     const parentOf = new Map<string, Entity>();
     for (const relation of base.relations) {
         if (relation.kind !== 'contains' || !relation.to || parentOf.has(relation.to)) continue;
         const parent = byId.get(relation.from);
         if (parent) parentOf.set(relation.to, parent);
     }
-    return parentOf;
+    return { entitiesByFile, moduleByFile, parentOf };
 }
 
 function matchesMemberOwner(
@@ -112,12 +130,7 @@ function matchesMemberOwner(
     return (owner.qualifiedName ?? owner.name) === ownerQualifiedName;
 }
 
-function declarationFor(
-    id: string,
-    base: CollectorBase,
-    parentOf: ReadonlyMap<string, Entity>,
-    loc?: Location,
-): Entity | undefined {
+function declarationFor(id: string, index: EntityFileIndex, loc?: Location): Entity | undefined {
     const ref = modelDeclarationRef(id);
     if (!ref) return undefined;
 
@@ -126,8 +139,8 @@ function declarationFor(
     const ownerQualifiedName = lastDot >= 0 ? ref.qualifiedName.slice(0, lastDot) : undefined;
     const memberName = lastDot >= 0 ? ref.qualifiedName.slice(lastDot + 1) : ref.qualifiedName;
 
-    const matches = base.entities.filter((candidate) => {
-        if (candidate.location.file !== ref.file) return false;
+    const candidates = index.entitiesByFile.get(ref.file) ?? [];
+    const matches = candidates.filter((candidate) => {
         if (isMemberRef) {
             if (candidate.kind !== 'member') return false;
             if (candidate.subkind !== ref.kind && candidate.subkind !== 'member') return false;
@@ -136,7 +149,7 @@ function declarationFor(
                 (ownerQualifiedName !== undefined &&
                     candidate.qualifiedName === undefined &&
                     candidate.name === memberName);
-            return identityMatches && matchesMemberOwner(candidate, ref.file, ownerQualifiedName, parentOf);
+            return identityMatches && matchesMemberOwner(candidate, ref.file, ownerQualifiedName, index.parentOf);
         }
         return (
             candidate.kind === 'declaration' &&
@@ -162,13 +175,8 @@ function normaliseDecision(facts: readonly DecisionFacts[], base: CollectorBase)
     const seenEntities = new Set<string>();
     const seenRelations = new Set<string>();
 
-    const moduleByFile = new Map<string, Entity>();
-    for (const candidate of base.entities) {
-        if (candidate.kind === 'module' && !moduleByFile.has(candidate.location.file)) {
-            moduleByFile.set(candidate.location.file, candidate);
-        }
-    }
-    const parentOf = ownerFromContains(base);
+    const entityIndex = buildEntityFileIndex(base);
+    const { moduleByFile } = entityIndex;
 
     function registerEntity(item: Entity): Entity {
         if (!seenEntities.has(item.id)) {
@@ -230,7 +238,7 @@ function normaliseDecision(facts: readonly DecisionFacts[], base: CollectorBase)
         missingTargetId?: string,
     ): void {
         if (!to) {
-            const targetDecl = missingTargetId ? declarationFor(missingTargetId, base, parentOf) : undefined;
+            const targetDecl = missingTargetId ? declarationFor(missingTargetId, entityIndex) : undefined;
             const targetRef = missingTargetId ? modelDeclarationRef(missingTargetId) : undefined;
             const subjects = [from.id, ...(targetDecl ? [targetDecl.id] : [])];
             const paths = [
@@ -266,7 +274,7 @@ function normaliseDecision(facts: readonly DecisionFacts[], base: CollectorBase)
         for (const [id, fn] of Object.entries(snapshot.functions)) {
             const current = registerEntity(makeEntity('function', id, fn.name, fn));
             functionEntities.set(id, current);
-            const declaration = declarationFor(id, base, parentOf, fn.location);
+            const declaration = declarationFor(id, entityIndex, fn.location);
             const mod = moduleByFile.get(fn.location.file);
             if (declaration) {
                 contains(declaration, current, fn.location, 'compiler');
@@ -350,7 +358,7 @@ function normaliseDecision(facts: readonly DecisionFacts[], base: CollectorBase)
                     }
                 }
                 if (operation.writtenSymbolId) {
-                    const target = declarationFor(operation.writtenSymbolId, base, parentOf);
+                    const target = declarationFor(operation.writtenSymbolId, entityIndex);
                     link(
                         item,
                         target,
@@ -379,7 +387,7 @@ function normaliseDecision(facts: readonly DecisionFacts[], base: CollectorBase)
             const item = registerEntity(makeEntity('call', call.id, call.text, call));
             const owner =
                 functionEntities.get(call.ownerId) ??
-                declarationFor(call.ownerId, base, parentOf) ??
+                declarationFor(call.ownerId, entityIndex) ??
                 moduleByFile.get(call.location.file);
             if (owner) {
                 contains(owner, item, call.location);
@@ -407,4 +415,8 @@ function normaliseDecision(facts: readonly DecisionFacts[], base: CollectorBase)
     return { entities, families, limitScopes, limits, relations };
 }
 
-export const decisionExtension: EngineExtension = engineExtension(decisionFacts, normaliseDecision);
+export const decisionExtension: EngineExtension = engineExtension(
+    decisionFacts,
+    normaliseDecision,
+    'archlens.decision.normalizer.v1',
+);

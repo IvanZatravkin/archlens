@@ -1,6 +1,6 @@
 # ArchLens
 
-**Agents use ArchLens to write explanations of a project or a change that are tied to the code and checked against it, so people and agents can judge it; automatic diffs are one input, not the product.** An agent writes the explanation (a report or diagram anchored in code, using code queries rather than greps), ArchLens checks supported claims and shows what it could not check (boxes and arrows point at real lines, change markers agree with the diff, worker messages exist, module contract ports/types match TS exports, syntactic Rust signatures, or Naga WGSL IR, TS `call` arrows are checked against compiler-resolved calls while Rust is syntactic, and port-to-port wires show the type mapping and are verified for `gpu` wires only with an anchored Rust host binding and matching `frame:` resource — or for `call` and `message`/`transfer` wires with checked call or `mN` evidence; unresolvable arrows show `not checked`, and captions remain free text labelled `authored`), and a person reviews the result. Agents get text; humans get interactive views. The automatic two-commit comparison is one evidence input, not the headline.
+**Agents use ArchLens to write explanations of a project or a change that are tied to the code and checked against it, so people and agents can judge it; automatic diffs are one input, not the product.** An agent writes a report or diagram anchored in code, using code queries rather than greps. ArchLens checks anchors, change markers, worker messages, and module ports/types against TS exports, syntactic Rust/Python calls, and Naga WGSL IR. TS/JS call and return arrows and TSX/JSX component `render` arrows use compiler evidence; Rust and Python call arrows use syntactic relations from `arch-engine`, while port signatures and host bindings are syntactic. Declared `channel` arrows only corroborate matching literal keys at configured send/receive calls; even a match remains `not checked`, never a verified proof or worker `message`/`transfer` evidence. Port wires show type mappings but need flow evidence: a Rust host binding plus matching `frame:` resource for `gpu`, checked call anchors, a verified TypeScript return receipt, or worker `mN` for `message`/`transfer`. Unresolvable arrows stay `not checked`, and captions remain free text. A person reviews the result. Agents get text; humans get interactive views. The automatic two-commit comparison is one evidence input, not the headline.
 
 Nothing is uploaded, and your target code is never executed.
 
@@ -114,27 +114,27 @@ Real output:
 - **Skills:** Copy [skills/archlens-report/](skills/archlens-report/SKILL.md) into your agent's skills directory (`cp -r skills/archlens-report <agent-skills-dir>/`) to guide agents from `facts` through `check` and `render`. For structural code queries that narrow a code search step by step until the answer is a list of exact places, install the companion skill shipped inside `arch-engine` at `node_modules/arch-engine/skills/arch-engine-query/SKILL.md`. (`archlens-diagram` does not have an agent skill yet.)
 - **Text output:** `archlens-report render` writes `report.txt` beside `report.html`; `archlens-diagram` prints compact overview and per-box text; `archlens-summaries` emits budget-capped per-folder `ARCHLENS.md` or flat orientation sections for **implementers only, never reviewers**; and `archlens-pictures` prints compact tab-separated view summaries (`overview.txt` + `cards/`):
 
-  ```sh
-  node dist/cli/pictures.js --report out/workspace-history --view link-changes --mode text --out out/pictures-link-changes
-  sed -n '1p;3,5p' out/pictures-link-changes/overview.txt
-  ```
+    ```sh
+    node dist/cli/pictures.js --report out/workspace-history --view link-changes --mode text --out out/pictures-link-changes
+    sed -n '1p;3,5p' out/pictures-link-changes/overview.txt
+    ```
 
-  ```text
-  # Link-change review (c2ea0c5 -> c05819455, 8 commits): 6 depth-3 production folders and 3 changed directed folder pairs (10 symbol/file EdgeDeltas).
-  folder	contracts	2	5	1	1	1	0	0	0	0	0	1	0	0	0	0	0	0
-  folder	core	1	2	3	3	0	0	0	1	3	2	2	3	0	0	2	0	0
-  folder	editor	0	0	3	4	3	5	2	2	0	0	0	5	0	0	2	0	0
-  ```
+    ```text
+    # Link-change review (c2ea0c5 -> c05819455, 8 commits): 6 depth-3 production folders and 3 changed directed folder pairs (10 symbol/file EdgeDeltas).
+    folder	contracts	2	5	1	1	1	0	0	0	0	0	1	0	0	0	0	0	0
+    folder	core	1	2	3	3	0	0	0	1	3	2	2	3	0	0	2	0	0
+    folder	editor	0	0	3	4	3	5	2	2	0	0	0	5	0	0	2	0	0
+    ```
 
 - **Query anchors:** In `report.yaml`, prefer `query:` anchors backed by `arch-engine`'s `.one()` over raw line numbers or substring matching. Queries skip comments and string literals, resolve aliased imports and calls across TypeScript/JavaScript, inspect Cargo crates, modules, `use` edges, and syntactic declarations/sites across Rust (no resolved Rust call targets), and fail with per-step and relaxed counts when a selector is empty or ambiguous:
 
-  ```yaml
-  anchors:
-      - at: head
-        query:
-            - [files, 'apps/editor/src/export.worker.ts']
-            - [sites, { kind: call, target: { name: render } }]
-  ```
+    ```yaml
+    anchors:
+        - at: head
+          query:
+              - [files, 'apps/editor/src/export.worker.ts']
+              - [sites, { kind: call, target: { name: render } }]
+    ```
 
 ## Automatic comparison (one evidence input)
 
@@ -154,16 +154,16 @@ node dist/cli/serve.js --report ./reviews/my-branch
 
 ## Languages
 
-| Surface | TypeScript / JavaScript | Rust | Other languages (WGSL, Python, Go, YAML, …) |
-| --- | --- | --- | --- |
-| Report anchors | `query` (via `arch-engine`), `symbol`, `within` / `match`, `lines` + `quote` | `query` (syntactic declarations and sites, `use` edges, Cargo crates via `arch-engine`; no resolved call targets), `within` / `match`, `lines` + `quote` | `match`, `lines` + `quote` (`within` also supports WGSL) |
-| Automatic execution lanes (`main`, workers, `message`/`transfer`) | Analysed statically | Authored lanes only (`anchored, not analysed`) | Authored lanes only (`anchored, not analysed`) |
-| Automatic workspace graph | Compiler-resolved imports, calls, types, heritage | `Cargo.toml` workspace crates (`crates:` in reports, `Crates` family in Compare), modules, and tree-sitter `use` edges only (no Rust call edges or targets) | Not analysed into automatic call/import edges in ArchLens (see [`arch-engine`](https://github.com/IvanZatravkin/arch-engine) for WGSL, Python, Go, and YAML queries) |
-| `archlens-diagram` edges | Checked against captured TS/JS `analysis.edges` and execution `message` routes | Not checked (`archlens-diagram` reads TS/JS `analysis.edges` only) | Not checked (`archlens-diagram` reads TS/JS `analysis.edges` only) |
+| Surface                                                           | TypeScript / JavaScript                                                        | Rust                                                                                                                                                             | Python / Go / Ruby                                                                                                                                                                                                                                                                                                   | Other languages (WGSL, YAML, Java, …)                                                                                                                                                                                                                      |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Report anchors                                                    | `query` (via `arch-engine`), `symbol`, `within` / `match`, `lines` + `quote`   | `query` (syntactic declarations, call sites and targets, `use` edges, Cargo crates via `arch-engine`), qualified `symbol`, `within` / `match`, `lines` + `quote` | `query` and qualified `symbol` (`file#QualifiedName`) via `arch-engine`'s tree-sitter layer (`added` passes for new symbols/fields in existing files; Python call arrows use scope-resolved syntactic relations, while Go/Ruby name-only matches stay `not checked` and fail `--strict`), `match`, `lines` + `quote` | `match`, `lines` + `quote` (`within` also supports WGSL; YAML declarations also open `query` and qualified `symbol` anchors; missing/unavailable grammars or listed languages without a grammar report `not collected` / `unknown` and never pass `added`) |
+| Automatic execution lanes (`main`, workers, `message`/`transfer`) | Analysed statically                                                            | Authored lanes only (`anchored, not analysed`)                                                                                                                   | Authored lanes only (`anchored, not analysed`)                                                                                                                                                                                                                                                                       | Authored lanes only (`anchored, not analysed`)                                                                                                                                                                                                             |
+| Automatic workspace graph                                         | Compiler-resolved imports, calls, types, heritage                              | Cargo workspace and standalone crates (`crates:` in reports, `Crates` family in Compare), modules, and `use` edges only (no Rust call edges or targets)          | Not analysed into automatic call/import edges in ArchLens                                                                                                                                                                                                                                                            | Not analysed into automatic call/import edges in ArchLens (YAML declarations are also opened in ArchLens reports; see [`arch-engine`](https://github.com/IvanZatravkin/arch-engine) for WGSL queries)                                                      |
+| `archlens-diagram` edges                                          | Checked against captured TS/JS `analysis.edges` and execution `message` routes | Not checked (`archlens-diagram` reads TS/JS `analysis.edges` only)                                                                                               | Not checked (`archlens-diagram` reads TS/JS `analysis.edges` only)                                                                                                                                                                                                                                                   | Not checked (`archlens-diagram` reads TS/JS `analysis.edges` only)                                                                                                                                                                                         |
 
 ## What it checks and what it does not do
 
-- **What `archlens-report check` verifies vs leaves unchecked:** `check` verifies revision binding, that boxes and arrows point at real lines, that `added`/`modified`/`moved` markers agree with the diff, TS/JS execution contexts, worker `message`/`transfer` channels, module contract ports/types (against TS exports, Rust syntactic signatures, and WGSL Naga IR), and TS `call`/`return` arrows against compiler-resolved calls and received non-void return values (while Rust `call` arrows, port signatures, and host bindings are syntactic, and Rust `return` wires stay `not checked`). Port-to-port wires show the type mapping (`out → in`, checked via TS assignability, Naga WGSL IR, or syntactic Rust signatures) and still require flow proof: `gpu` wires are verified only with an anchored Rust host binding and matching `frame:` resource (`call`, `return`, and `message`/`transfer` wires require checked call anchors, verified TS return receipt, or worker channel `mN`). WGSL Naga IR verifies shader bindings, structs, entry-point I/O, and `frame:` resource accesses (supporting data-only `wgsl.compose` preambles from captured `.wgsl` files or inert `.rs` string constants), while WGSL `call` arrows, omitted WGSL/Rust call links, dynamic/interface/method dispatch, unresolvable or cross-language arrows, unbacked `gpu` wires without an anchored host binding, and unconfigured TS projects show `not checked`. Captions remain free text (carrying `authored` chips) — the human reviewer reads the code and judges the explanation.
+- **What `archlens-report check` verifies vs leaves unchecked:** It verifies revision binding, real-line anchors, diff-consistent `added`/`modified`/`moved` markers, TS/JS execution contexts, worker `message`/`transfer` routes, module ports/types, and report arrows. TS/JS `call`, `return`, and JSX `render` arrows use compiler-resolved evidence. Worker `message`/`transfer` arrows can use execution message `mN`; WGSL evidence uses Naga IR; Rust and Python call arrows use syntactic relations from `arch-engine`, while port signatures and host bindings are syntactic. `channel` arrows use data-only `channels[]` declarations to compare literal keys at configured send/receive calls; even matching patterns remain `not checked` and never count as worker messages. Port wires show `out → in` type mapping but need separate flow evidence: a Rust host binding and `frame:` resource for `gpu`, checked call anchors, a verified TypeScript return receipt, or worker `mN`. WGSL Naga IR checks shader bindings, structs, entry-point I/O, and `frame:` accesses. Wrapped payloads such as `JSON.stringify({type})`, Rust `serde`/enum dispatch, dynamic or switch dispatch, unresolvable or cross-language arrows, WGSL calls, and unbacked `gpu` wires remain `not checked`. Captions stay free text for the reviewer to judge.
 - **Omitted links (`archlens-diagram` and `archlens-report`):** `archlens-report` reports omitted resolved internal TypeScript `call` links between drawn boxes per picture (with warnings in `check` and notes in `report.html` / `report.txt`), while `archlens-diagram` checks `.links.yaml` + Mermaid diagrams on the newest revision in compact text.
 - **No interactive editing in HTML:** `report.html` and `review.html` are read-only; correcting an authored report happens in YAML and is re-checked with `archlens-report check`. `archlens-diagram` currently outputs compact text only (no HTML viewer).
 - **Never runs target code:** everything is built from an immutable Git or directory capture; nothing is executed or uploaded.
@@ -171,14 +171,14 @@ node dist/cli/serve.js --report ./reviews/my-branch
 
 ## Commands
 
-| Command | Script | What it does |
-| --- | --- | --- |
-| `archlens-report` | `dist/cli/report.js` | Prints `facts`, checks `*.report.yaml` claims, and renders `report.html`, `diffs.html`, and `report.txt` |
-| `archlens-diagram` | `dist/cli/diagram.js` | Prints compact agent text from checked `.links.yaml` + Mermaid diagram claims |
-| `archlens-pictures` | `dist/cli/pictures.js` | Writes compact text summaries (`overview.txt`, `cards/`) or PNG overviews for review views |
-| `archlens-summaries` | `dist/cli/summaries.js` | Emits per-folder orientation sections for coding agents (implementers only, never reviewers) |
-| `archlens-review` | `dist/cli/review.js` | Captures two revisions or directories into a review bundle and checks `--links` diagrams |
-| `archlens-serve` | `dist/cli/serve.js` | Serves a saved review on `127.0.0.1` with on-demand source and flow loading |
+| Command              | Script                  | What it does                                                                                             |
+| -------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `archlens-report`    | `dist/cli/report.js`    | Prints `facts`, checks `*.report.yaml` claims, and renders `report.html`, `diffs.html`, and `report.txt` |
+| `archlens-diagram`   | `dist/cli/diagram.js`   | Prints compact agent text from checked `.links.yaml` + Mermaid diagram claims                            |
+| `archlens-pictures`  | `dist/cli/pictures.js`  | Writes compact text summaries (`overview.txt`, `cards/`) or PNG overviews for review views               |
+| `archlens-summaries` | `dist/cli/summaries.js` | Emits per-folder orientation sections for coding agents (implementers only, never reviewers)             |
+| `archlens-review`    | `dist/cli/review.js`    | Captures two revisions or directories into a review bundle and checks `--links` diagrams                 |
+| `archlens-serve`     | `dist/cli/serve.js`     | Serves a saved review on `127.0.0.1` with on-demand source and flow loading                              |
 
 ## Status and licence
 

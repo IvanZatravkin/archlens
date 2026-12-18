@@ -22,7 +22,7 @@ const { checkTsAssignability } = require('../dist/report/ts-assignability');
 const { assembleReviewBundle } = require('../dist/review/assemble');
 const { snapshotFromText } = require('../dist/review/build');
 const { getRustParser } = require('../dist/rust/modules');
-const { openEngine, rust, wgsl } = require('arch-engine/engine');
+const { openEngine, rust, typescript, wgsl } = require('arch-engine/engine');
 const { createSnapshot } = require('arch-engine/snapshot');
 const { createNagaOnlyWgslParser } = require('arch-engine/wgsl');
 
@@ -1374,4 +1374,80 @@ test('PortModel.wiring classifies wired, boundary, and unwired ports and warns o
         'unwired port: no wire in this picture and no sourceTag/toTag/message boundary',
     );
     assert.equal(out.findings.filter((f) => f.level === 'fail').length, 0);
+});
+
+test('typed or explicitly anchored TS/Rust outputs ports do not require module exports or matching enclosing fn name', async () => {
+    const files = {
+        'src/Dialog.tsx': [
+            'export interface DraftPayload { name: string }',
+            'export function Dialog(props: { onSaved: (d: DraftPayload) => void }) {',
+            '    return props.onSaved({ name: "ok" });',
+            '}',
+            '',
+        ].join('\n'),
+        'crates/gpu/src/lib.rs': [
+            'pub fn bind_resource_group(slot: u32) -> u32 {',
+            '    let binding = slot;',
+            '    binding',
+            '}',
+            '',
+        ].join('\n'),
+    };
+    const rustParser = await getRustParser();
+    const engine = openEngine(createSnapshot({ files, label: 'head' }), {
+        providers: [typescript({ tsconfig: 'tsconfig.json' }), rust({ parser: rustParser })],
+    });
+    const data = await makeBundle(files);
+    const facts = reportFacts(data);
+
+    const doc = {
+        format: 'archlens-report/1',
+        revision: REV,
+        types: {
+            draft: { label: 'DraftPayload', kind: 'ts', anchor: { at: 'head', file: 'src/Dialog.tsx', lines: '1' } },
+            material: { label: 'BufferMaterial', kind: 'authored' },
+        },
+        pictures: [
+            {
+                id: 'ports',
+                side: 'head',
+                boxes: [
+                    {
+                        id: 'dialog',
+                        anchors: [{ at: 'head', file: 'src/Dialog.tsx', lines: '2-4' }],
+                        outputs: [
+                            {
+                                id: 'saved-out',
+                                name: 'onSaved',
+                                typeRef: 'draft',
+                                toTag: 'parent',
+                                anchor: { at: 'head', file: 'src/Dialog.tsx', lines: '2' },
+                            },
+                        ],
+                    },
+                    {
+                        id: 'gpu',
+                        anchors: [{ at: 'head', file: 'crates/gpu/src/lib.rs', lines: '1-4' }],
+                        outputs: [
+                            {
+                                id: 'mat-out',
+                                name: 'material',
+                                typeRef: 'material',
+                                toTag: 'shader',
+                                anchor: { at: 'head', file: 'crates/gpu/src/lib.rs', lines: '2', quote: 'binding' },
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+    };
+
+    const out = checkReportContracts(doc, facts, { engines: { head: engine } });
+    assert.deepEqual(
+        out.findings.filter((f) => f.level === 'fail'),
+        [],
+    );
+    assert.equal(out.boxPorts.get(doc.pictures[0].boxes[0]).outputs[0].proof, 'verified-ts');
+    assert.equal(out.boxPorts.get(doc.pictures[0].boxes[1]).outputs[0].proof, 'authored');
 });

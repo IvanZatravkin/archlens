@@ -11,6 +11,7 @@ import { createExecutionEvaluators, type BoundEvaluatorRuntime } from './evaluat
 import { htmlModuleScripts } from './html';
 import { clonePayload, deliverMessages, type DeliveryState } from './message-delivery';
 import { MessageState } from './message-state';
+import { expandCallbackPresets, hasReactPreset } from './presets';
 import type {
     ExecutionBinding,
     ExecutionConfig,
@@ -304,7 +305,8 @@ export function extractExecution(
         procedures: index.procedures,
         procedureAt: index.procedureAt,
         classInit: index.classInit,
-        callbacks: opts.callbacks,
+        callbacks: [...(opts.callbacks ?? []), ...expandCallbackPresets(opts.callbackPresets)],
+        reactPresetEnabled: hasReactPreset(opts),
         key: executionKey,
         file: index.file,
         location: index.location,
@@ -474,7 +476,7 @@ export function extractExecution(
             }
         }
 
-        if (!entries.length) {
+        if (!entries.length && index.sourceMap.size > 0) {
             addGap(
                 'entry-required',
                 'No runtime entries established. Configure execution.entries or capture HTML module-script entries; import roots are not assumed to be Main.',

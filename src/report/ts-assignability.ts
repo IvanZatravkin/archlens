@@ -39,6 +39,8 @@ export type TsAssignabilityOutcome =
 type QueryProject = ReturnType<typeof loadQueryProject>;
 type QuerySourceFile = ReturnType<QueryProject['getSourceFiles']>[number];
 type QueryProgram = ReturnType<QueryProject['getProgram']>;
+type QueryTypeChecker = ReturnType<QueryProject['getTypeChecker']>;
+type QueryType = ReturnType<QueryTypeChecker['getTypeAtLocation']>;
 type QueryDiagnostic = ReturnType<QueryProgram['getSemanticDiagnostics']>[number];
 type DiagnosticMessageText = ReturnType<QueryDiagnostic['getMessageText']>;
 type NamedDeclaration =
@@ -53,6 +55,8 @@ type QueryDeclaration = NonNullable<ReturnType<ExportedDeclarationsMap['get']>>[
 
 const UNRESOLVED_IMPORT_CODES = new Set([2307, 2792]);
 const MISSING_MODULE_RE = /Cannot find module ['"]([^'"]+)['"]/;
+const MAX_TYPE_WALK_DEPTH = 4;
+const MAX_TYPE_WALK_NODES = 500;
 
 function flattenDiagnosticMessage(message: DiagnosticMessageText): string {
     if (typeof message === 'string') return message;
@@ -80,6 +84,211 @@ function unresolvedImportModules(
     }
     cache.set(sourceFile, modules);
     return modules;
+}
+
+function isDefaultLibrarySource(program: QueryProgram, sourceFile: QuerySourceFile): boolean {
+    return program.compilerObject.isSourceFileDefaultLibrary(sourceFile.compilerNode);
+}
+
+function isDefaultLibraryType(type: QueryType, program: QueryProgram): boolean {
+    const declarations = [
+        ...(type.getSymbol()?.getDeclarations() ?? []),
+        ...(type.getAliasSymbol()?.getDeclarations() ?? []),
+    ];
+    return (
+        declarations.length > 0 &&
+        declarations.every((declaration) => isDefaultLibrarySource(program, declaration.getSourceFile()))
+    );
+}
+
+// `getBaseTypes()` silently drops an unresolved base, so read the heritage expressions themselves.
+function heritageTypes(type: QueryType, checker: QueryTypeChecker): QueryType[] {
+    const types: QueryType[] = [];
+    for (const declaration of type.getSymbol()?.getDeclarations() ?? []) {
+        declaration.forEachChild((clause) => {
+            if (clause.getKindName() !== 'HeritageClause') return;
+            clause.forEachChild((expression) => {
+                types.push(checker.getTypeAtLocation(expression));
+            });
+        });
+    }
+    return types;
+}
+
+const TYPE_REFERENCE_KINDS = new Set(['TypeReference', 'ExpressionWithTypeArguments', 'TypeQuery']);
+const IMPORT_ALIAS_KINDS = new Set(['ImportSpecifier', 'ImportClause', 'NamespaceImport', 'ImportEqualsDeclaration']);
+const IMPORT_STATEMENT_KINDS = new Set(['ImportDeclaration', 'ImportEqualsDeclaration']);
+const REFERENCED_DECLARATION_KINDS = new Set([
+    'InterfaceDeclaration',
+    'ClassDeclaration',
+    'TypeAliasDeclaration',
+    'EnumDeclaration',
+    'VariableDeclaration',
+    'FunctionDeclaration',
+]);
+
+interface UnresolvedImportRoot {
+    readonly type: QueryType;
+    readonly decl?: QueryAstNode;
+    readonly file?: QuerySourceFile;
+}
+
+/**
+ * Uncaptured modules that the given types depend on. Unlike a walk over the reduced `ts.Type` alone, this reads the
+ * declarations' type-position syntax, so `keyof Missing` (reduced to `string | number | symbol`) and an unresolved
+ * base reached through a nested property still count. A missing import counts when the walk references it directly,
+ * or when the type graph reaches `any`/the walk budget while a visited declaring file has unresolved imports.
+ */
+function findUnresolvedImportModulesForTypes(
+    roots: readonly UnresolvedImportRoot[],
+    checker: QueryTypeChecker,
+    program: QueryProgram,
+    unresolvedByFile: Map<QuerySourceFile, readonly string[]>,
+): readonly string[] {
+    const visitedTypes = new Set<QueryType['compilerType']>();
+    const visitedDecls = new Set<unknown>();
+    const reachableUnresolved = new Set<string>();
+    const directUnresolved = new Set<string>();
+    let reachedAnyOrBudget = false;
+
+    const unresolvedForFile = (file: QuerySourceFile): readonly string[] =>
+        unresolvedImportModules(program, unresolvedByFile, file);
+    const recordDeclFile = (file: QuerySourceFile): void => {
+        for (const moduleName of unresolvedForFile(file)) reachableUnresolved.add(moduleName);
+    };
+    const overBudget = (depth: number): boolean =>
+        depth > MAX_TYPE_WALK_DEPTH || visitedTypes.size + visitedDecls.size >= MAX_TYPE_WALK_NODES;
+    const importedModule = (declaration: QueryAstNode): string | undefined => {
+        const statement = [declaration, ...declaration.getAncestors()].find((node) =>
+            IMPORT_STATEMENT_KINDS.has(node.getKindName()),
+        );
+        const literal = statement?.getFirstDescendant((node) => node.getKindName() === 'StringLiteral');
+        return literal?.getText().slice(1, -1);
+    };
+    const isUserDeclaration = (declaration: QueryAstNode): boolean =>
+        !isDefaultLibrarySource(program, declaration.getSourceFile());
+
+    const visitReference = (node: QueryAstNode, depth: number): void => {
+        const name = node.getFirstDescendant((child) => child.getKindName() === 'Identifier');
+        if (!name) return;
+        const typeAtNode = checker.getTypeAtLocation(node);
+        if (typeAtNode.isAny()) {
+            const unresolved = unresolvedForFile(node.getSourceFile());
+            if (unresolved.length > 0) {
+                reachedAnyOrBudget = true;
+                for (const moduleName of unresolved) reachableUnresolved.add(moduleName);
+            }
+        }
+        const symbol = checker.getSymbolAtLocation(name);
+        for (const declaration of symbol?.getDeclarations() ?? []) {
+            if (!IMPORT_ALIAS_KINDS.has(declaration.getKindName())) continue;
+            const moduleName = importedModule(declaration);
+            if (moduleName !== undefined && unresolvedForFile(declaration.getSourceFile()).includes(moduleName)) {
+                directUnresolved.add(moduleName);
+            }
+        }
+        const target = symbol?.isAlias() ? (symbol.getAliasedSymbol() ?? symbol) : symbol;
+        for (const declaration of target?.getDeclarations() ?? []) {
+            if (REFERENCED_DECLARATION_KINDS.has(declaration.getKindName()) && isUserDeclaration(declaration)) {
+                visitDeclarationAst(declaration, depth + 1);
+            }
+        }
+        visitType(typeAtNode, depth + 1);
+    };
+
+    // Type-position syntax only: function bodies hold runtime imports that never shape the declared type.
+    const walk = (node: QueryAstNode, depth: number): void => {
+        node.forEachChild((child) => {
+            const kind = child.getKindName();
+            if (kind === 'Block' || kind === 'ArrowFunction' || kind === 'FunctionExpression') return;
+            if (TYPE_REFERENCE_KINDS.has(kind)) visitReference(child, depth);
+            walk(child, depth);
+        });
+    };
+
+    const visitDeclarationAst = (declaration: QueryAstNode, depth: number): void => {
+        if (visitedDecls.has(declaration.compilerNode)) return;
+        if (overBudget(depth)) {
+            reachedAnyOrBudget = true;
+            return;
+        }
+        visitedDecls.add(declaration.compilerNode);
+        recordDeclFile(declaration.getSourceFile());
+        walk(declaration, depth);
+    };
+
+    const visitDeclarations = (declarations: readonly QueryAstNode[], depth: number): void => {
+        for (const declaration of declarations) {
+            if (!isUserDeclaration(declaration)) continue;
+            recordDeclFile(declaration.getSourceFile());
+            visitDeclarationAst(declaration, depth + 1);
+        }
+    };
+
+    const visitType = (type: QueryType, depth: number): void => {
+        if (type.isAny()) {
+            reachedAnyOrBudget = true;
+            return;
+        }
+        if (visitedTypes.has(type.compilerType)) return;
+        if (overBudget(depth)) {
+            reachedAnyOrBudget = true;
+            return;
+        }
+        visitedTypes.add(type.compilerType);
+
+        for (const constituent of [...type.getUnionTypes(), ...type.getIntersectionTypes()]) {
+            visitType(constituent, depth + 1);
+        }
+        if (type.getTargetType()) {
+            for (const argument of type.getTypeArguments()) visitType(argument, depth + 1);
+        }
+        for (const argument of type.getAliasTypeArguments()) visitType(argument, depth + 1);
+        visitDeclarations(type.getSymbol()?.getDeclarations() ?? [], depth);
+        visitDeclarations(type.getAliasSymbol()?.getDeclarations() ?? [], depth);
+
+        if (!type.isObject() || isDefaultLibraryType(type, program)) return;
+        for (const base of [...heritageTypes(type, checker), ...type.getBaseTypes()]) visitType(base, depth + 1);
+        for (const property of type.getProperties()) {
+            const declarations = property.getDeclarations();
+            const declaration = declarations.find(isUserDeclaration);
+            if (!declaration) {
+                if (declarations.length === 0) reachedAnyOrBudget = true;
+                continue;
+            }
+            visitDeclarations([declaration], depth);
+            visitType(checker.getTypeOfSymbolAtLocation(property, declaration), depth + 1);
+        }
+        const stringIndexType = type.getStringIndexType();
+        if (stringIndexType) visitType(stringIndexType, depth + 1);
+        const numberIndexType = type.getNumberIndexType();
+        if (numberIndexType) visitType(numberIndexType, depth + 1);
+        for (const signatures of [type.getCallSignatures(), type.getConstructSignatures()]) {
+            for (const signature of signatures) {
+                const signatureDeclaration = signature.getDeclaration();
+                if (!isUserDeclaration(signatureDeclaration)) continue;
+                visitDeclarations([signatureDeclaration], depth);
+                for (const parameter of signature.getParameters()) {
+                    const declaration = parameter.getDeclarations()[0];
+                    if (!declaration) {
+                        reachedAnyOrBudget = true;
+                        continue;
+                    }
+                    visitType(checker.getTypeOfSymbolAtLocation(parameter, declaration), depth + 1);
+                }
+                visitType(signature.getReturnType(), depth + 1);
+            }
+        }
+    };
+
+    for (const root of roots) {
+        if (root.file) recordDeclFile(root.file);
+        visitType(root.type, 0);
+        if (root.decl) visitDeclarationAst(root.decl, 0);
+    }
+
+    if (directUnresolved.size > 0) return [...directUnresolved];
+    return reachedAnyOrBudget ? [...reachableUnresolved] : [];
 }
 
 function findDeclaration(sourceFile: QuerySourceFile, target: TsTypeTarget): QueryDeclaration | undefined {
@@ -197,8 +406,28 @@ export function checkTsAssignability(
             };
         }
 
-        const sourceTypeText = sourceType.getText(sourceDecl);
-        const targetTypeText = targetType.getText(targetDecl);
+        // Git-object snapshots omit node_modules, so an uncaptured import can silently widen a nested
+        // property to an error/any type or collapse `keyof Missing` and produce a false verdict.
+        const unresolvedModules = findUnresolvedImportModulesForTypes(
+            [
+                { type: sourceType, decl: sourceDecl, file: sourceFile },
+                { type: targetType, decl: targetDecl, file: targetFile },
+            ],
+            checker,
+            program,
+            unresolvedByFile,
+        );
+        if (unresolvedModules.length > 0) {
+            return {
+                key: check.key,
+                status: 'not-checked',
+                reason: 'unresolved-import',
+                detail: `unresolved import in declaring file: ${unresolvedModules.join(', ')}`,
+            };
+        }
+
+        const sourceTypeText = sourceType.getAliasSymbol()?.getName() ?? sourceType.getText(sourceDecl);
+        const targetTypeText = targetType.getAliasSymbol()?.getName() ?? targetType.getText(targetDecl);
 
         if (sourceType.compilerType === targetType.compilerType) {
             return {
@@ -217,29 +446,6 @@ export function checkTsAssignability(
                 sourceType: sourceTypeText,
                 targetType: targetTypeText,
                 identical: false,
-            };
-        }
-
-        // Git-object snapshots omit node_modules, so an uncaptured import can silently widen a nested
-        // property to an error/any type and produce a false assignable verdict between distinct declarations.
-        const declaringFiles = new Set<QuerySourceFile>([
-            sourceFile,
-            sourceDecl.getSourceFile(),
-            targetFile,
-            targetDecl.getSourceFile(),
-        ]);
-        const unresolvedModules: string[] = [];
-        for (const declaringFile of declaringFiles) {
-            for (const moduleName of unresolvedImportModules(program, unresolvedByFile, declaringFile)) {
-                if (!unresolvedModules.includes(moduleName)) unresolvedModules.push(moduleName);
-            }
-        }
-        if (unresolvedModules.length > 0) {
-            return {
-                key: check.key,
-                status: 'not-checked',
-                reason: 'unresolved-import',
-                detail: `unresolved import in declaring file: ${unresolvedModules.join(', ')}`,
             };
         }
 
@@ -623,20 +829,18 @@ export function createTsReturnReceiptChecker(
                     returnType: returnTypeText,
                 };
             }
-            const declaringFiles = new Set<QuerySourceFile>([sourceFile]);
-            const sigDeclFile = checker
+            const signatureDeclaration = checker
                 .getResolvedSignature(callNode as Parameters<typeof checker.getResolvedSignature>[0])
-                ?.getDeclaration()
-                ?.getSourceFile();
-            if (sigDeclFile) declaringFiles.add(sigDeclFile);
-            const retSymFile = retType.getSymbol()?.getDeclarations()?.[0]?.getSourceFile();
-            if (retSymFile) declaringFiles.add(retSymFile);
-            const unresolvedModules: string[] = [];
-            for (const df of declaringFiles) {
-                for (const mod of unresolvedImportModules(program, unresolvedByFile, df)) {
-                    if (!unresolvedModules.includes(mod)) unresolvedModules.push(mod);
-                }
-            }
+                ?.getDeclaration();
+            const unresolvedModules = findUnresolvedImportModulesForTypes(
+                [
+                    { type: retType, file: sourceFile },
+                    { type: retType, decl: signatureDeclaration, file: signatureDeclaration?.getSourceFile() },
+                ],
+                checker,
+                program,
+                unresolvedByFile,
+            );
             if (unresolvedModules.length > 0) {
                 return {
                     status: 'not-checked',

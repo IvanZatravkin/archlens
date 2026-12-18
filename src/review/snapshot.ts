@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { git, resolveRevision } from '../core/snapshots';
-import { assertPath, defaultExclude, matches, slash } from '../core/util';
+import { assertPath, pathSelected, slash } from '../core/util';
 import type { Config } from '../core/model';
 import type { Entry, RepositorySnapshot } from './model';
 const obviousBinary =
@@ -18,7 +18,7 @@ function decode(buffer: Buffer): string | undefined {
 function classify(file: string, mode: string, size: number, config: Config): Entry['availability'] {
     if (mode === '160000') return 'submodule';
     if (mode === '120000') return 'symlink';
-    if (matches(file, [...defaultExclude, ...(config.exclude ?? [])])) return 'excluded';
+    if (!pathSelected(file, config)) return 'excluded';
     if (obviousBinary.test(file)) return 'binary';
     if (size > (config.maxFileBytes ?? 2 * 1024 * 1024)) return 'oversize';
     return 'embedded';

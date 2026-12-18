@@ -104,7 +104,13 @@ test('emitted CLIs resolve captured pnpm unbuilt entries and retain excluded imp
         [cli, ['--repo', root, '--base', 'HEAD'], false],
         [path.resolve(__dirname, '../dist/cli/review.js'), ['--base-dir', root, '--head-dir', root], true],
     ]) {
-        const out = path.join(root, allText ? 'dist/review' : 'dist/main');
+        const out = allText
+            ? (() => {
+                  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-review-out-'));
+                  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+                  return path.join(dir, 'review');
+              })()
+            : path.join(root, 'dist/main');
         const run = spawnSync(process.execPath, [entry, ...args, '--out', out], { encoding: 'utf8', timeout: 30000 });
         assert.equal(run.status, 0, run.stderr);
         const model = allText
@@ -140,7 +146,9 @@ export const arrow = (x:readonly []) => x;`;
     write('src/a.ts', source);
     git('add', '.');
     git('commit', '-qm', 'unprintable signatures');
-    const out = path.join(root, 'dist/capture');
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-review-out-'));
+    t.after(() => fs.rmSync(outDir, { recursive: true, force: true }));
+    const out = path.join(outDir, 'capture');
     const run = spawnSync(
         process.execPath,
         [
@@ -216,7 +224,9 @@ renderer.renderSignature = (node, checker, file, print) => {
 };
 `,
     );
-    const injectedOut = path.join(root, 'dist/injected');
+    const injectedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-review-out-'));
+    t.after(() => fs.rmSync(injectedDir, { recursive: true, force: true }));
+    const injectedOut = path.join(injectedDir, 'injected');
     const injectedRun = spawnSync(
         process.execPath,
         [

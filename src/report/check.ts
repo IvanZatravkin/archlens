@@ -1,4 +1,5 @@
-import type { Engine } from 'arch-engine/engine';
+import { isSourceFile } from 'arch-engine/core';
+import { readLimits, type Engine } from 'arch-engine/engine';
 import type { ConnectorResult, GatesFacts, TestResultsFacts } from '../connectors/model';
 import { resolveLocation, resolveSymbolNode, sideNode } from '../review/anchors';
 import { asMeasuredList, type FlowSide } from '../review/model';
@@ -6,13 +7,22 @@ import {
     buildBoxScopes,
     buildCallSideIndex,
     checkPictureArrowCall,
+    checkPictureArrowRender,
     checkPictureArrowReturn,
     collectOmittedCallLinks,
     type CallSideIndex,
 } from './call-check';
+import { checkPictureArrowChannel } from './channel-check';
 import { canonicalizeArrowEndpoints, isVerifiedProof, normalizePortId, worstProof } from './contract-proof';
 import { checkCrates } from './crates';
-import { openReportEngine, resolveQueryAnchor, type ReportCheckOptions } from './engine-anchor';
+import {
+    openReportEngine,
+    reportNeedsTypeScript,
+    resolveQueryAnchor,
+    type ReportCheckOptions,
+    type ResolvedQueryEntity,
+} from './engine-anchor';
+import { presence, splitSymbolRef } from './engine-symbol';
 import { checkFrame, type FrameCheckState } from './frame';
 import { checkGpuFlow } from './gpu-flow';
 import { checkReportContracts } from './port-check';
@@ -101,6 +111,7 @@ const STRUCT = {
         'toPort',
         'group',
         'kind',
+        'channel',
         'message',
         'anchors',
         'marker',
@@ -460,6 +471,7 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
         faultFindings.add(finding);
     };
     const warn = (what: string, message: string) => findings.push({ level: 'warn', what, message });
+    const markUnknown = (what: string, message: string) => findings.push({ level: 'unknown', what, message });
     const state: CheckState = {
         doc,
         findings,
@@ -548,25 +560,39 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
     keys('report', doc, 'report');
 
     const nodes = review.nodes;
+    const sameSources = review.sources.base === review.sources.head;
+    const inventoryCache: Partial<Record<FlowSide, Set<string>>> = {};
+    const sideInventory = (side: FlowSide): Set<string> => {
+        if (inventoryCache[side] === undefined) {
+            const paths = new Set<string>(review[side].inventory);
+            for (const artifact of f.data.artifacts ?? []) {
+                const entry = side === 'head' ? artifact.after : artifact.before;
+                if (entry) paths.add(entry.path);
+            }
+            inventoryCache[side] = paths;
+        }
+        return inventoryCache[side]!;
+    };
     const engineCache: Partial<Record<FlowSide, Engine | null>> = {};
     const engineFor = (side: FlowSide): Engine | undefined => {
         const provided = options?.engines?.[side];
         if (provided !== undefined) return provided;
         if (engineCache[side] === undefined) {
-            if (side === 'head' && engineCache.base !== undefined && review.sources.base === review.sources.head) {
-                engineCache.head = engineCache.base;
-            } else if (
-                side === 'base' &&
-                engineCache.head !== undefined &&
-                review.sources.base === review.sources.head
-            ) {
-                engineCache.base = engineCache.head;
+            const other: FlowSide = side === 'head' ? 'base' : 'head';
+            if (sameSources && engineCache[other] !== undefined) {
+                engineCache[side] = engineCache[other];
             } else {
-                engineCache[side] = openReportEngine(f.data, side, options) ?? null;
+                const includeTypeScript =
+                    options?.includeTypeScript ??
+                    (sameSources
+                        ? reportNeedsTypeScript(doc, f.data, 'base') || reportNeedsTypeScript(doc, f.data, 'head')
+                        : reportNeedsTypeScript(doc, f.data, side));
+                engineCache[side] = openReportEngine(f.data, side, { ...options, includeTypeScript }) ?? null;
             }
         }
         return engineCache[side] ?? undefined;
     };
+    const queryEntities = new WeakMap<ResolvedAnchor, ResolvedQueryEntity>();
     const resolve = (anc: ReportAnchorSpec | undefined, what: string): ResolvedAnchor | undefined => {
         if (!anc || typeof anc !== 'object') return void fail(what, 'anchor missing');
         const extra = Object.keys(anc).filter((k) => !ANCHOR_KEYS.includes(k));
@@ -578,6 +604,7 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
         let range = m ? [Number(m[1]), Number(m[2] ?? m[1])] : undefined;
         let file = anc.file;
         let symbol: string | undefined;
+        let queryEntity: ResolvedQueryEntity | undefined;
         if (anc.query !== undefined) {
             if (
                 anc.file !== undefined ||
@@ -592,15 +619,13 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                 );
             const engine = engineFor(side);
             if (!engine) {
-                return void fail(
-                    what,
-                    `no TypeScript or Rust engine provider is available at ${side} for query anchor`,
-                );
+                return void fail(what, `no engine provider is available at ${side} for query anchor`);
             }
             const res = resolveQueryAnchor(engine, anc.query);
             if (!res.ok) return void fail(what, res.message);
             file = res.file;
             range = [res.line, res.endLine];
+            queryEntity = res.entity;
         }
         if (anc.within !== undefined || anc.match !== undefined) {
             if (anc.lines !== undefined || anc.symbol)
@@ -617,15 +642,48 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
         }
         if (anc.symbol) {
             const r = resolveSymbolNode(nodes, side, anc.symbol);
-            if (!r.ok) return void fail(what, `symbol ${anc.symbol} does not exist at ${side}: ${r.reason}`);
-            const s = sideNode(r.node, side)!;
-            if (file && file !== s.file) return void fail(what, `symbol is in ${s.file}, not ${file}`);
-            file = s.file;
-            symbol = r.node.id;
-            const [a, b] = [s.location.line, s.location.endLine];
-            if (range && (range[0]! < a || range[1]! > b))
-                return void fail(what, `lines ${anc.lines} are outside ${anc.symbol} (${a}-${b}) at ${side}`);
-            range ??= [a, b];
+            if (r.ok) {
+                const s = sideNode(r.node, side)!;
+                if (file && file !== s.file) return void fail(what, `symbol is in ${s.file}, not ${file}`);
+                file = s.file;
+                symbol = r.node.id;
+                const [a, b] = [s.location.line, s.location.endLine];
+                if (range && (range[0]! < a || range[1]! > b))
+                    return void fail(what, `lines ${anc.lines} are outside ${anc.symbol} (${a}-${b}) at ${side}`);
+                range ??= [a, b];
+            } else {
+                if (r.kind === 'ambiguous') {
+                    return void markUnknown(what, `symbol ${anc.symbol} at ${side}: ${r.reason}`);
+                }
+                const ref = splitSymbolRef(anc.symbol);
+                const targetFile = ref?.file ?? anc.file;
+                if (!targetFile || isSourceFile(targetFile)) {
+                    return void fail(what, `symbol ${anc.symbol} does not exist at ${side}: ${r.reason}`);
+                }
+                if (file && file !== targetFile) return void fail(what, `symbol is in ${targetFile}, not ${file}`);
+                const hasFileOnSide = f.lines(side, targetFile) !== undefined || sideInventory(side).has(targetFile);
+                if (!hasFileOnSide) {
+                    return void fail(
+                        what,
+                        `symbol ${anc.symbol} does not exist at ${side}: ${targetFile} does not exist at ${side}`,
+                    );
+                }
+                const qualifiedName = ref ? ref.qualifiedName : anc.symbol;
+                const sym = presence(engineFor(side), targetFile, qualifiedName);
+                if (sym.state === 'found') {
+                    file = sym.entity.location.file;
+                    symbol = `${file}#${qualifiedName}`;
+                    const a = sym.entity.location.line;
+                    const b = sym.entity.location.endLine ?? a;
+                    if (range && (range[0]! < a || range[1]! > b))
+                        return void fail(what, `lines ${anc.lines} are outside ${anc.symbol} (${a}-${b}) at ${side}`);
+                    range ??= [a, b];
+                } else if (sym.state === 'unknown') {
+                    return void markUnknown(what, `symbol ${anc.symbol} at ${side}: ${sym.reason}`);
+                } else {
+                    return void fail(what, `symbol ${anc.symbol} does not exist at ${side}`);
+                }
+            }
         }
         if (!file || !range) return void fail(what, 'anchor needs symbol, or file + lines');
         const src = f.lines(side, file);
@@ -644,7 +702,7 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                 .includes(anc.quote)
         )
             return void fail(what, `quote "${anc.quote}" is not in ${file}:${range.join('-')} at ${side}`);
-        return {
+        const resolved: ResolvedAnchor = {
             side,
             file,
             line: range[0]!,
@@ -652,6 +710,8 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
             ...(symbol ? { symbol } : {}),
             ...(anc.quote ? { quote: anc.quote } : {}),
         };
+        if (queryEntity) queryEntities.set(resolved, queryEntity);
+        return resolved;
     };
 
     const touches = (r: ResolvedAnchor) => {
@@ -669,22 +729,43 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
         if (r.side === 'base') return reached(r, alias);
         const file = baseFileOf(r.file);
         if (r.symbol) {
-            const found = resolveSymbolNode(nodes, 'base', file + r.symbol.slice(r.symbol.indexOf('#')));
-            if (!found.ok) return false;
-            const s = sideNode(found.node, 'base')!;
-            return inContext(
-                f,
-                'base',
-                alias,
-                s.file,
-                anchoredProcedure(f, 'base', {
-                    file: s.file,
-                    line: s.location.line,
-                    endLine: s.location.endLine,
-                    symbol: found.node.id,
-                    ...(r.quote ? { quote: r.quote } : {}),
-                }),
-            );
+            const qualifiedName = splitSymbolRef(r.symbol)?.qualifiedName ?? r.symbol;
+            const baseSymbol = `${file}#${qualifiedName}`;
+            const found = resolveSymbolNode(nodes, 'base', baseSymbol);
+            if (found.ok) {
+                const s = sideNode(found.node, 'base')!;
+                return inContext(
+                    f,
+                    'base',
+                    alias,
+                    s.file,
+                    anchoredProcedure(f, 'base', {
+                        file: s.file,
+                        line: s.location.line,
+                        endLine: s.location.endLine,
+                        symbol: found.node.id,
+                        ...(r.quote ? { quote: r.quote } : {}),
+                    }),
+                );
+            }
+            if (!isSourceFile(file)) {
+                const sym = presence(engineFor('base'), file, qualifiedName);
+                if (sym.state !== 'found') return false;
+                return inContext(
+                    f,
+                    'base',
+                    alias,
+                    file,
+                    anchoredProcedure(f, 'base', {
+                        file,
+                        line: sym.entity.location.line,
+                        endLine: sym.entity.location.endLine ?? sym.entity.location.line,
+                        symbol: baseSymbol,
+                        ...(r.quote ? { quote: r.quote } : {}),
+                    }),
+                );
+            }
+            return false;
         }
         if (r.quote) {
             const source = f.lines('base', file)?.join('\n');
@@ -707,13 +788,191 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
         return inContext(f, 'base', alias, file);
     };
     // added vs modified: did the anchored symbol, or without a symbol the file, exist at base?
-    const existedAtBase = (r: ResolvedAnchor) => {
-        if (r.side === 'base') return true;
-        if (r.symbol)
-            return resolveSymbolNode(nodes, 'base', baseFileOf(r.file) + r.symbol.slice(r.symbol.indexOf('#'))).ok;
-        return f.byHead.get(r.file)?.status !== 'added';
+    type BaseExistence =
+        | { readonly state: 'existed' }
+        | { readonly state: 'absent' }
+        | { readonly state: 'unknown'; readonly reason: string };
+    const symbolStateAtBase = (file: string, qualifiedName: string): BaseExistence => {
+        if (f.lines('base', file) === undefined && !sideInventory('base').has(file)) return { state: 'absent' };
+        const baseNode = resolveSymbolNode(nodes, 'base', qualifiedName, file);
+        if (baseNode.ok) return { state: 'existed' };
+        if (baseNode.kind === 'ambiguous') return { state: 'unknown', reason: baseNode.reason };
+        const sym = presence(engineFor('base'), file, qualifiedName);
+        if (sym.state === 'found') return { state: 'existed' };
+        if (sym.state === 'absent') return { state: 'absent' };
+        return { state: 'unknown', reason: sym.reason };
     };
-    const whatExisted = (r: ResolvedAnchor) => r.symbol ?? r.file;
+    const existedAtBase = (r: ResolvedAnchor): BaseExistence => {
+        if (r.side === 'base') return { state: 'existed' };
+        if (f.byHead.get(r.file)?.status === 'added') return { state: 'absent' };
+        if (r.symbol) {
+            const baseFile = baseFileOf(r.file);
+            const qualifiedName = splitSymbolRef(r.symbol)?.qualifiedName ?? r.symbol;
+            return symbolStateAtBase(baseFile, qualifiedName);
+        }
+        return { state: 'existed' };
+    };
+    const hasCleanRustModule = (eng: Engine | undefined, file: string): boolean => {
+        if (!eng) return false;
+        const hasMod = eng.graph.entities('module').some((m) => m.provider === 'rust' && m.location.file === file);
+        if (!hasMod) return false;
+        return !readLimits(eng, 'rust').some(
+            (l) =>
+                (l.kind === 'not-collected' || l.kind === 'parse-error') &&
+                (!l.location?.file || l.location.file === file || l.targetFile === file),
+        );
+    };
+    const enclosingHeadDeclarations = (r: ResolvedAnchor): Array<{ id: string; label: string; existed: boolean }> => {
+        const baseFile = baseFileOf(r.file);
+        const queryEnt = queryEntities.get(r);
+        if (queryEnt && (queryEnt.kind === 'declaration' || queryEnt.kind === 'member')) {
+            const key = queryEnt.qualifiedName ?? queryEnt.name ?? '';
+            if (r.file.endsWith('.rs')) {
+                const baseEng = engineFor('base');
+                if (!hasCleanRustModule(baseEng, baseFile)) return [];
+                const baseEnts = baseEng!.graph.entities(queryEnt.kind).filter((e) => e.location.file === baseFile);
+                return [
+                    {
+                        id: `${r.file}#${queryEnt.subkind}:${key}`,
+                        label: key || r.file,
+                        existed:
+                            key === '' ||
+                            baseEnts.some((d) => d.subkind === queryEnt.subkind && (d.qualifiedName ?? d.name) === key),
+                    },
+                ];
+            }
+            if (key === '') {
+                return [{ id: `${r.file}#${queryEnt.subkind}`, label: r.file, existed: true }];
+            }
+            const headMatch = nodes.find((n) => {
+                const s = sideNode(n, 'head');
+                return Boolean(
+                    s &&
+                    s.kind !== 'file' &&
+                    s.file === r.file &&
+                    (s.qualifiedName === key || n.id === `${r.file}#${queryEnt.subkind}:${key}`),
+                );
+            });
+            if (headMatch) {
+                const baseExisted =
+                    resolveSymbolNode(nodes, 'base', baseFile + headMatch.id.slice(headMatch.id.indexOf('#'))).ok ||
+                    nodes.some((n) => {
+                        const s = sideNode(n, 'base');
+                        return Boolean(
+                            s &&
+                            s.kind !== 'file' &&
+                            s.file === baseFile &&
+                            (s.qualifiedName === key ||
+                                (queryEnt.kind === 'member' &&
+                                    (n.id === `${baseFile}#method:${key}` ||
+                                        n.id === `${baseFile}#property:${key}` ||
+                                        n.id === `${baseFile}#constructor:${key}`))),
+                        );
+                    });
+                return [
+                    {
+                        id: headMatch.id,
+                        label: key,
+                        existed: baseExisted,
+                    },
+                ];
+            }
+        }
+        const tsEnclosing = nodes
+            .map((node) => ({ node, s: sideNode(node, 'head') }))
+            .filter((entry): entry is { node: (typeof nodes)[number]; s: NonNullable<ReturnType<typeof sideNode>> } =>
+                Boolean(
+                    entry.s &&
+                    entry.s.kind !== 'file' &&
+                    entry.s.file === r.file &&
+                    entry.s.location.line <= r.line &&
+                    entry.s.location.endLine >= r.endLine,
+                ),
+            );
+        if (tsEnclosing.length) {
+            const minSpan = Math.min(...tsEnclosing.map(({ s }) => s.location.endLine - s.location.line));
+            return tsEnclosing
+                .filter(({ s }) => s.location.endLine - s.location.line === minSpan)
+                .map(({ node, s }) => ({
+                    id: node.id,
+                    label: s.name || node.id,
+                    existed: resolveSymbolNode(nodes, 'base', baseFile + node.id.slice(node.id.indexOf('#'))).ok,
+                }));
+        }
+        if (r.file.endsWith('.rs') && (options?.rustParser || options?.engines?.head || engineCache.head)) {
+            const headEng = engineFor('head');
+            if (!hasCleanRustModule(headEng, r.file)) return [];
+            const rsEnclosing = [
+                ...(headEng?.graph.entities('declaration') ?? []),
+                ...(headEng?.graph.entities('member') ?? []),
+            ].filter(
+                (d) =>
+                    d.location.file === r.file &&
+                    d.location.line <= r.line &&
+                    (d.location.endLine ?? d.location.line) >= r.endLine,
+            );
+            if (rsEnclosing.length) {
+                const minSpan = Math.min(
+                    ...rsEnclosing.map((d) => (d.location.endLine ?? d.location.line) - d.location.line),
+                );
+                const baseEng = engineFor('base');
+                if (!hasCleanRustModule(baseEng, baseFile)) return [];
+                const baseEnts = [
+                    ...baseEng!.graph.entities('declaration'),
+                    ...baseEng!.graph.entities('member'),
+                ].filter((d) => d.location.file === baseFile);
+                return rsEnclosing
+                    .filter((d) => (d.location.endLine ?? d.location.line) - d.location.line === minSpan)
+                    .map((d) => {
+                        const key = d.qualifiedName ?? d.name ?? '';
+                        return {
+                            id: `${r.file}#${d.subkind}:${key}`,
+                            label: key || d.id,
+                            existed:
+                                key === '' ||
+                                baseEnts.some(
+                                    (bd) =>
+                                        bd.kind === d.kind &&
+                                        bd.subkind === d.subkind &&
+                                        (bd.qualifiedName ?? bd.name) === key,
+                                ),
+                        };
+                    });
+            }
+        }
+        return [];
+    };
+
+    // A new enclosing declaration can make a line or query anchor `added` inside an existing file.
+    const existedAtBaseForAdded = (r: ResolvedAnchor): BaseExistence => {
+        const fileState = existedAtBase(r);
+        if (fileState.state !== 'existed' || r.symbol) return fileState;
+        const queryEnt = queryEntities.get(r);
+        const queryName = queryEnt?.qualifiedName ?? queryEnt?.name;
+        if (queryEnt && (queryEnt.kind === 'declaration' || queryEnt.kind === 'member') && queryName) {
+            return symbolStateAtBase(baseFileOf(r.file), queryName);
+        }
+        const decls = enclosingHeadDeclarations(r);
+        if (decls.length) return decls.some((d) => d.existed) ? { state: 'existed' } : { state: 'absent' };
+        return fileState;
+    };
+    const whatExisted = (r: ResolvedAnchor) => {
+        if (r.symbol) return r.symbol;
+        const decls = enclosingHeadDeclarations(r);
+        return decls[0]?.label ?? r.file;
+    };
+    const classifyBaseStates = (entries: readonly { r: ResolvedAnchor }[], forAdded = false) => {
+        const absent: ResolvedAnchor[] = [];
+        const existed: ResolvedAnchor[] = [];
+        const unknownReasons: string[] = [];
+        for (const { r } of entries) {
+            const res = forAdded ? existedAtBaseForAdded(r) : existedAtBase(r);
+            if (res.state === 'absent') absent.push(r);
+            else if (res.state === 'existed') existed.push(r);
+            else unknownReasons.push(`${whatExisted(r)}: ${res.reason}`);
+        }
+        return { absent, existed, unknownReasons };
+    };
 
     const lanes = new Map((doc.lanes ?? []).map((l) => [l.id, l]));
     for (const l of doc.lanes ?? []) {
@@ -1120,6 +1379,16 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                 }
                 if (!(ARROW_KINDS as readonly string[]).includes(el.kind!))
                     fail(what, `kind must be one of ${ARROW_KINDS.join(', ')}`);
+                if (el.kind === 'channel' && !el.channel) fail(what, 'channel arrow requires channel id');
+                if (el.channel !== undefined && el.kind !== 'channel') {
+                    fail(what, 'only channel arrows may name a channel id');
+                }
+                if (el.channel !== undefined && el.message !== undefined) {
+                    fail(what, 'channel arrows cannot also name a message id');
+                }
+                if (el.channel !== undefined && !options?.channels?.some((channel) => channel.id === el.channel)) {
+                    fail(what, `channel ${el.channel} is not declared in --config`);
+                }
                 if (el.fromPort !== undefined && typeof el.fromPort !== 'string') {
                     fail(what, 'fromPort must be a port id string');
                 }
@@ -1231,7 +1500,7 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                     for (const r of resolved.filter((x) => x.side === pic.side))
                         if (!reached(r, ctx)) fail(what, `${r.file} is not reached by context ${ctx} at ${r.side}`);
             }
-            checkMarker(kind, el, resolved, what, boxes);
+            checkMarker(kind, el, resolved, kind === 'arrow' && el.kind === 'channel' ? `${what} marker` : what, boxes);
         }
     }
 
@@ -1321,6 +1590,19 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
             const msgFailed =
                 arrow.message !== undefined &&
                 (!elemMsg || elemMsg.movement.includes('transfer') !== (arrow.kind === 'transfer'));
+            const channelCfg =
+                arrow.kind === 'channel'
+                    ? options?.channels?.find((channel) => channel.id === arrow.channel)
+                    : undefined;
+            if (arrow.kind === 'channel' && (!arrow.channel || arrow.message !== undefined || !channelCfg)) {
+                const what = `${pic.id}/arrow ${arrow.id}`;
+                const structuralFinding = findings.find((finding) => finding.level === 'fail' && finding.what === what);
+                arrowProofs.set(arrow, {
+                    proof: 'fault',
+                    proofDetail: structuralFinding?.message ?? 'invalid channel arrow',
+                });
+                continue;
+            }
             const outPort =
                 arrow.fromPort !== undefined
                     ? state.boxPorts.get(fromBox)?.outputs.find((p) => p.id === arrow.fromPort)
@@ -1336,6 +1618,7 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                 let flowCheck: ArrowFlowCheck;
                 let matchedSites: number | undefined;
                 let suppressFlowFinding = false;
+                let corroboration: ArrowProofModel['corroboration'];
 
                 if (arrow.kind === 'gpu') {
                     flowCheck = runGpuFlow(arrow, fromBox, toBox, outPort, inPort, arrowAnchors);
@@ -1383,6 +1666,45 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                             detail: `${PROOF_DISPLAY['not-checked'].label}: no code analysis engine at ${pic.side}`,
                         };
                     }
+                } else if (arrow.kind === 'render') {
+                    if (index && scopes) {
+                        const res = checkPictureArrowRender(arrow, fromBox.id, toBox.id, arrowAnchors, index, scopes);
+                        flowCheck = {
+                            proof: res.proof.proof,
+                            detail: res.proof.proofDetail,
+                            ...(res.proof.reason !== undefined ? { reason: res.proof.reason } : {}),
+                        };
+                        matchedSites = res.proof.matchedSites;
+                    } else {
+                        flowCheck = {
+                            proof: 'not-checked',
+                            reason: 'no-provider',
+                            detail: `${PROOF_DISPLAY['not-checked'].label}: no code analysis engine at ${pic.side}`,
+                        };
+                    }
+                } else if (arrow.kind === 'channel' && channelCfg) {
+                    if (index && scopes) {
+                        const res = checkPictureArrowChannel(
+                            channelCfg,
+                            fromBox.id,
+                            toBox.id,
+                            arrowAnchors,
+                            index,
+                            scopes,
+                        );
+                        flowCheck = {
+                            proof: res.proof.proof,
+                            detail: res.proof.proofDetail,
+                            ...(res.proof.reason !== undefined ? { reason: res.proof.reason } : {}),
+                        };
+                        corroboration = res.proof.corroboration;
+                    } else {
+                        flowCheck = {
+                            proof: 'not-checked',
+                            reason: 'no-provider',
+                            detail: `${PROOF_DISPLAY['not-checked'].label}: no code analysis engine at ${pic.side}`,
+                        };
+                    }
                 } else {
                     flowCheck = {
                         proof: 'not-checked',
@@ -1410,6 +1732,7 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                     ...(matchedSites !== undefined ? { matchedSites } : {}),
                     typeCheck,
                     flowCheck,
+                    ...(corroboration ? { corroboration } : {}),
                 });
 
                 // Type faults were already emitted by port-check; only emit flow faults here to avoid duplicate fails.
@@ -1491,10 +1814,48 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                         reason: 'no-provider',
                         ...(endpointCheck ? { endpointCheck } : {}),
                     });
-                    if (arrow.kind === 'call' || arrow.kind === 'gpu' || arrow.kind === 'return') {
+                    if (
+                        arrow.kind === 'call' ||
+                        arrow.kind === 'gpu' ||
+                        arrow.kind === 'return' ||
+                        arrow.kind === 'render' ||
+                        arrow.kind === 'channel'
+                    ) {
                         warn(`${pic.id}/arrow ${arrow.id}`, detail);
                     }
                 }
+                continue;
+            }
+
+            if (arrow.kind === 'render') {
+                const renderRes = checkPictureArrowRender(arrow, fromBox.id, toBox.id, arrowAnchors, index, scopes);
+                arrowProofs.set(arrow, {
+                    ...renderRes.proof,
+                    ...(endpointCheck ? { endpointCheck } : {}),
+                });
+                const what = `${pic.id}/arrow ${arrow.id}`;
+                if (renderRes.findingLevel === 'fail') faultFail(what, renderRes.findingMessage);
+                else if (renderRes.findingLevel === 'warn') warn(what, renderRes.findingMessage);
+                else pass(what, renderRes.findingMessage);
+                continue;
+            }
+
+            if (arrow.kind === 'channel' && channelCfg) {
+                const channelRes = checkPictureArrowChannel(
+                    channelCfg,
+                    fromBox.id,
+                    toBox.id,
+                    arrowAnchors,
+                    index,
+                    scopes,
+                );
+                arrowProofs.set(arrow, {
+                    ...channelRes.proof,
+                    ...(endpointCheck ? { endpointCheck } : {}),
+                });
+                const what = `${pic.id}/arrow ${arrow.id}`;
+                if (channelRes.findingLevel === 'fail') faultFail(what, channelRes.findingMessage);
+                else warn(what, channelRes.findingMessage);
                 continue;
             }
 
@@ -1553,7 +1914,9 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
             omittedNotes.push(`omitted TS links not checked: ${tsNotCollected.detail}`);
         }
         const boxFiles = [...scopes.boxes.values()].flatMap((s) => [...s.files]);
-        if (boxFiles.some((fp) => fp.endsWith('.rs'))) {
+        if (boxFiles.some((fp) => fp.endsWith('.py'))) {
+            omittedNotes.push('Rust/Python call links are not indexed for omitted links');
+        } else if (boxFiles.some((fp) => fp.endsWith('.rs'))) {
             omittedNotes.push('Rust call targets are not statically resolved for omitted links');
         }
         if (boxFiles.some((fp) => fp.endsWith('.wgsl'))) {
@@ -1610,27 +1973,41 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                 pass(what, `unmarked; its changed lines are shown by a marked endpoint box (${labels(t)})`);
             else pass(what, `unmarked; anchors unchanged (${labels(t)})`);
         } else if (m === 'added') {
-            const bad = heads.filter((x) => !x.all),
-                old = heads.filter((x) => existedAtBase(x.r));
+            const bad = heads.filter((x) => !x.all);
             if (!heads.length) fail(what, 'added needs at least one head anchor');
             else if (bad.length) fail(what, `added, but these head lines are not all new: ${labels(bad)}`);
-            else if (old.length === heads.length)
-                fail(
-                    what,
-                    `added, but every anchored symbol or file existed at base (${heads.map((x) => whatExisted(x.r)).join(', ')}): use modified`,
-                );
-            else
-                pass(
-                    what,
-                    `added: ${[...new Set(heads.filter((x) => !existedAtBase(x.r)).map((x) => whatExisted(x.r)))].join(', ')} new at head; ${labels(heads)} all new lines`,
-                );
+            else {
+                const { absent, existed, unknownReasons } = classifyBaseStates(heads, true);
+                if (existed.length === heads.length)
+                    fail(
+                        what,
+                        `added, but every anchored symbol or file existed at base (${heads.map((x) => whatExisted(x.r)).join(', ')}): use modified`,
+                    );
+                else if (unknownReasons.length > 0) {
+                    if (
+                        heads.some(
+                            ({ r }) =>
+                                r.file.endsWith('.rs') && !hasCleanRustModule(engineFor('base'), baseFileOf(r.file)),
+                        )
+                    ) {
+                        fail(what, 'added, but base Rust facts are unavailable; use modified');
+                    }
+                    markUnknown(what, `cannot verify added at base (${unknownReasons.join('; ')})`);
+                } else
+                    pass(
+                        what,
+                        `added: ${[...new Set(absent.map((r) => whatExisted(r)))].join(', ')} new at head; ${labels(heads)} all new lines`,
+                    );
+            }
         } else if (m === 'modified') {
-            const fresh = heads.filter((x) => !existedAtBase(x.r));
-            if (fresh.length)
+            const { absent, unknownReasons } = classifyBaseStates(heads);
+            if (absent.length)
                 fail(
                     what,
-                    `modified, but ${[...new Set(fresh.map((x) => whatExisted(x.r)))].join(', ')} did not exist at base: use added`,
+                    `modified, but ${[...new Set(absent.map((r) => whatExisted(r)))].join(', ')} did not exist at base: use added`,
                 );
+            else if (unknownReasons.length)
+                markUnknown(what, `cannot verify modified at base (${unknownReasons.join('; ')})`);
             else if (!t.some((x) => x.any)) fail(what, `modified, but no anchored line changed (${labels(t)})`);
             else pass(what, `modified: ${labels(t.filter((x) => x.any))} changed in code that existed at base`);
         } else {
@@ -1648,12 +2025,53 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
         }
     }
 
-    for (const file of Object.keys(doc.also ?? {})) {
-        if (!f.byHead.has(file) && !f.byBase.has(file)) fail(`also ${file}`, 'not a changed file');
-        else if (covered.has(file))
-            warn(`also ${file}`, 'has an anchored element; it will not appear in the also-changed line');
+    if (options?.strict) {
+        for (const pic of doc.pictures ?? []) {
+            for (const arrow of pic.arrows ?? []) {
+                const proof = state.pictures.get(pic)?.arrowProofs.get(arrow);
+                const level = proof?.proof ?? 'authored';
+                const what = `${pic.id}/arrow ${arrow.id}`;
+                if (level === 'fault') {
+                    if (!findings.some((finding) => finding.level === 'fail' && finding.what === what)) {
+                        faultFail(what, proof?.proofDetail ?? 'fault arrow');
+                    }
+                } else if (level === 'not-checked' || level === 'authored') {
+                    const message = proof?.proofDetail ?? 'authored arrow without code proof';
+                    const warning = findings.find(
+                        (finding) => finding.level === 'warn' && finding.what === what && finding.message === message,
+                    );
+                    if (warning) warning.level = 'unknown';
+                    else findings.push({ level: 'unknown', what, message });
+                }
+            }
+        }
+    }
+
+    const alsoFiles = new Set<string>();
+    if (doc.also !== undefined) {
+        if (!doc.also || typeof doc.also !== 'object' || Array.isArray(doc.also)) {
+            fail('also', 'also must be a mapping of <file>: <summary>');
+        } else {
+            for (const [file, summary] of Object.entries(doc.also)) {
+                if (typeof summary !== 'string') fail(`also ${file}`, 'also summary must be a string');
+                else if (!f.byHead.has(file) && !f.byBase.has(file)) fail(`also ${file}`, 'not a changed file');
+                else {
+                    alsoFiles.add(file);
+                    if (covered.has(file))
+                        warn(`also ${file}`, 'has an anchored element; it will not appear in the also-changed line');
+                }
+            }
+        }
+    }
+    const excluded = f.changed.filter((c) => c.excluded === true);
+    if (excluded.length) {
+        warn(
+            'files',
+            `${excluded.length} changed file${excluded.length === 1 ? '' : 's'} excluded by config: ${excluded.map((c) => c.file).join(', ')}`,
+        );
     }
     for (const c of f.changed) {
+        if (c.excluded === true || (c.binary === true && alsoFiles.has(c.file))) continue;
         const limit = lineLimit(c);
         if (limit) warn(`file ${c.file}`, limit);
     }

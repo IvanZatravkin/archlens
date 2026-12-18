@@ -1,4 +1,5 @@
 import type { ExecutionContext, ExecutionProcedure, MessageLink } from '../execution/model';
+import { discoverNestedTsconfigs } from '../core/engine-snapshot';
 import { changedPlacements } from '../execution/queries';
 import { asMeasuredList, type FlowSide, type ReviewViewsData } from '../review/model';
 import { hunksBetween, sourceLines } from './hunks';
@@ -154,6 +155,9 @@ export function reportFacts(data: ReviewViewsData): ReportFacts {
         const before = a.status === 'added' ? '' : src.base[basePath];
         const after = a.status === 'removed' ? '' : src.head[a.path];
         const uncaptured = before === undefined || after === undefined;
+        const binary =
+            a.category === 'binary' || a.before?.availability === 'binary' || a.after?.availability === 'binary';
+        const excluded = a.before?.availability === 'excluded' || a.after?.availability === 'excluded';
         const diff = uncaptured ? { hunks: [], coarse: false } : hunksBetween(before, after);
         // a coarse diff marks every line of both files; it is no evidence of which lines changed
         const { coarse } = diff;
@@ -164,12 +168,16 @@ export function reportFacts(data: ReviewViewsData): ReportFacts {
                 ...(a.previousPath ? { previousPath: a.previousPath } : {}),
                 status: a.status,
                 hunks,
-                stat: coarse
-                    ? `changed, lines not computable (net ${netLines(before!, after!)} lines)`
-                    : uncaptured
-                      ? 'changed, lines not computable'
-                      : `+${hunks.reduce((n, h) => n + h.added.length, 0)} −${hunks.reduce((n, h) => n + h.deleted.length, 0)}`,
+                stat: excluded
+                    ? 'changed, excluded by config'
+                    : coarse
+                      ? `changed, lines not computable (net ${netLines(before!, after!)} lines)`
+                      : uncaptured
+                        ? 'changed, lines not computable'
+                        : `+${hunks.reduce((n, h) => n + h.added.length, 0)} −${hunks.reduce((n, h) => n + h.deleted.length, 0)}`,
                 ...(uncaptured ? { uncaptured } : {}),
+                ...(binary ? { binary } : {}),
+                ...(excluded ? { excluded } : {}),
                 ...(coarse ? { coarse } : {}),
                 sections: sections(hunks, lines('head', a.path)?.length ?? 0),
             },
@@ -192,11 +200,13 @@ const netLines = (before: string, after: string) => {
 
 /** Why a changed file has no line-level evidence, or undefined when its hunks are exact. */
 export const lineLimit = (c: ChangedFile | undefined) =>
-    c?.coarse
-        ? `changed lines not computable for ${c.file} (change too large for the bounded diff)`
-        : c?.uncaptured
-          ? `changed lines not computable for ${c.file} (text not captured on one side)`
-          : undefined;
+    c?.excluded
+        ? `changed lines not computable for ${c.file} (excluded by config)`
+        : c?.coarse
+          ? `changed lines not computable for ${c.file} (change too large for the bounded diff)`
+          : c?.uncaptured
+            ? `changed lines not computable for ${c.file} (text not captured on one side)`
+            : undefined;
 
 /**
  * Changed line numbers of a file at one side; `all` when the file exists only on that side, and
@@ -305,7 +315,7 @@ const UNENTERED = new Set([
  * that creates each, messages `mN`, procedures whose context membership changed, changed files by
  * category, and analysis gaps.
  */
-export function renderFactsText(f: ReportFacts): string {
+export function renderFactsText(f: ReportFacts, opts?: { project?: string }): string {
     const { data } = f;
     const review = data.review;
     const ex = data.execution;
@@ -370,7 +380,7 @@ export function renderFactsText(f: ReportFacts): string {
             );
     }
 
-    const category = new Map(data.artifacts.map((a) => [a.path, a.category]));
+    const category = new Map(data.artifacts.map((a) => [a.path, a.path.endsWith('.rs') ? 'rust' : a.category]));
     const reached = (side: FlowSide, file: string) =>
         [...f.side[side].reach].filter(([, files]) => files.has(file)).map(([a]) => a);
     out.push('changed files (status +added −deleted  contexts base -> head):');
@@ -393,12 +403,34 @@ export function renderFactsText(f: ReportFacts): string {
     if (!ex) out.push('  no execution analysis in this bundle: lanes and messages cannot be checked');
     for (const side of ['base', 'head'] as const) {
         if (!ex) break;
-        if (!ex[side].contexts.length)
-            out.push(
-                data.artifacts.some((a) => a.category === 'code' && data.review.sources[side][a.path] !== undefined)
-                    ? `  no entry point found at ${side}: add a trusted config with execution.entries naming the page or process entry`
-                    : `  no TypeScript or JavaScript at ${side}: lanes are authored lanes; anchor them by file, lines and quote`,
+        if (!ex[side].contexts.length) {
+            const codeFiles = data.artifacts.filter(
+                (a) => a.category === 'code' && data.review.sources[side][a.path] !== undefined,
             );
+            const message =
+                codeFiles.length === 0
+                    ? `  no TypeScript or JavaScript at ${side}: lanes are authored lanes; anchor them by file, lines and quote`
+                    : codeFiles.every((a) => /\.(?:mjs|cjs)$/i.test(a.path))
+                      ? `  only standalone .mjs/.cjs scripts at ${side} (no app TS/JS entry): lanes are authored lanes, or add execution.entries if a script is the entry`
+                      : `  no entry point found at ${side}: add a trusted config with execution.entries naming the page or process entry`;
+            out.push(message);
+        }
+        if (
+            side === 'head' &&
+            !opts?.project &&
+            !Object.hasOwn(data.review.sources.head, 'tsconfig.json') &&
+            !Object.hasOwn(data.review.sources.head, 'jsconfig.json') &&
+            Object.keys(data.review.sources.head).some((p) => /\.[cm]?tsx?$/i.test(p))
+        ) {
+            const nested = discoverNestedTsconfigs(Object.keys(data.review.sources.head));
+            if (nested.length) {
+                const shown = nested.slice(0, 6).join(', ');
+                const more = nested.length > 6 ? `, … ${nested.length - 6} more` : '';
+                out.push(
+                    `  no root tsconfig.json at head; discovered nested tsconfig(s): ${shown}${more} (pass --project <path> or set "project" in --config)`,
+                );
+            }
+        }
         const codes = new Map<string, number>();
         for (const g of ex[side].gaps) codes.set(g.code, (codes.get(g.code) ?? 0) + 1);
         out.push(
@@ -532,11 +564,6 @@ export function renderFactsText(f: ReportFacts): string {
             out.push(
                 `crates at ${side}: ${r.crates.length} crates, ${r.edges.length} workspace edges, ${r.modules.length} modules, ${r.uses.length} local uses (${r.crates.map((c) => c.id).join(', ') || 'none'})`,
             );
-            for (const ow of r.otherWorkspaces ?? []) {
-                out.push(
-                    `  other workspace not drawn: ${ow.manifest} (${ow.crates.join(', ') || 'no crates'}; ${ow.pathDepsIn} path deps in)`,
-                );
-            }
             for (const l of r.limits) {
                 out.push(`  limit ${l.kind} ${l.file}${l.line ? `:${l.line}` : ''}: ${l.detail}`);
             }

@@ -797,3 +797,50 @@ test('fails collection when the captured TypeScript context is absent', () => {
     assert.throws(() => decisionExtension.query.collect({}), /captured TypeScript collection/);
     assert.throws(() => decisionExtension.query.collect({ typescript: {} }), /captured TypeScript collection/);
 });
+
+test('indexed base-entity lookup scales linearly across 5,000 entities and preserves exact declaration matching', () => {
+    const functions = {};
+    const canonicalEntities = [];
+    for (let i = 0; i < 500; i++) {
+        const file = `src/mod_${i}.ts`;
+        canonicalEntities.push({
+            id: `mod:${i}`,
+            kind: 'module',
+            subkind: 'production',
+            qualifiedName: file,
+            location: location(file, 1),
+            provider: 'typescript',
+            certainty: 'syntax',
+        });
+        for (let j = 0; j < 9; j++) {
+            const name = `fn_${i}_${j}`;
+            const fnId = `${file}#function:${name}`;
+            const line = j * 3 + 1;
+            canonicalEntities.push({
+                id: `decl:${i}:${j}`,
+                kind: 'declaration',
+                subkind: 'function',
+                name,
+                qualifiedName: name,
+                location: location(file, line),
+                provider: 'typescript',
+                certainty: 'compiler',
+            });
+            functions[fnId] = {
+                id: fnId,
+                name,
+                location: location(file, line),
+                inputs: [],
+                gates: [],
+                operations: [],
+                limits: [],
+            };
+        }
+    }
+    const started = performance.now();
+    const { output } = collect({ functions, calls: [] }, canonicalEntities);
+    const elapsedMs = performance.now() - started;
+    assert.equal(output.limits.length, 0);
+    assert.equal(output.entities.filter((e) => e.subkind === 'archlens.decision.function').length, 4500);
+    assert.ok(elapsedMs < 1000, `expected sub-linear normalisation under 1000ms, got ${elapsedMs.toFixed(1)}ms`);
+});

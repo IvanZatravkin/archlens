@@ -5062,11 +5062,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## arch-engine 0.1.0 (all)
+## arch-engine 0.2.0 (all)
 
 License: MIT
-Source: file:.staging/arch-engine-0.1.0.tgz
-Artifact: sha512-hWCLvbbTlKvl0JaaJhdg481CpBV+xuVmImmGM09fXDD+dPABrSLhu/BkRC0Vhr2gZIasUfat4Ml9w7qYNtIrhg==
+Source: file:.staging/arch-engine-0.2.0.tgz
+Artifact: sha512-z5k+9SL5gjSTgLvM7J/AWpLK3iuX4x1+ItGHzwQf+1Dm3clpa4L1oBP/T7+DNrnauEbCQWQ0GJzWw6B2RWCccA==
 
 ### LICENSE
 
@@ -5108,14 +5108,12 @@ SOFTWARE.
 - `picomatch@4.0.7` — MIT ([source](https://github.com/micromatch/picomatch))
 - `tinyglobby@0.2.17` — MIT ([source](https://superchupu.dev/tinyglobby))
 - `ts-morph@28.0.0` — MIT ([source](https://github.com/dsherret/ts-morph#readme))
+- `web-tree-sitter@0.27.2` — MIT ([source](https://github.com/tree-sitter/tree-sitter#readme))
 - `yaml@2.9.1` — ISC ([source](https://eemeli.org/yaml/))
 
 ## Optional peer dependencies
 
 - `toml-eslint-parser@1.0.3` — MIT ([source](https://github.com/ota-meshi/toml-eslint-parser#readme))
-- `tree-sitter-go@0.25.0` — MIT ([source](https://github.com/tree-sitter/tree-sitter-go))
-- `tree-sitter-python@0.25.0` — MIT ([source](https://github.com/tree-sitter/tree-sitter-python))
-- `web-tree-sitter@0.27.2` — MIT ([source](git+https://github.com/tree-sitter/tree-sitter.git))
 
 These parsers are installed by consumers and are not bundled by this package.
 
@@ -5127,6 +5125,23 @@ These parsers are installed by consumers and are not bundled by this package.
 - Copyright (c) 2017 Maxim Sokolov. The MIT permission notice is included in [LICENSE](LICENSE).
 
 Bundled asset: `dist/cjs/rust/tree-sitter-rust.wasm` ([upstream WASM](https://github.com/tree-sitter/tree-sitter-rust/releases/download/v0.24.2/tree-sitter-rust.wasm), SHA-256 `24c89bd9252255e4aebbcbd7d2d308bd92c86dd95a130fdc80efa49577b8d738`).
+
+## Bundled tree-sitter grammars
+
+- `tree-sitter-python@0.25.0` — MIT ([source](https://github.com/tree-sitter/tree-sitter-python))
+- Upstream release: [v0.25.0](https://github.com/tree-sitter/tree-sitter-python/releases/tag/v0.25.0).
+- Copyright (c) 2016 Max Brunsfeld. Full MIT notice: [LICENSE.python.txt](dist/cjs/tree-sitter/grammars/LICENSE.python.txt).
+- Bundled asset: `dist/cjs/tree-sitter/grammars/tree-sitter-python.wasm` ([upstream WASM](https://github.com/tree-sitter/tree-sitter-python/releases/download/v0.25.0/tree-sitter-python.wasm), SHA-256 `16108b50df4ee9a30168794252ab55e7c93bfc5765d7fa0aa3e335752c515f47`).
+
+- `tree-sitter-go@0.25.0` — MIT ([source](https://github.com/tree-sitter/tree-sitter-go))
+- Upstream release: [v0.25.0](https://github.com/tree-sitter/tree-sitter-go/releases/tag/v0.25.0).
+- Copyright (c) 2014 Max Brunsfeld. Full MIT notice: [LICENSE.go.txt](dist/cjs/tree-sitter/grammars/LICENSE.go.txt).
+- Bundled asset: `dist/cjs/tree-sitter/grammars/tree-sitter-go.wasm` ([upstream WASM](https://github.com/tree-sitter/tree-sitter-go/releases/download/v0.25.0/tree-sitter-go.wasm), SHA-256 `9504573f352b20be7f2f1911754d710622aedc15afff16d5ed8fb5645681aee7`).
+
+- `tree-sitter-ruby@0.23.1` — MIT ([source](https://github.com/tree-sitter/tree-sitter-ruby))
+- Upstream release: [v0.23.1](https://github.com/tree-sitter/tree-sitter-ruby/releases/tag/v0.23.1).
+- Copyright (c) 2016 Rob Rix. Full MIT notice: [LICENSE.ruby.txt](dist/cjs/tree-sitter/grammars/LICENSE.ruby.txt).
+- Bundled asset: `dist/cjs/tree-sitter/grammars/tree-sitter-ruby.wasm` ([upstream WASM](https://github.com/tree-sitter/tree-sitter-ruby/releases/download/v0.23.1/tree-sitter-ruby.wasm), SHA-256 `09a96427d7c72f0613ed470cd9812223fc4a91d6a9c025c0235cc6bd59ff96f4`).
 
 ## Bundled TypeScript runtime
 

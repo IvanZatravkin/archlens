@@ -136,9 +136,12 @@ gfx_alias.workspace = true
     assert.ok(badSide);
     assert.equal(badSide.limits[0].kind, 'manifest-unparsed');
     assert.equal(badSide.limits[1].kind, 'manifest-uncaptured');
+    assert.equal(badSide.limits[0].file, 'Cargo.toml');
+    assert.equal(badSide.limits[0].detail.includes('Cargo.toml'), false);
+    assert.equal(badSide.limits[1].detail, 'Cargo manifest text was not captured in the snapshot');
 });
 
-test('Cargo parser isolates separate workspaces and resolves path deps by folder', async () => {
+test('Cargo parser discovers workspaces and standalone crates and resolves path deps by folder', async () => {
     const side = await buildRustSide({
         revision: 'ws111',
         files: {
@@ -181,11 +184,43 @@ app = { path = "../../crates/app" }
         },
     });
     assert.ok(side);
-    assert.deepEqual(side.crates.map((c) => c.id).sort(), ['app', 'shared']);
-    // ../../vendor/shared is outside workspace members, so app -> crates/shared must NOT be emitted.
-    assert.equal(side.edges.length, 0);
+    assert.deepEqual(side.workspaces.map((workspace) => workspace.manifest).sort(), [
+        'Cargo.toml',
+        'tools/bench/Cargo.toml',
+    ]);
+    assert.deepEqual(side.crates.map((c) => c.id).sort(), ['app', 'bench', 'orphan', 'shared']);
+    assert.deepEqual(side.edges.map((e) => `${e.from} -> ${e.to}`).sort(), [
+        'bench -> app',
+        'bench -> shared',
+        'orphan -> app',
+    ]);
+    // vendor/shared is excluded from the workspace, so its path dependency remains external.
     assert.equal(side.crates.find((c) => c.id === 'app').external, 1);
-    assert.deepEqual(side.otherWorkspaces, [{ manifest: 'tools/bench/Cargo.toml', crates: ['bench'], pathDepsIn: 2 }]);
+    assert.equal('otherWorkspaces' in side, false);
+});
+
+test('duplicate package names across Cargo workspaces use directory-qualified crate ids', async () => {
+    const side = await buildRustSide({
+        revision: 'duplicates1',
+        files: {
+            'workspace-a/Cargo.toml': '[workspace]\nmembers = ["crates/shared"]\n',
+            'workspace-a/crates/shared/Cargo.toml':
+                '[package]\nname = "shared"\nversion = "0.1.0"\n\n[dependencies]\nother = { package = "shared", path = "../../../workspace-b/crates/shared" }\n',
+            'workspace-b/Cargo.toml': '[workspace]\nmembers = ["crates/shared"]\n',
+            'workspace-b/crates/shared/Cargo.toml': '[package]\nname = "shared"\nversion = "0.1.0"\n',
+            'standalone/Cargo.toml': '[package]\nname = "standalone"\nversion = "0.1.0"\n',
+        },
+    });
+    assert.ok(side);
+    assert.deepEqual(side.crates.map((crate) => crate.id).sort(), [
+        'shared@workspace-a/crates/shared',
+        'shared@workspace-b/crates/shared',
+        'standalone',
+    ]);
+    assert.deepEqual(
+        side.edges.map((edge) => `${edge.from} -> ${edge.to}`),
+        ['shared@workspace-a/crates/shared -> shared@workspace-b/crates/shared'],
+    );
 });
 
 test('readReviewDirectory skips Rust target/ beside Cargo.toml while keeping src/target/', () => {
@@ -572,7 +607,9 @@ use gfx::shader::Shader;
     );
 
     const limitKinds = new Set(graph.base.limits.map((l) => l.kind));
-    assert.ok(limitKinds.has('unsupported-module'));
+    assert.ok(
+        graph.base.limits.some((limit) => limit.kind === 'module-missing' && limit.detail.includes('mod custom')),
+    );
     assert.ok(limitKinds.has('cfg-module'));
     assert.ok(limitKinds.has('macro-module'));
     assert.ok(limitKinds.has('use-unresolved'));
@@ -811,7 +848,7 @@ fn main() { f(); }
     );
 });
 
-test('uses through unmodelled or limit modules stay unresolved and root-crate tests are discovered', async () => {
+test('literal #[path] modules resolve uses while cfg-limited modules stay unresolved', async () => {
     const side = await buildRustSide({
         revision: 'unmod1',
         files: {
@@ -838,17 +875,15 @@ use crate::opt_only::Opt;
     });
     assert.ok(side);
     assert.ok(side.modules.some((m) => m.id === 'root-pkg/test:integration'));
-    assert.equal(side.uses.length, 0, JSON.stringify(side.uses));
+    assert.ok(side.modules.some((module) => module.id === 'root-pkg::platform' && module.file === 'src/elsewhere.rs'));
+    assert.deepEqual(side.uses.map((useEdge) => useEdge.path).sort(), [
+        'crate::platform',
+        'crate::platform::Item',
+        'root_pkg::platform',
+    ]);
     const unresolved = side.limits.filter((l) => l.kind === 'use-unresolved');
-    assert.equal(unresolved.length, 4, JSON.stringify(unresolved));
-    assert.ok(unresolved.some((l) => l.detail.includes('crate::platform') && l.detail.includes('unsupported-module')));
-    assert.ok(
-        unresolved.some((l) => l.detail.includes('crate::platform::Item') && l.detail.includes('unsupported-module')),
-    );
+    assert.equal(unresolved.length, 1, JSON.stringify(unresolved));
     assert.ok(unresolved.some((l) => l.detail.includes('crate::opt_only::Opt') && l.detail.includes('cfg-module')));
-    assert.ok(
-        unresolved.some((l) => l.detail.includes('root_pkg::platform') && l.detail.includes('unsupported-module')),
-    );
 });
 
 test('module-scope include! and file-including macros emit macro-module limits naming the file without expanding', async () => {

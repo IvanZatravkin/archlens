@@ -1,5 +1,6 @@
 import {
     PROOF_DISPLAY,
+    SYNTACTIC_PROOF_LEVELS,
     type ArrowProofLevel,
     type FrameProofLevel,
     type PortProofLevel,
@@ -12,7 +13,7 @@ const ARROW_LEVELS: readonly ArrowProofLevel[] = [
     'verified-ts',
     'verified-message',
     'ir-wgsl',
-    'syntactic-rust',
+    ...SYNTACTIC_PROOF_LEVELS,
     'authored',
     'not-checked',
     'fault',
@@ -82,15 +83,7 @@ function createReasonCollector() {
 }
 
 function zeroPortCounts(): Record<PortProofLevel, number> {
-    return {
-        'verified-ts': 0,
-        'verified-message': 0,
-        'ir-wgsl': 0,
-        'syntactic-rust': 0,
-        authored: 0,
-        'not-checked': 0,
-        fault: 0,
-    };
+    return Object.fromEntries(ARROW_LEVELS.map((level) => [level, 0])) as Record<PortProofLevel, number>;
 }
 
 function isAuthoredArrowTitle(e: ReportElement): boolean {
@@ -190,7 +183,7 @@ function formatBreakdown(counts: Record<ArrowProofLevel, number>): string {
     const verifiedTotal = counts['verified-ts'] + counts['verified-message'] + counts['ir-wgsl'];
     const parts = [
         `${verifiedTotal} verified${verifiedParts.length ? ` (${verifiedParts.join(', ')})` : ''}`,
-        `${counts['syntactic-rust']} ${PROOF_DISPLAY['syntactic-rust'].label}`,
+        ...SYNTACTIC_PROOF_LEVELS.map((level) => `${counts[level]} ${PROOF_DISPLAY[level].label}`),
         `${counts['not-checked']} ${PROOF_DISPLAY['not-checked'].label}`,
         `${counts.authored} ${PROOF_DISPLAY.authored.label}`,
         `${counts.fault} ${PROOF_DISPLAY.fault.label}`,

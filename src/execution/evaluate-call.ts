@@ -29,6 +29,7 @@ export interface ExecutionEvaluatorRuntime {
     readonly procedureAt: ReadonlyMap<CompilerNode, string>;
     readonly classInit: ReadonlyMap<CompilerNode, string>;
     readonly callbacks?: readonly CallbackRule[];
+    readonly reactPresetEnabled?: boolean;
     readonly key: (...parts: (string | number)[]) => string;
     readonly file: (node: CompilerNode) => string;
     readonly location: (node: CompilerNode) => Location;

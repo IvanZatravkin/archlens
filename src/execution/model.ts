@@ -23,11 +23,13 @@ export interface CallbackRule {
     argument: number;
     trigger: string;
 }
+export type ExecutionCallbackPreset = 'react';
 export interface ExecutionConfig {
     entries?: ExecutionEntry[];
     /** HTML module scripts are evidence of browser entry, never of every exported body. */
     discoverHtml?: boolean;
     callbacks?: CallbackRule[];
+    callbackPresets?: ExecutionCallbackPreset[];
     maxContexts?: number;
     maxPasses?: number;
 }

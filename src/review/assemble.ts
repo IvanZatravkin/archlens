@@ -1,3 +1,4 @@
+import type { StoreCache } from 'arch-engine/engine';
 import type {
     ConnectorResult,
     CoverageInput,
@@ -39,6 +40,8 @@ export interface ReviewBundleInputs {
     gpuFrame?: MeasuredSideInputs<GpuFrameFacts>;
     history?: HistoryData;
     title: string;
+    onPhase?: (phase: string, stage: 'start' | 'end', ms?: number) => void;
+    storeCache?: StoreCache | false;
 }
 
 function collapseList<F>(items: ConnectorResult<F>[]): MeasuredSideResult<F> | undefined {
@@ -93,7 +96,16 @@ export async function assembleReviewBundle(
     head: RepositorySnapshot,
     inputs: ReviewBundleInputs,
 ): Promise<ReviewViewsData> {
-    const data = buildViews(base, head, inputs.config, inputs.renames, inputs.links, inputs.flows);
+    const data = buildViews(
+        base,
+        head,
+        inputs.config,
+        inputs.renames,
+        inputs.links,
+        inputs.flows,
+        inputs.onPhase,
+        inputs.storeCache,
+    );
     if (data.changeFlows?.rejected) {
         const rej = data.changeFlows.rejected;
         throw new Error(
@@ -105,8 +117,14 @@ export async function assembleReviewBundle(
     if (inputs.runtime) attachRuntime(data, inputs.runtime);
     attachMeasuredInputs(data, inputs);
     if (inputs.history) data.history = inputs.history;
-    const rust = await buildRustGraph(base, head);
-    if (rust) data.rust = rust;
+    const started = performance.now();
+    inputs.onPhase?.('Rust graph', 'start');
+    try {
+        const rust = await buildRustGraph(base, head);
+        if (rust) data.rust = rust;
+    } finally {
+        inputs.onPhase?.('Rust graph', 'end', performance.now() - started);
+    }
     data.title = inputs.title;
     return data;
 }

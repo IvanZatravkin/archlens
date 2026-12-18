@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { CachedStorePayload, StoreCache } from 'arch-engine/engine';
-import { assertCacheDirectoryOutsideRoots, diskStoreCache } from 'arch-engine/snapshot';
+import { assertCacheDirectoryOutsideRoots, diskStoreCache, storeCacheFileName } from 'arch-engine/snapshot';
 import { cacheContentIdentity } from '../core/cache-identity';
 import type { Config } from '../core/model';
+import { READONLY_GIT_FLAGS, readonlyGitEnv } from '../core/snapshots';
 import type { ReviewViewsData } from '../review/model';
 import { readReviewReport, writeReviewReport } from '../review/stored';
 
@@ -94,16 +95,31 @@ function sha256Hex(value: string | Buffer): string {
     return createHash('sha256').update(value).digest('hex');
 }
 
-function gitTopLevel(target: string): string | undefined {
+export function gitTopLevel(target: string): string | undefined {
     try {
-        const out = execFileSync('git', ['-C', target, 'rev-parse', '--show-toplevel'], {
+        const out = execFileSync('git', [...READONLY_GIT_FLAGS, '-C', target, 'rev-parse', '--show-toplevel'], {
             encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore'],
             timeout: 10_000,
+            env: readonlyGitEnv(),
         }).trim();
         return out ? path.resolve(out) : undefined;
     } catch {
         return undefined;
     }
+}
+
+/** Collects resolved directories and enclosing Git roots for all analysed `--repo` / `--dir` targets. */
+export function collectAnalysedTargetRoots(targets: readonly (string | undefined)[]): string[] {
+    const roots = new Set<string>();
+    for (const target of targets) {
+        if (!target) continue;
+        const abs = path.resolve(target);
+        roots.add(abs);
+        const top = gitTopLevel(abs);
+        if (top) roots.add(top);
+    }
+    return [...roots];
 }
 
 function isPidAlive(pid: number): boolean {
@@ -357,7 +373,7 @@ export function openWrappedStoreCache(
     return {
         get(key: string): CachedStorePayload | undefined {
             const payload = inner.get(key);
-            const file = path.resolve(engineDir, `${key}.json`);
+            const file = path.resolve(engineDir, storeCacheFileName(key));
             if (payload !== undefined) {
                 if (stats) stats.storeHits += 1;
                 stats?.activeStoreFiles.add(file);
@@ -374,7 +390,7 @@ export function openWrappedStoreCache(
         },
         set(key: string, payload: CachedStorePayload): void {
             inner.set(key, payload);
-            const file = path.resolve(engineDir, `${key}.json`);
+            const file = path.resolve(engineDir, storeCacheFileName(key));
             if (stats) stats.storeWrites += 1;
             stats?.activeStoreFiles.add(file);
         },
@@ -469,12 +485,14 @@ interface BundleEntryInfo {
 
 function scanCacheInventory(cacheRoot: string): {
     stores: StoreEntryInfo[];
+    legacyStores: string[];
     storeContentDirs: string[];
     bundles: BundleEntryInfo[];
     bundleTempDirs: string[];
     bundleContentDirs: string[];
 } {
     const stores: StoreEntryInfo[] = [];
+    const legacyStores: string[] = [];
     const storeContentDirs: string[] = [];
     const engineRoot = path.join(cacheRoot, 'engine-store');
     let engineContentEntries: fs.Dirent[] = [];
@@ -495,8 +513,13 @@ function scanCacheInventory(cacheRoot: string): {
             throw error;
         }
         for (const entry of entries) {
-            if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+            if (!entry.isFile()) continue;
             const full = path.resolve(contentDir, entry.name);
+            if (entry.name.endsWith('.json')) {
+                legacyStores.push(full);
+                continue;
+            }
+            if (!entry.name.endsWith('.json.gz')) continue;
             try {
                 const st = fs.statSync(full);
                 stores.push({ path: full, size: st.size, mtimeMs: st.mtimeMs, parentDir: contentDir });
@@ -550,7 +573,7 @@ function scanCacheInventory(cacheRoot: string): {
         }
     }
 
-    return { stores, storeContentDirs, bundles, bundleTempDirs, bundleContentDirs };
+    return { stores, legacyStores, storeContentDirs, bundles, bundleTempDirs, bundleContentDirs };
 }
 
 /**
@@ -600,6 +623,16 @@ export function pruneCache(layout: CacheLayout, opts?: PruneCacheOptions): Prune
         }
     }
 
+    let prunedStores = 0;
+    for (const legacyStore of inv.legacyStores) {
+        try {
+            fs.unlinkSync(legacyStore);
+            prunedStores += 1;
+        } catch (error) {
+            if (!isEnoent(error)) throw error;
+        }
+    }
+
     const byNewest = (a: { mtimeMs: number; path: string }, b: { mtimeMs: number; path: string }) =>
         b.mtimeMs - a.mtimeMs || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
@@ -612,7 +645,6 @@ export function pruneCache(layout: CacheLayout, opts?: PruneCacheOptions): Prune
             engineCount += 1;
         }
     }
-    let prunedStores = 0;
     for (const store of inv.stores) {
         if (activeStoreFiles.has(store.path)) continue;
         if (engineBytes + store.size <= maxEngineBytes) {

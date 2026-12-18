@@ -6,6 +6,7 @@ import javascript from 'highlight.js/lib/languages/javascript';
 import json from 'highlight.js/lib/languages/json';
 import markdown from 'highlight.js/lib/languages/markdown';
 import python from 'highlight.js/lib/languages/python';
+import ruby from 'highlight.js/lib/languages/ruby';
 import rust from 'highlight.js/lib/languages/rust';
 import typescript from 'highlight.js/lib/languages/typescript';
 import xml from 'highlight.js/lib/languages/xml';
@@ -55,6 +56,7 @@ for (const [name, lang] of Object.entries({
     json,
     markdown,
     python,
+    ruby,
     rust,
     typescript,
     xml,
@@ -74,6 +76,7 @@ const LANG: Record<string, string> = {
     md: 'markdown',
     rs: 'rust',
     py: 'python',
+    rb: 'ruby',
     go: 'go',
     java: 'java',
     css: 'css',
@@ -112,9 +115,12 @@ h1{font-size:24px;margin:0 0 8px}h2{font-size:18px;margin:28px 0 10px}h3{margin:
 .tip{stroke:none}
 .call .w{stroke:var(--al-line)}.call .tip{fill:var(--al-line)}
 .return .w,.message .w,.transfer .w,.gpu .w{stroke:var(--al-ink)}
+.render .w{stroke:var(--al-ink)}.channel .w{stroke:var(--al-ink);stroke-dasharray:6 4}
 .message .tip{fill:none;stroke:var(--al-ink);stroke-width:1.8}
 .return .tip,.transfer .tip,.gpu .tip{fill:var(--al-ink)}
+.render .tip{fill:none;stroke:var(--al-ink);stroke-width:1.8}.channel .tip{fill:var(--al-ink)}
 .pic .return .t-label,.pic .message .t-label,.pic .transfer .t-label,.pic .gpu .t-label{fill:var(--al-ink)}
+.pic .render .t-label{fill:var(--al-ink)}.pic .channel .t-label{fill:var(--al-ink)}
 .pic .t-badge.added{fill:var(--al-added)}.pic .t-badge.modified{fill:var(--al-modified)}.pic .t-badge.moved{fill:var(--al-moved)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:13px;color:var(--al-ink-muted);margin:12px 0}
 .legend svg{vertical-align:middle;margin-right:4px}
@@ -489,16 +495,6 @@ async function renderCratesSection(c: ReportCrates): Promise<string> {
         ...(cfgLimits.length > 6
             ? [
                   `<details><summary>${cfgLimits.length} cfg-gated module declarations not evaluated (explicit limits)</summary><ul>${cfgLimits.map((l) => `<li>${formatLimit(l)}</li>`).join('')}</ul></details>`,
-              ]
-            : []),
-        ...(c.otherWorkspaces.length
-            ? [
-                  `${c.otherWorkspaces.length} other workspace${c.otherWorkspaces.length === 1 ? '' : 's'} not drawn: ${c.otherWorkspaces
-                      .map(
-                          (ow) =>
-                              `${esc(ow.crates.join(', ') || ow.manifest)} at <span class="mono">${esc(ow.manifest)}</span> (${ow.pathDepsIn} path dep${ow.pathDepsIn === 1 ? '' : 's'} in)`,
-                      )
-                      .join('; ')}.`,
               ]
             : []),
     ];

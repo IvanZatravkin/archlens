@@ -173,15 +173,29 @@ export interface WgslComposeRule {
 export interface WgslConfig {
     compose?: WgslComposeRule[];
 }
+export interface ChannelEndpointConfig {
+    scope: string[];
+    call: string;
+    keyArg: number;
+    keyProp?: string;
+}
+export interface ChannelConfig {
+    id: string;
+    label?: string;
+    send: ChannelEndpointConfig;
+    receive: ChannelEndpointConfig;
+}
 export interface Config {
     execution?: import('../execution/model').ExecutionConfig;
     diagrams?: import('../diagram/model').DiagramConfig;
     frame?: FrameConfig;
     wgsl?: WgslConfig;
     project?: string;
+    include?: string[];
     exclude?: string[];
     generated?: string[];
     tests?: string[];
+    channels?: ChannelConfig[];
     rules?: Rule[];
     maxFileBytes?: number;
     maxFiles?: number;

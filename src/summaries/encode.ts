@@ -11,7 +11,9 @@ import {
     type SummariesFacts,
     type SummariesLayout,
     type SummariesManifestSection,
+    type SummaryExportFact,
     type SummarySectionOutput,
+    type TestCommandFact,
 } from './model';
 
 const encoder = new TextEncoder();
@@ -49,119 +51,244 @@ export function truncateSig(sig: string, maxLen: number): string {
     return clean.slice(0, Math.max(1, maxLen - 1)) + '…';
 }
 
+function truncateRole(role: string, maxLen: number): string {
+    const clean = role.replace(/\s+/g, ' ').trim();
+    if (clean.length <= maxLen) return clean;
+    const limit = Math.max(1, maxLen - 1);
+    let cut = clean.slice(0, limit);
+    const lastSpace = cut.lastIndexOf(' ');
+    if (lastSpace > Math.floor(limit * 0.55)) {
+        cut = cut.slice(0, lastSpace);
+    }
+    cut = cut.replace(/[,;:\s]+$/, '');
+    if ((cut.match(/`/g)?.length ?? 0) % 2 === 1) {
+        cut += '`';
+    }
+    return cut + '…';
+}
+
 interface ModulePreset {
+    maxFiles: number;
+    roleLen: number;
     maxEntries: number;
     maxSigExps: number;
     maxNameExps: number;
     maxDeps: number;
+    maxDepSymbols: number;
     maxUsedBy: number;
     maxExtPkgs: number;
     maxReuse: number;
     maxReuseSig: number;
     maxWidely: number;
-    maxTests: number;
     sigLen: number;
-    includeFileInExp: boolean;
+    maxTests: number;
+    compactTests: boolean;
 }
 
 const MODULE_PRESETS: readonly ModulePreset[] = [
     {
+        maxFiles: 12,
+        roleLen: 120,
         maxEntries: 2,
         maxSigExps: 2,
         maxNameExps: 20,
         maxDeps: 3,
+        maxDepSymbols: 4,
         maxUsedBy: 2,
         maxExtPkgs: 3,
         maxReuse: 6,
         maxReuseSig: 2,
         maxWidely: 10,
-        maxTests: 1,
         sigLen: 28,
-        includeFileInExp: true,
+        maxTests: Infinity,
+        compactTests: false,
     },
     {
+        maxFiles: 10,
+        roleLen: 100,
         maxEntries: 2,
-        maxSigExps: 2,
-        maxNameExps: 18,
-        maxDeps: 2,
-        maxUsedBy: 2,
-        maxExtPkgs: 2,
-        maxReuse: 6,
-        maxReuseSig: 1,
-        maxWidely: 10,
-        maxTests: 1,
-        sigLen: 24,
-        includeFileInExp: false,
-    },
-    {
-        maxEntries: 1,
-        maxSigExps: 1,
-        maxNameExps: 14,
-        maxDeps: 2,
-        maxUsedBy: 1,
-        maxExtPkgs: 2,
-        maxReuse: 6,
-        maxReuseSig: 1,
-        maxWidely: 10,
-        maxTests: 1,
-        sigLen: 22,
-        includeFileInExp: false,
-    },
-    {
-        maxEntries: 1,
         maxSigExps: 1,
         maxNameExps: 10,
         maxDeps: 2,
-        maxUsedBy: 1,
-        maxExtPkgs: 1,
-        maxReuse: 5,
+        maxDepSymbols: 4,
+        maxUsedBy: 2,
+        maxExtPkgs: 2,
+        maxReuse: 4,
         maxReuseSig: 1,
-        maxWidely: 10,
-        maxTests: 1,
-        sigLen: 20,
-        includeFileInExp: false,
+        maxWidely: 6,
+        sigLen: 26,
+        maxTests: 12,
+        compactTests: true,
     },
     {
+        maxFiles: 8,
+        roleLen: 88,
         maxEntries: 1,
         maxSigExps: 1,
         maxNameExps: 8,
-        maxDeps: 1,
-        maxUsedBy: 0,
-        maxExtPkgs: 0,
-        maxReuse: 4,
+        maxDeps: 2,
+        maxDepSymbols: 4,
+        maxUsedBy: 2,
+        maxExtPkgs: 2,
+        maxReuse: 2,
         maxReuseSig: 0,
-        maxWidely: 6,
-        maxTests: 1,
-        sigLen: 18,
-        includeFileInExp: false,
+        maxWidely: 4,
+        sigLen: 26,
+        maxTests: 8,
+        compactTests: true,
     },
     {
+        maxFiles: 7,
+        roleLen: 76,
+        maxEntries: 1,
+        maxSigExps: 1,
+        maxNameExps: 8,
+        maxDeps: 2,
+        maxDepSymbols: 3,
+        maxUsedBy: 2,
+        maxExtPkgs: 1,
+        maxReuse: 0,
+        maxReuseSig: 0,
+        maxWidely: 2,
+        sigLen: 22,
+        maxTests: 6,
+        compactTests: true,
+    },
+    {
+        maxFiles: 6,
+        roleLen: 72,
+        maxEntries: 1,
+        maxSigExps: 0,
+        maxNameExps: 8,
+        maxDeps: 2,
+        maxDepSymbols: 2,
+        maxUsedBy: 2,
+        maxExtPkgs: 1,
+        maxReuse: 0,
+        maxReuseSig: 0,
+        maxWidely: 0,
+        sigLen: 18,
+        maxTests: 5,
+        compactTests: true,
+    },
+    {
+        maxFiles: 5,
+        roleLen: 64,
         maxEntries: 1,
         maxSigExps: 0,
         maxNameExps: 6,
-        maxDeps: 1,
-        maxUsedBy: 0,
-        maxExtPkgs: 0,
-        maxReuse: 3,
+        maxDeps: 2,
+        maxDepSymbols: 2,
+        maxUsedBy: 1,
+        maxExtPkgs: 1,
+        maxReuse: 0,
         maxReuseSig: 0,
-        maxWidely: 5,
-        maxTests: 1,
+        maxWidely: 0,
         sigLen: 18,
-        includeFileInExp: false,
+        maxTests: 4,
+        compactTests: true,
     },
     {
+        maxFiles: 4,
+        roleLen: 60,
+        maxEntries: 1,
+        maxSigExps: 0,
+        maxNameExps: 5,
+        maxDeps: 2,
+        maxDepSymbols: 0,
+        maxUsedBy: 1,
+        maxExtPkgs: 1,
+        maxReuse: 0,
+        maxReuseSig: 0,
+        maxWidely: 0,
+        sigLen: 16,
+        maxTests: 4,
+        compactTests: true,
+    },
+    {
+        maxFiles: 4,
+        roleLen: 52,
         maxEntries: 1,
         maxSigExps: 0,
         maxNameExps: 4,
         maxDeps: 1,
+        maxDepSymbols: 0,
+        maxUsedBy: 1,
+        maxExtPkgs: 0,
+        maxReuse: 0,
+        maxReuseSig: 0,
+        maxWidely: 0,
+        sigLen: 16,
+        maxTests: 3,
+        compactTests: true,
+    },
+    {
+        maxFiles: 3,
+        roleLen: 48,
+        maxEntries: 1,
+        maxSigExps: 0,
+        maxNameExps: 3,
+        maxDeps: 1,
+        maxDepSymbols: 0,
+        maxUsedBy: 1,
+        maxExtPkgs: 0,
+        maxReuse: 0,
+        maxReuseSig: 0,
+        maxWidely: 0,
+        sigLen: 16,
+        maxTests: 2,
+        compactTests: true,
+    },
+    {
+        maxFiles: 2,
+        roleLen: 44,
+        maxEntries: 0,
+        maxSigExps: 0,
+        maxNameExps: 2,
+        maxDeps: 1,
+        maxDepSymbols: 0,
+        maxUsedBy: 1,
+        maxExtPkgs: 0,
+        maxReuse: 0,
+        maxReuseSig: 0,
+        maxWidely: 0,
+        sigLen: 16,
+        maxTests: 2,
+        compactTests: true,
+    },
+    {
+        maxFiles: 2,
+        roleLen: 40,
+        maxEntries: 0,
+        maxSigExps: 0,
+        maxNameExps: 2,
+        maxDeps: 1,
+        maxDepSymbols: 0,
+        maxUsedBy: 1,
+        maxExtPkgs: 0,
+        maxReuse: 0,
+        maxReuseSig: 0,
+        maxWidely: 0,
+        sigLen: 16,
+        maxTests: 1,
+        compactTests: true,
+    },
+    {
+        maxFiles: 0,
+        roleLen: 40,
+        maxEntries: 0,
+        maxSigExps: 0,
+        maxNameExps: 0,
+        maxDeps: 0,
+        maxDepSymbols: 0,
         maxUsedBy: 0,
         maxExtPkgs: 0,
-        maxReuse: 2,
+        maxReuse: 0,
         maxReuseSig: 0,
-        maxWidely: 4,
-        maxTests: 1,
+        maxWidely: 0,
         sigLen: 16,
-        includeFileInExp: false,
+        maxTests: 1,
+        compactTests: true,
     },
 ];
 
@@ -176,10 +303,15 @@ function renderRoot(facts: SummariesFacts, root: RootSummaryFacts, layout: Summa
         const remAreas = areaItems.length - shownAreas.length;
         const shownTooling = root.toolingEntries.slice(0, maxTooling).map((t) => `\`${t}\``);
         const remTooling = root.toolingEntries.length - shownTooling.length;
+        const pm = root.packageManager ?? 'pnpm';
+        const checksLine = root.checkCommands.length
+            ? `- **Checks** (\`${pm}\`): ${root.checkCommands.map((c) => `\`${c}\``).join(', ')}`
+            : undefined;
         const lines = [
             `Repo \`${facts.repo}\`: ${root.prodFilesCount} production/tooling files (${root.totalLines}L) across ${root.moduleCount} depth-${facts.depth} modules, ${root.crossModuleEdgeCount} cross-module edges.`,
             '',
             `- **Top-level areas**: ${shownAreas.join(', ') || 'none'}${remAreas > 0 ? `, +${remAreas}` : ''}`,
+            ...(checksLine ? [checksLine] : []),
             `- **Entry points & tooling**: ${shownTooling.join(', ') || 'see subfolder summaries'}${remTooling > 0 ? `, +${remTooling} more` : ''}`,
             `- **Not covered**: computed or unresolved import targets, runtime-only loading, worker \`postMessage\`, DOM/event bindings, ${root.excludedStats.testFiles} test files, ${root.excludedStats.generatedFiles} generated / ${root.excludedStats.configFiles} config files.`,
         ];
@@ -192,6 +324,7 @@ function renderRoot(facts: SummariesFacts, root: RootSummaryFacts, layout: Summa
         [5, 3],
         [4, 2],
         [3, 2],
+        [2, 1],
     ];
     let fallback = '';
     for (const [ma, mt] of ladders) {
@@ -200,6 +333,90 @@ function renderRoot(facts: SummariesFacts, root: RootSummaryFacts, layout: Summa
         if (withinBudget(cand, facts.maxTokens, facts.maxBytes)) return cand;
     }
     return fallback;
+}
+
+function formatModuleTestsLine(tests: readonly TestCommandFact[], p: ModulePreset): string {
+    if (tests.length === 1) {
+        return `- **Tests**: \`${tests[0]!.command}\``;
+    }
+    const first = tests[0]!;
+    const suffix = ` ${first.file}`;
+    const prefixCand = first.command.endsWith(suffix) ? first.command.slice(0, -suffix.length) : undefined;
+    const commonPrefix =
+        prefixCand && tests.every((t) => t.command === `${prefixCand} ${t.file}`) ? prefixCand : undefined;
+
+    if (!p.compactTests) {
+        if (commonPrefix) {
+            return `- **Tests** (\`${commonPrefix}\`): ${tests.map((t) => `\`${t.file}\``).join(', ')}`;
+        }
+        return `- **Tests**: ${tests.map((t) => `\`${t.command}\``).join(', ')}`;
+    }
+
+    interface CompactTestItem {
+        rendered: string;
+        count: number;
+        own: boolean;
+        order: number;
+    }
+    const parseItem = (t: TestCommandFact) => {
+        const cmdPrefix = commonPrefix
+            ? ''
+            : t.command.endsWith(` ${t.file}`)
+              ? t.command.slice(0, -(t.file.length + 1))
+              : undefined;
+        const slash = t.file.lastIndexOf('/');
+        const dir = slash >= 0 ? t.file.slice(0, slash) : '';
+        const base = slash >= 0 ? t.file.slice(slash + 1) : t.file;
+        const match = /^([A-Za-z0-9]+)-[^/]+?(\.(?:test|spec|e2e|pw)\.[A-Za-z0-9]+|\.[^./]+)$/i.exec(base);
+        const groupKey =
+            cmdPrefix !== undefined && match ? `${cmdPrefix}\0${dir}\0${match[1]!}\0${match[2]!}` : undefined;
+        return { cmdPrefix, dir, stemPrefix: match?.[1], ext: match?.[2], groupKey };
+    };
+
+    const parsed = tests.map(parseItem);
+    const groupCounts = new Map<string, number>();
+    for (const item of parsed) {
+        if (item.groupKey) groupCounts.set(item.groupKey, (groupCounts.get(item.groupKey) ?? 0) + 1);
+    }
+
+    const items: CompactTestItem[] = [];
+    const seenGroups = new Set<string>();
+    for (let i = 0; i < tests.length; i++) {
+        const t = tests[i]!;
+        const meta = parsed[i]!;
+        if (meta.groupKey && (groupCounts.get(meta.groupKey) ?? 0) >= 2) {
+            if (seenGroups.has(meta.groupKey)) continue;
+            seenGroups.add(meta.groupKey);
+            const count = groupCounts.get(meta.groupKey)!;
+            const pattern = `${meta.dir ? `${meta.dir}/` : ''}${meta.stemPrefix}-*${meta.ext}`;
+            const label = !commonPrefix && meta.cmdPrefix ? `${meta.cmdPrefix} ${pattern}` : pattern;
+            const anyOwn = tests.some((cand, j) => parsed[j]!.groupKey === meta.groupKey && cand.own);
+            items.push({ rendered: `\`${label}\` (${count})`, count, own: anyOwn, order: i });
+        } else {
+            const label = commonPrefix ? t.file : t.command;
+            items.push({ rendered: `\`${label}\``, count: 1, own: t.own, order: i });
+        }
+    }
+
+    items.sort(
+        (a, b) =>
+            Number(!a.own) - Number(!b.own) ||
+            (b.count > 1 ? b.count : 0) - (a.count > 1 ? a.count : 0) ||
+            a.order - b.order,
+    );
+
+    const shown = items.slice(0, Math.max(1, p.maxTests));
+    const shownCount = shown.reduce((sum, it) => sum + it.count, 0);
+    const rem = tests.length - shownCount;
+    const hasCompacted = rem > 0 || items.some((it) => it.count > 1);
+    const body = `${shown.map((it) => it.rendered).join(', ')}${rem > 0 ? `, +${rem}` : ''}`;
+
+    if (commonPrefix) {
+        return hasCompacted
+            ? `- **Tests** (\`${commonPrefix}\`, ${tests.length}): ${body}`
+            : `- **Tests** (\`${commonPrefix}\`): ${body}`;
+    }
+    return hasCompacted ? `- **Tests** (${tests.length}): ${body}` : `- **Tests**: ${body}`;
 }
 
 function renderModuleWithPreset(
@@ -218,23 +435,57 @@ function renderModuleWithPreset(
             .map((ep) => (ep.reason === 'CLI' ? `\`${ep.label}\`` : `\`${ep.label}\` (${ep.reason})`));
         lines.push(`- **Entry points**: ${epItems.join(', ')}`);
     }
+    if (m.files.length && p.maxFiles > 0) {
+        const shown = m.files.slice(0, p.maxFiles);
+        const rem = m.files.length - shown.length;
+        const withRole = shown.filter((f) => Boolean(f.role));
+        const withoutRole = shown.filter((f) => !f.role);
+        const summaryPrefix =
+            rem > 0
+                ? `- **Files** (${m.files.length}; top ${shown.length} by callers/exports/lines, +${rem} omitted)`
+                : `- **Files** (${m.files.length})`;
+        if (withRole.length === 0) {
+            const names = withoutRole.map((f) => `\`${shortPathInDir(f.file, m.physicalDir)}\``).join(', ');
+            lines.push(`${summaryPrefix}: ${names}`);
+        } else {
+            lines.push(`${summaryPrefix}:`);
+            for (const f of withRole) {
+                const sf = shortPathInDir(f.file, m.physicalDir);
+                lines.push(`  - \`${sf}\`: ${truncateRole(f.role!, p.roleLen)}`);
+            }
+            if (withoutRole.length) {
+                const other = withoutRole.map((f) => `\`${shortPathInDir(f.file, m.physicalDir)}\``).join(', ');
+                lines.push(`  - Other: ${other}`);
+            }
+        }
+    }
     if (m.exports.length && (p.maxSigExps > 0 || p.maxNameExps > 0)) {
-        const sigItems = m.exports.slice(0, p.maxSigExps).map((ex) => {
-            const sigPart = ex.sig ? ` \`${truncateSig(ex.sig, p.sigLen)}\`` : '';
-            if (!ex.file) return `\`${ex.name}\`${sigPart}`;
-            const sf = shortPathInDir(ex.file, m.physicalDir);
-            return p.includeFileInExp ? `\`${ex.name}\` (\`${sf}\`)${sigPart}` : `\`${ex.name}\`${sigPart}`;
-        });
+        const formatExport = (ex: SummaryExportFact, withSig: boolean) => {
+            const filePart = ex.file ? ` (\`${shortPathInDir(ex.file, m.physicalDir)}\`)` : '';
+            const sigPart = withSig && ex.sig ? ` \`${truncateSig(ex.sig, p.sigLen)}\`` : '';
+            return `\`${ex.name}\`${filePart}${sigPart}`;
+        };
+        const sigItems = m.exports.slice(0, p.maxSigExps).map((ex) => formatExport(ex, true));
         const restExps = m.exports.slice(p.maxSigExps);
-        const extraNames = restExps.slice(0, p.maxNameExps).map((ex) => `\`${ex.name}\``);
+        const extraNames = restExps.slice(0, p.maxNameExps).map((ex) => formatExport(ex, false));
         const rem = restExps.length - extraNames.length;
         const allParts = [...sigItems, ...extraNames];
-        lines.push(`- **Exports** (${m.exports.length}): ${allParts.join(', ')}${rem > 0 ? `, +${rem}` : ''}`);
+        const label = rem > 0 ? `${m.exports.length}; top ${allParts.length} by callers/kind` : `${m.exports.length}`;
+        lines.push(`- **Exports** (${label}): ${allParts.join(', ')}${rem > 0 ? `, +${rem}` : ''}`);
     }
 
     const depParts: string[] = [];
     if (m.fanOutM > 0 && p.maxDeps > 0) {
-        const shown = m.dependsOn.slice(0, p.maxDeps).map((d) => `\`${d.physicalDir}\` (${d.total}e)`);
+        const shown = m.dependsOn.slice(0, p.maxDeps).map((d) => {
+            const syms =
+                d.symbols?.length && p.maxDepSymbols > 0
+                    ? `: ${d.symbols
+                          .slice(0, p.maxDepSymbols)
+                          .map((s) => `\`${s}\``)
+                          .join(', ')}`
+                    : '';
+            return `\`${d.physicalDir}\` (${d.total}e${syms})`;
+        });
         const rest = m.dependsOn.length - shown.length;
         depParts.push(shown.join(', ') + (rest > 0 ? `, +${rest}` : ''));
     }
@@ -252,7 +503,10 @@ function renderModuleWithPreset(
     }
 
     if (m.widelyUsed.length && p.maxWidely > 0) {
-        const wItems = m.widelyUsed.slice(0, p.maxWidely).map((w) => `\`${w.name}\` (\`${w.physicalDir}\`)`);
+        const wItems = m.widelyUsed.slice(0, p.maxWidely).map((w) => {
+            const loc = w.file ? shortPathInDir(w.file, m.physicalDir) : w.physicalDir;
+            return `\`${w.name}\` (\`${loc}\`)`;
+        });
         lines.push(`- **Widely used**: ${wItems.join(', ')}`);
     }
 
@@ -267,9 +521,7 @@ function renderModuleWithPreset(
     }
 
     if (m.tests.length) {
-        const shown = m.tests.slice(0, p.maxTests).map((t) => `\`${t.command}\``);
-        const restT = m.tests.length - shown.length;
-        lines.push(`- **Tests**: ${shown.join(', ')}${restT > 0 ? `, +${restT} more` : ''}`);
+        lines.push(formatModuleTestsLine(m.tests, p));
     } else {
         lines.push('- **Tests**: none captured');
     }

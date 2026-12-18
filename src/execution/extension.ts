@@ -71,15 +71,32 @@ function modelDeclarationRef(id: string): { file: string; kind: string; qualifie
     return { file: id.slice(0, hash), kind: id.slice(hash + 1, colon), qualifiedName: id.slice(colon + 1) };
 }
 
-function ownerFromContains(base: CollectorBase): Map<string, Entity> {
-    const byId = new Map(base.entities.map((item) => [item.id, item]));
+interface EntityFileIndex {
+    readonly entitiesByFile: ReadonlyMap<string, readonly Entity[]>;
+    readonly moduleByFile: ReadonlyMap<string, Entity>;
+    readonly parentOf: ReadonlyMap<string, Entity>;
+}
+
+function buildEntityFileIndex(base: CollectorBase): EntityFileIndex {
+    const byId = new Map<string, Entity>();
+    const moduleByFile = new Map<string, Entity>();
+    const entitiesByFile = new Map<string, Entity[]>();
+    for (const item of base.entities) {
+        byId.set(item.id, item);
+        if (item.kind === 'module' && !moduleByFile.has(item.location.file)) {
+            moduleByFile.set(item.location.file, item);
+        }
+        const list = entitiesByFile.get(item.location.file);
+        if (list) list.push(item);
+        else entitiesByFile.set(item.location.file, [item]);
+    }
     const parentOf = new Map<string, Entity>();
     for (const relation of base.relations) {
         if (relation.kind !== 'contains' || !relation.to || parentOf.has(relation.to)) continue;
         const parent = byId.get(relation.from);
         if (parent) parentOf.set(relation.to, parent);
     }
-    return parentOf;
+    return { entitiesByFile, moduleByFile, parentOf };
 }
 
 function matchesMemberOwner(
@@ -97,15 +114,9 @@ function matchesMemberOwner(
     return (owner.qualifiedName ?? owner.name) === ownerQualifiedName;
 }
 
-function declarationFor(
-    id: string,
-    base: CollectorBase,
-    parentOf: ReadonlyMap<string, Entity>,
-    loc?: Location,
-): Entity | undefined {
+function declarationFor(id: string, index: EntityFileIndex, loc?: Location): Entity | undefined {
     if (id.endsWith('#file')) {
-        const file = id.slice(0, -'#file'.length);
-        return base.entities.find((candidate) => candidate.kind === 'module' && candidate.location.file === file);
+        return index.moduleByFile.get(id.slice(0, -'#file'.length));
     }
     const ref = modelDeclarationRef(id);
     if (!ref) return undefined;
@@ -115,8 +126,8 @@ function declarationFor(
     const ownerQualifiedName = lastDot >= 0 ? ref.qualifiedName.slice(0, lastDot) : undefined;
     const memberName = lastDot >= 0 ? ref.qualifiedName.slice(lastDot + 1) : ref.qualifiedName;
 
-    const matches = base.entities.filter((candidate) => {
-        if (candidate.location.file !== ref.file) return false;
+    const candidates = index.entitiesByFile.get(ref.file) ?? [];
+    const matches = candidates.filter((candidate) => {
         if (isMemberRef) {
             if (candidate.kind !== 'member') return false;
             if (candidate.subkind !== ref.kind && candidate.subkind !== 'member') return false;
@@ -125,7 +136,7 @@ function declarationFor(
                 (ownerQualifiedName !== undefined &&
                     candidate.qualifiedName === undefined &&
                     candidate.name === memberName);
-            return identityMatches && matchesMemberOwner(candidate, ref.file, ownerQualifiedName, parentOf);
+            return identityMatches && matchesMemberOwner(candidate, ref.file, ownerQualifiedName, index.parentOf);
         }
         return (
             candidate.kind === 'declaration' &&
@@ -173,13 +184,8 @@ function normaliseExecution(facts: readonly ExecutionFacts[], base: CollectorBas
     const seenEntities = new Set<string>();
     const seenRelations = new Set<string>();
 
-    const moduleByFile = new Map<string, Entity>();
-    for (const candidate of base.entities) {
-        if (candidate.kind === 'module' && !moduleByFile.has(candidate.location.file)) {
-            moduleByFile.set(candidate.location.file, candidate);
-        }
-    }
-    const parentOf = ownerFromContains(base);
+    const entityIndex = buildEntityFileIndex(base);
+    const { moduleByFile } = entityIndex;
 
     function registerEntity(item: Entity): Entity {
         if (!seenEntities.has(item.id)) {
@@ -358,7 +364,7 @@ function normaliseExecution(facts: readonly ExecutionFacts[], base: CollectorBas
                 continue;
             }
             if (proc.symbolId) {
-                const declaration = declarationFor(proc.symbolId, base, parentOf, proc.location);
+                const declaration = declarationFor(proc.symbolId, entityIndex, proc.location);
                 if (declaration) {
                     contains(declaration, item, proc.location, 'compiler');
                     procedureOwners.set(proc.id, declaration);
@@ -385,7 +391,7 @@ function normaliseExecution(facts: readonly ExecutionFacts[], base: CollectorBas
             if (proc.kind === 'initializer') {
                 const marker = proc.id.lastIndexOf('::initializer');
                 const classId = marker > 0 ? proc.id.slice(0, marker) : undefined;
-                owner = (classId ? declarationFor(classId, base, parentOf, proc.location) : undefined) ?? mod;
+                owner = (classId ? declarationFor(classId, entityIndex, proc.location) : undefined) ?? mod;
             } else if (proc.kind === 'callback') {
                 const marker = proc.id.lastIndexOf('::callback');
                 const parentId = marker > 0 ? proc.id.slice(0, marker) : undefined;
@@ -782,6 +788,17 @@ function snapshotFilesFromContext(context: QueryContext): Pick<Snapshot, 'files'
     return { files };
 }
 
+function canonicalExecutionValue(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(canonicalExecutionValue);
+    if (value === null || typeof value !== 'object') return value;
+    const record = value as Record<string, unknown>;
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(record).sort()) {
+        if (record[key] !== undefined) sorted[key] = canonicalExecutionValue(record[key]);
+    }
+    return sorted;
+}
+
 /** Register raw execution facts and navigable execution extension entities and links. */
 export function executionEngineExtension(
     snapshot?: Pick<Snapshot, 'files'> | ExecutionConfig,
@@ -790,8 +807,12 @@ export function executionEngineExtension(
     const explicitSnapshot = isSnapshot(snapshot) ? snapshot : undefined;
     const config = !isSnapshot(snapshot) ? snapshot : typeof collect === 'function' ? undefined : collect;
     const collector = typeof collect === 'function' ? collect : undefined;
+    const queryCacheKey = collector
+        ? undefined
+        : `archlens.execution.v1:${JSON.stringify(canonicalExecutionValue(config ?? {}))}`;
 
     const query: FactQuery<ExecutionFacts> = {
+        ...(queryCacheKey !== undefined ? { cacheKey: queryCacheKey } : {}),
         key: executionFactsKey,
         collect(context: QueryContext): readonly ExecutionFacts[] {
             if (context.typescript === undefined || context.project === undefined) {
@@ -804,5 +825,5 @@ export function executionEngineExtension(
             return [{ schemaVersion: 1, snapshot: result }];
         },
     };
-    return engineExtension(query, normaliseExecution);
+    return engineExtension(query, normaliseExecution, collector ? undefined : 'archlens.execution.normalizer.v1');
 }

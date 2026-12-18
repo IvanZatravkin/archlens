@@ -14,11 +14,12 @@ You write one `*.report.yaml` bound to two commits (or one `revision:` in single
 Use one capture for the whole authoring loop, then iterate with `check --render` (which runs `resolveReport` once in memory and writes `report.html`, `diffs.html`, and `report.txt` when passing):
 
 ```sh
-archlens-report facts --repo REPO --base BASE --head HEAD --config trusted-config.json > facts.txt
-archlens-report check --report change.report.yaml --repo REPO --base BASE --head HEAD --config trusted-config.json --render --out OUT
+archlens-report facts --repo REPO --base BASE --head HEAD --config trusted-config.json --project pkg/tsconfig.json > facts.txt
+archlens-report check --report change.report.yaml --repo REPO --base BASE --head HEAD --config trusted-config.json --project pkg/tsconfig.json --render --out OUT
 ```
 
 - **Default disk cache:** `archlens-report` caches content-hashed `arch-engine` store snapshots and `--repo` review bundles outside the repository (`$ARCHLENS_CACHE_DIR`, `$XDG_CACHE_HOME/arch-lens`, or `~/.cache/arch-lens`). Override with `--cache <dir>` or disable with `--no-cache`. Any cache path inside the target repo, `--review` dir, or current working directory automatically falls back to `os.tmpdir()`.
+- **Nested `tsconfig.json` / monorepos (`--project` / `"project"`):** By default ArchLens resolves root `tsconfig.json` / `jsconfig.json`. When root `tsconfig.json` is absent (or a package uses its own config), `facts` lists discovered nested `**/tsconfig.json` paths under `analysis gaps`; pass `--project <repo-relative-tsconfig.json>` (or `"project": "<path>"` in `--config`).
 - **`--preview-faults`:** By default, `check --render` refuses to write HTML/text on any failure (`exit 1`). Pass `--preview-faults` to attach failing fault models (`previewFaults: true`) for diagnostic rendering while still exiting `1` (ignored if file/line anchors or revisions fail).
 
 The examples use a synthetic audio app whose block mixing moves from the page into a DSP worker. The complete example is `template.report.yaml` next to this file.
@@ -39,8 +40,20 @@ The `--config` file is optional only when the change runs from a root HTML modul
       { "file": "src/main.ts", "kind": "browser-main", "mode": "app" },
       { "file": "src/cli/report.ts", "kind": "node-main", "mode": "cli" }
     ],
-    "discoverHtml": false
-  }
+    "discoverHtml": false,
+    "callbackPresets": ["react"],
+    "callbacks": [
+      { "module": "mobx-react-lite", "export": "observer", "argument": 0, "trigger": "render" }
+    ]
+  },
+  "channels": [
+    {
+      "id": "http-sessions",
+      "label": "HTTP session RPC",
+      "send": { "scope": ["src/frontend/**"], "call": "apiPost", "keyArg": 0 },
+      "receive": { "scope": ["src/backend/**"], "call": "post", "keyArg": 0 }
+    }
+  ]
 }
 ```
 
@@ -58,10 +71,11 @@ component it renders as `symbol`, even if that component is not exported.
 - **procedures whose context membership changed**, grouped by `[base contexts] -> [head contexts]`.
 - **changed files** by category with `+added −deleted` and the contexts reaching each.
 - **analysis gaps**, then the callables in changed files that no context reaches and the sites whose
-  function gets no context. Code nobody reaches is not analysed: a worker it creates is missing. A
-  `callback-contract-unknown` site is a function passed to a library ArchLens does not model
-  (`useEffect(() => …)`). When the change sits behind one, name the component as the entry `symbol`,
-  add a rule for each such call, `"callbacks": [{ "module": "react", "export": "useEffect", "argument": 0, "trigger": "effect" }]`,
+  function gets no context. Code nobody reaches is not analysed: a worker it creates is missing. Enable
+  `"callbackPresets": ["react"]` in `execution` for built-in React hooks (`useEffect`, `useLayoutEffect`,
+  `useCallback`, `useMemo`, JSX `on*`). A remaining `callback-contract-unknown` site is a function passed to
+  another library ArchLens does not model (for example `observer(...)`). When the change sits behind one, name
+  the component as the entry `symbol`, add a rule for each such call (`"callbacks": [{ "module": "...", "export": "...", "argument": 0, "trigger": "..." }]`),
   rerun facts, and state it as a premise. Do not invent lanes for contexts ArchLens did not find;
   a lane you author anyway has no `context:` and is a premise too.
 
@@ -69,8 +83,11 @@ component it renders as `symbol`, even if that component is not exported.
 
 | Language | Anchors and markers that work |
 |---|---|
-| TypeScript, JavaScript | everything: `symbol`, `within`/`match`, `lines` + `quote`, all markers, lane `context`, `message` arrows |
-| Any other captured text file (Python, Go, Java, YAML, …) | `file` + `lines` + `quote`, and the `modified` or unmarked marker. `added` passes only for a new file; new lines in an old file take `modified`. `moved`, lane `context` and `message` need TypeScript, so these lanes are authored lanes |
+| TypeScript, JavaScript | everything: `symbol`, `within`/`match`, `lines` + `quote`, all markers (including `added` for a new method in an existing file), lane `context`, `message` arrows |
+| Rust | `query`, qualified `symbol` (`file#QualifiedName`), `within`/`match`, `lines` + `quote`, and `call` arrows using `arch-engine` scope-resolved syntactic relations (`syntactic (Rust)`, pass `--strict`); `added` passes for new files and new symbols/fields in existing files when the base Rust facts are available; `moved`, lane `context`, and `message` need TypeScript, so lanes are authored lanes |
+| Python, Go, Ruby | `query` and qualified `symbol` (`file#QualifiedName`) via `arch-engine`'s tree-sitter layer, plus `match` and `lines` + `quote`. `added` passes for new files and new symbols/fields in existing files only when the base is cleanly parsed and absence is proven; missing/unavailable grammars, base parse errors, or ambiguous matches stay `unknown` (failing `--strict`). Scope-resolved Python `call` arrows use `arch-engine` syntactic relations (`syntactic (Python)`) and pass `--strict`; Go and Ruby generic name-only `call` matches stay `not checked` (failing `--strict`). `moved`, lane `context`, and `message` need TypeScript, so lanes are authored lanes |
+| WGSL and YAML | `file` + `lines` + `quote` and `match` (`within` also supports WGSL; YAML declarations are opened through `yaml()` for `query` and qualified `symbol` anchors). `added` can pass for new declarations in existing files when their base facts prove absence. `moved`, lane `context`, and `message` need TypeScript, so lanes are authored lanes |
+| Other captured text files (Java, C/C++, …) | `file` + `lines` + `quote`, and the `modified` or unmarked marker. `added` passes only for a new file; new lines in an old file take `modified`. Listed languages without a grammar report `not collected` / `unknown` on `symbol` or `call` checks. |
 
 With no TypeScript or JavaScript at a side, facts says so instead of asking for an entry point.
 Python, Go and Java code is coloured in the panels.
@@ -95,7 +112,15 @@ Copy `template.report.yaml`, paste the binding lines, then replace its lanes and
 - Every box and arrow needs an anchor at its picture's side. A message or transfer arrow gets its
   anchors from `message: m1`; its kind is `message` for a structured clone and `transfer` for a
   transfer. **A `call`, `return`, or `gpu` arrow needs its own `anchors:`** (unless port-wired, though a TypeScript `return` arrow needs a caller-side receipt anchor to verify flow): anchor a `call` arrow
-  at the call site in the caller (`mixBlock(out)` at `src/main.ts:5`), and a `return` arrow from the callee back to the caller (anchored at the receiving call site in the caller, or wired `fromPort` → `toPort`).
+  at the call site in the caller (`mixBlock(out)` at `src/main.ts:5`), and a `return` arrow from the callee back to the caller (anchored at the receiving call site in the caller, or wired `fromPort` → `toPort`). A `channel` arrow (`kind: channel`, `channel: <id>`) corroborates matching literal keys at configured `channels:` `send`/`receive` calls (and stays `not-checked`).
+- **Secondary changed files (`also:`):** Top-level `also:` is a YAML mapping of `<repo-relative-file>: <one-line summary>` (never a list) for changed files without anchored boxes or arrows:
+
+    ```yaml
+    also:
+      tests/mixer.test.ts: Covers mixer boundary inputs.
+      assets/icon.png: Updated icon sprite.
+    ```
+
 - **Markers:** `added` (the anchored symbol, or the file without one, is new and every head line is new),
   `modified` (it existed at base and an anchored line changed), `moved`, or none (no anchored line
   changed). Markers apply in both pictures: a base box whose base line changed is `modified` too. An
@@ -306,6 +331,12 @@ anchor:
     - [sites, { kind: call, target: { name: beginRenderPass } }]
 ```
 
+**Query tips for React/TSX and classes:**
+- **JSX renders:** `sources({ kind: "calls" })` excludes JSX usages; query component renders with `sites({ kind: "jsx" })` (e.g. `[["files", "src/**"], ["sites", { kind: "jsx" }]]`).
+- **HOC-wrapped components (`export const Comp = observer(function Comp(...) {})`):** Both the outer variable and inner function share `name: "Comp"`; filter with `{ kind: "variable", exported: true }` so `.one()` resolves uniquely.
+- **Class methods/fields:** `declarations()` returns top-level/class declarations only; chain `members` (`[["files", "src/Foo.ts"], ["declarations", { kind: "class", name: "Foo" }], ["members", { name: "bar" }]]`) to reach methods and properties.
+- **Outgoing calls from a symbol:** `targets()` requires a `sites` step first (`[..., ["sites", { kind: "call" }], ["targets"]]`).
+
 **Rust example** (resolves a function declaration span across lines, ignoring commented headers):
 
 ```yaml
@@ -318,8 +349,8 @@ anchor:
 
 **When to keep a text anchor (`within`/`match` or `lines` + `quote`):**
 
-- **WGSL shaders and other languages without an engine provider** (Python, Go, YAML, Markdown): WGSL queries work directly in `arch-engine` (`wgsl()`), while ArchLens report queries only wire TypeScript and Rust.
-- **Same-callee calls, resolved Rust calls, and argument patterns:** Rust `site:call` entries and loop/`unsafe`/`cfg(test)` attributes are collected syntactically (queryable by `text`/`textIncludes`), while resolved Rust call `target:` filters and individual call-argument shapes (such as `None, Some(terrain), None`) — plus duplicate same-callee TypeScript calls in one function — use `within` + `match`.
+- **Listed languages without a grammar (Java, C/C++, …) and Markdown:** `archlens-report` wires TypeScript, Rust, WGSL, YAML declarations (`yaml()`), and tree-sitter queries for Python, Go, and Ruby. Listed languages without a grammar report `not collected` / `unknown`, and plain text files have no query provider, so keep `within`/`match` or `lines` + `quote` there.
+- **Same-callee calls, resolved Rust/Python calls, and argument patterns:** `arch-engine` resolves Rust and Python `site:call` targets as syntactic `calls` relations, which support `query` target filters and `call` arrows. Unresolved calls remain explicit `not checked` relations. Go and Ruby have no call resolver yet, so generic name-only matches remain `not checked`. Individual call-argument shapes (such as `None, Some(terrain), None`) — plus duplicate same-callee TypeScript calls in one function — use `within` + `match`.
 - **Sub-declaration slices** inside a single body where no distinct call or declaration entity exists.
 
 ### Anchors that survive edits: `within` and `match`
@@ -379,11 +410,12 @@ Fix every FAIL by changing the anchor, port contract, or marker, never by droppi
 | `verified-ts` | Verified by TypeScript | `call`/`construct` resolves inside `toBox` (concrete or interface owned by `toBox`), a `return` arrow's caller-side anchor resolves to a non-`void` call to `fromBox` whose return value is received, TS export/arity matches, or a port pair's producer type is assignable to its consumer type (compiler check) |
 | `verified-message` | Verified worker channel | `message`/`transfer` arrow or port bound to validated `mN` |
 | `ir-wgsl` | Verified by Naga IR 30.0.2 | WGSL port or `frame:` resource `@group`/`@binding`, stage, struct, or entry-point I/O matches Naga IR (including `wgsl.compose` preambles), or a WGSL port pair's Naga types and binding kinds match; WGSL `call` arrows stay `not-checked` |
-| `syntactic-rust` | Syntactic Rust match | Free function/macro call in `toBox` via `text`/`use`, syntactic Rust `fn` signature (dashed stroke), a Rust port pair whose derived types match textually, or a `gpu` wire whose Rust host binding binds the consumer slot and whose `frame:` resource is the same at both ends |
-| `not-checked` | Honest unverified gap (`WARN`) | TS/Rust interface/method/callback dispatch outside `toBox`, unresolved `any`/import, missing provider/parse error, unbacked `return`/`gpu`/`message` without independent receipt/`frame:`/`mN` evidence (including Rust/WGSL `return` wires or discarded return values), authored/derived type-text difference (dotted caution stroke; **dispatch is never `fault`**), a port pair the compiler cannot settle, a cross-language wire, a `gpu` wire with no `.rs` host anchor or no `frame:` link, or types that match while the flow is unchecked (`types match, flow not checked`, WARN) |
+| `syntactic-rust` | Syntactic Rust match | Scope-resolved Rust `calls` relations from `arch-engine` `site:call` sites, syntactic Rust `fn` signature (dashed stroke), a Rust port pair whose derived types match textually, or a `gpu` wire whose Rust host binding binds the consumer slot and whose `frame:` resource is the same at both ends |
+| `syntactic-python` | Syntactic Python match | Scope-resolved Python `calls` relations from `arch-engine` `site:call` sites |
+| `not-checked` | Honest unverified gap (`WARN`) | TS/Rust interface/method/callback dispatch outside `toBox`, unresolved `any`/import, missing provider/parse error or integrity limit, unbacked `return`/`gpu`/`message` without independent receipt/`frame:`/`mN` evidence (including Rust/WGSL `return` wires or discarded return values), authored/derived type-text difference (dotted caution stroke; **dispatch is never `fault`**), a port pair the compiler cannot settle, a cross-language wire, a `gpu` wire with no `.rs` host anchor or no `frame:` link, or types that match while the flow is unchecked (`types match, flow not checked`, WARN). Rust/Python call refusal reasons include `dispatch`, `ambiguous`, `unresolved`, `external`, `builtin`, `dynamic`, `star-import`, `reassigned`, and `conditional-import` |
 | `fault` | Contradiction (`FAIL`) | Clean parse with 0 call sites at explicit `call` anchor, concrete external call outside `toBox` (or outside `fromBox` for `return`), a `return` arrow whose anchored call returns `void`/`never`, `backward: true` on a `return` arrow, missing TS export, wrong arity, WGSL binding/stage/write-to-readonly contradiction, `fromPort`/`toPort` mismatch, a port pair whose producer type is not assignable to its consumer type, WGSL scalar or texture/sampler mismatch, different `typeRef`s on ports the check cannot compare, or a `gpu` wire whose host binding or `frame:` resource contradicts its consumer slot or producer |
 
-- **Omitted links:** Resolved internal TS `calls`/`constructs` between distinct drawn boxes that have no drawn arrow emit `WARN`, appear under each picture as `"Not drawn between drawn boxes"` in HTML, and appear under `omitted links between drawn boxes (<pic.id>):` in `report.txt`. (Rust and WGSL call targets are not statically resolved for omitted links; HTML and text outputs state that limit explicitly.)
+- **Omitted links:** Resolved internal TS `calls`/`constructs` between distinct drawn boxes that have no drawn arrow emit `WARN`, appear under each picture as `"Not drawn between drawn boxes"` in HTML, and appear under `omitted links between drawn boxes (<pic.id>):` in `report.txt`. (Rust/Python call links are not indexed for omitted links; WGSL call links are likewise not statically indexed. HTML and text outputs state these limits explicitly.)
 - **Authored markers & footer counts:** Authored prose (`lead`, `terms`, `box.sub`, authored `arrow.label`, `lane.caption`, `empty`, `laneEmpty`, `also`, `note`) carries `.au` (`authored`) chips, and the footer reports exact per-level counts (`arrows`, `ports`, `frame accesses`, `omitted links`, `faults`, `not-checked reasons`) rather than a blanket pass claim.
 
 ## 5. Render and style rules

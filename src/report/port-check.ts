@@ -1339,37 +1339,89 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
                     ((b.location.endLine ?? b.location.line) - b.location.line),
             );
             const decl = decls.find((d) => d.name === spec.name || d.qualifiedName === spec.name) ?? decls[0];
-            if (!decl) {
-                const detail = `no Rust fn declaration found at ${r.file}:${r.line}`;
-                warn(what, detail);
-                return buildPortModel(spec, portId, direction, panelId, 'not-checked', detail, authoredType, undefined);
+            const declNameMatches = decl && (decl.name === spec.name || decl.qualifiedName === spec.name);
+            const skipRustFnForTypeRef =
+                referencedType !== undefined && (!decl || (Boolean(decl.name) && !declNameMatches));
+            if (!skipRustFnForTypeRef) {
+                if (!decl) {
+                    const detail = `no Rust fn declaration found at ${r.file}:${r.line}`;
+                    warn(what, detail);
+                    return buildPortModel(
+                        spec,
+                        portId,
+                        direction,
+                        panelId,
+                        'not-checked',
+                        detail,
+                        authoredType,
+                        undefined,
+                    );
+                }
+                if (decl.name && !declNameMatches) {
+                    if (r.line === decl.location.line || Boolean(r.symbol)) {
+                        const detail = `Rust fn at ${r.file}:${decl.location.line} is "${decl.name}", contradicting "${spec.name}"`;
+                        fail(what, detail);
+                        return buildPortModel(
+                            spec,
+                            portId,
+                            direction,
+                            panelId,
+                            'fault',
+                            detail,
+                            authoredType,
+                            undefined,
+                        );
+                    }
+                    if (direction === 'output') {
+                        const detail = `no Rust fn named "${spec.name}" at ${r.file}:${r.line}`;
+                        warn(what, detail);
+                        return buildPortModel(
+                            spec,
+                            portId,
+                            direction,
+                            panelId,
+                            'not-checked',
+                            detail,
+                            authoredType,
+                            undefined,
+                        );
+                    }
+                }
+                const rawSig = typeof decl.attrs?.signature === 'string' ? decl.attrs.signature : undefined;
+                if (!rawSig) {
+                    const detail = `Rust signature unavailable for ${decl.name ?? spec.name}`;
+                    warn(what, detail);
+                    return buildPortModel(
+                        spec,
+                        portId,
+                        direction,
+                        panelId,
+                        'not-checked',
+                        detail,
+                        authoredType,
+                        undefined,
+                    );
+                }
+                const cmp = compareAuthoredVsDerived(
+                    what,
+                    spec.type,
+                    rawSig,
+                    'syntactic-rust',
+                    `verified Rust fn "${decl.name ?? spec.name}" signature`,
+                );
+                if (cmp.proof === 'syntactic-rust') pass(what, cmp.proofDetail);
+                if (cmp.proof !== 'fault') recordSource({ kind: 'rust' });
+                return buildPortModel(
+                    spec,
+                    portId,
+                    direction,
+                    panelId,
+                    cmp.proof,
+                    cmp.proofDetail,
+                    authoredType,
+                    rawSig,
+                );
             }
-            if (
-                decl.name &&
-                spec.name !== decl.name &&
-                decl.qualifiedName !== spec.name &&
-                (direction === 'output' || r.line === decl.location.line || Boolean(r.symbol))
-            ) {
-                const detail = `Rust fn at ${r.file}:${decl.location.line} is "${decl.name}", contradicting "${spec.name}"`;
-                fail(what, detail);
-                return buildPortModel(spec, portId, direction, panelId, 'fault', detail, authoredType, undefined);
-            }
-            const rawSig = typeof decl.attrs?.signature === 'string' ? decl.attrs.signature : undefined;
-            if (!rawSig) {
-                const detail = `Rust signature unavailable for ${decl.name ?? spec.name}`;
-                warn(what, detail);
-                return buildPortModel(spec, portId, direction, panelId, 'not-checked', detail, authoredType, undefined);
-            }
-            const cmp = compareAuthoredVsDerived(
-                what,
-                spec.type,
-                rawSig,
-                'syntactic-rust',
-                `verified Rust fn "${decl.name ?? spec.name}" signature`,
-            );
-            if (cmp.proof === 'syntactic-rust') pass(what, cmp.proofDetail);
-            if (cmp.proof !== 'fault') recordSource({ kind: 'rust' });
-            return buildPortModel(spec, portId, direction, panelId, cmp.proof, cmp.proofDetail, authoredType, rawSig);
         }
 
         // Branch 4: TypeScript port (explicit TS anchor, OR output port without typeRef on a TS-anchored box)
@@ -1382,7 +1434,9 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
             const file = tsAnchor.file;
             const fileInfo = tsFilesBySide[pic.side].get(file);
             const clean = tsFileIsClean(f, pic.side, file, fileInfo);
-            const isExportChecked = direction === 'output' || Boolean(portTsAnchors[0]?.symbol);
+            const isExportChecked =
+                (direction === 'output' && !portTsAnchors[0] && referencedType === undefined) ||
+                Boolean(portTsAnchors[0]?.symbol);
             const symDelta = portTsAnchors[0]?.symbol ? nodesById.get(portTsAnchors[0].symbol) : undefined;
             const symNode = symDelta ? sideNode(symDelta, pic.side) : undefined;
 
@@ -1420,7 +1474,10 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
                 }
             }
 
-            if ((direction === 'output' || symNode?.exported) && clean && fileInfo) {
+            const requiresModuleExport =
+                (direction === 'output' && !portTsAnchors[0] && referencedType === undefined) ||
+                Boolean(symNode?.exported);
+            if (requiresModuleExport && clean && fileInfo) {
                 const matchesSymExport = Boolean(symNode?.exported && Object.hasOwn(fileInfo.exports, symNode.name));
                 if (!hasExport && !matchesSymExport) {
                     const detail = `export "${spec.name}" does not exist in ${file} at ${pic.side}`;
@@ -1488,7 +1545,7 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
                         undefined,
                     );
                 }
-                if (portTsAnchors[0] && direction === 'input' && !referencedType) {
+                if (portTsAnchors[0] && !referencedType && !(requiresModuleExport && hasExport)) {
                     const detail = `anchored TS lines in ${file} have no single declaration signature`;
                     warn(what, detail);
                     return buildPortModel(

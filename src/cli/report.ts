@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { assertCacheDirectoryOutsideRoots } from 'arch-engine/snapshot';
 import { parseDataOnlyConfig, validateConfig } from '../core/config';
 import type { Config } from '../core/model';
 import { mergeBase, resolveRevision } from '../core/snapshots';
@@ -10,14 +11,20 @@ import {
     reportQueryAnchorSides,
     sideHasRustSources,
     sideHasWgslSources,
+    sideTreeSitterLanguages,
     type ReportCheckOptions,
 } from '../report/engine-anchor';
 import { renderFactsText, reportFacts } from '../report/facts';
 import { parseReportFile, REPORT_MAX_INPUT_BYTES } from '../report/file';
 import { renderReportPages } from '../report/html';
-import type { ReportDocument, ReportResult } from '../report/model';
+import {
+    SYNTACTIC_LANGUAGES,
+    SYNTACTIC_LANGUAGE_LABELS,
+    type ReportDocument,
+    type ReportResult,
+} from '../report/model';
 import { resolveReport } from '../report/resolve';
-import { renderFindingsText, renderReportText } from '../report/text';
+import { renderFindingsText, renderReportText, formatStrictArrowSummary } from '../report/text';
 import { assembleReviewBundle, attachMeasuredInputs } from '../review/assemble';
 import type { ReviewViewsData } from '../review/model';
 import { readReviewReport } from '../review/stored';
@@ -25,6 +32,7 @@ import { attachRuntime, buildReportCaptureContext } from '../runtime/join';
 import { getRustParser } from '../rust/modules';
 import {
     bundleCacheKey,
+    collectAnalysedTargetRoots,
     createCacheRunStats,
     formatCacheSummary,
     openWrappedStoreCache,
@@ -37,7 +45,9 @@ import {
 } from './cache';
 import { captureGitRevisions } from './capture';
 import { loadCliBundleInputs } from './inputs';
+import { preloadTreeSitterRuntimes } from './tree-sitter-loader';
 import { getRustParserKey, getWgslParser } from './wgsl-loader';
+import { createPhaseReporter, measurePhase, type PhaseCallback } from './timings';
 
 const HELP = `archlens-report — check and render a change report bound to two captured revisions
 
@@ -56,13 +66,19 @@ render  refuses a failing report; writes report.html, diffs.html (changed files 
 --repo, --base, --head      Capture revisions from Git objects, as archlens-review does; without --base, one revision
 --merge-base                Compare against the merge base of --base and --head
 --config trusted-config.json  Data-only JSON or YAML config (limits, execution entries, callback contracts, frame.callShapes, wgsl.compose)
+--project tsconfig.json       Repository-relative compiler configuration
 --inputs manifest.json      Optional head archlens-inputs.json or runtime.json manifest
 --inputs-base manifest.json Optional base-revision runtime manifest for runtime delta comparison
 --allow-revision-mismatch   Proceed when an input manifest revision differs from capture head/base
 --render                    With check, render report.html, diffs.html and report.txt after a single check pass
 --preview-faults            Attach failing fault models for diagnostic rendering while still exiting 1
+--strict                    Fails (exit 1) on contradicted, not-checked, or authored arrows, including declared-channel
+                             arrows; lists unproven arrows under UNKNOWN. Compiler-verified, message, WGSL, and
+                             listed per-language syntactic call arrows (${SYNTACTIC_LANGUAGES.map((lang) => SYNTACTIC_LANGUAGE_LABELS[lang]).join(', ')}) pass; generic name-only matches remain
+                             not checked. Always prints the per-language syntactic count(s) alongside the verified count.
 --cache dir                 Override disk cache directory (default: $ARCHLENS_CACHE_DIR, $XDG_CACHE_HOME/arch-lens, ~/.cache/arch-lens)
 --no-cache                  Disable disk store and bundle caching
+--timings                   Print phase timings and peak RSS
 --out directory             Output directory for render (default archlens-report)
 --help                      Print this help
 `;
@@ -71,6 +87,7 @@ export interface ExecuteReportOptions {
     shouldRender: boolean;
     printFindings: boolean;
     outDir: string;
+    onPhase?: PhaseCallback;
 }
 
 /** Runs `resolveReport` once and writes HTML/text artifacts when `shouldRender` is enabled and a model exists. */
@@ -80,9 +97,14 @@ export async function executeReportCheckAndRender(
     options: ReportCheckOptions,
     execOpts: ExecuteReportOptions,
 ): Promise<ReportResult> {
-    const result = resolveReport(doc, data, options);
+    const result = execOpts.onPhase
+        ? measurePhase(execOpts.onPhase, 'Report check', () => resolveReport(doc, data, options))
+        : resolveReport(doc, data, options);
     if (execOpts.printFindings || !result.ok || !result.model) {
         console.log(renderFindingsText(result.findings));
+        if (result.strictArrowCounts) {
+            console.log(formatStrictArrowSummary(result.strictArrowCounts));
+        }
     }
     if (!result.ok) {
         process.exitCode = 1;
@@ -97,7 +119,17 @@ export async function executeReportCheckAndRender(
     }
     const out = path.resolve(execOpts.outDir);
     const reportTxt = renderReportText(result.model);
-    const { page, diffs } = await renderReportPages(result.model);
+    const { page, diffs } = execOpts.onPhase
+        ? await (async () => {
+              const started = performance.now();
+              execOpts.onPhase!('Report render', 'start');
+              try {
+                  return await renderReportPages(result.model!);
+              } finally {
+                  execOpts.onPhase!('Report render', 'end', performance.now() - started);
+              }
+          })()
+        : await renderReportPages(result.model);
     fs.mkdirSync(out, { recursive: true });
     fs.writeFileSync(path.join(out, 'report.html'), page);
     fs.writeFileSync(path.join(out, 'diffs.html'), diffs);
@@ -112,6 +144,7 @@ async function bundle(
     hasExplicitConfig: boolean,
     layout: CacheLayout,
     stats: CacheRunStats,
+    onPhase: PhaseCallback,
 ): Promise<ReviewViewsData> {
     if (!!v.review === !!v.repo) throw new Error('Choose --review or --repo.');
     const allowRevisionMismatch = Boolean(v['allow-revision-mismatch']);
@@ -159,18 +192,19 @@ async function bundle(
             inputsPath,
             inputsBasePath,
         });
-        const cached = readCachedBundle(layout, cacheKey, stats);
+        const cached = measurePhase(onPhase, 'Bundle cache read', () => readCachedBundle(layout, cacheKey!, stats));
         if (cached) return cached;
     }
 
-    const { base, head, renames } = captureGitRevisions(
-        repo,
-        baseRef ? baseRevision : undefined,
-        headRevision,
-        false,
-        config,
+    const { base, head, renames } = measurePhase(onPhase, 'Capture', () =>
+        captureGitRevisions(repo, baseRef ? baseRevision : undefined, headRevision, false, config),
     );
-    console.error(`Inventoried ${base.entries.length} → ${head.entries.length} paths. Analyzing inert source.`);
+    const baseSelected = base.entries.filter((entry) => entry.availability !== 'excluded').length;
+    const headSelected = head.entries.filter((entry) => entry.availability !== 'excluded').length;
+    console.error(
+        `Inventoried ${base.entries.length} → ${head.entries.length} paths ` +
+            `(${baseSelected} → ${headSelected} selected). Analyzing inert source.`,
+    );
     const cliInputs = loadCliBundleInputs({
         inputsPath,
         inputsBasePath,
@@ -192,6 +226,8 @@ async function bundle(
         baseRevision: base.revision,
         headRevision: head.revision,
     });
+    const storeCache =
+        layout.enabled && layout.engineDir ? openWrappedStoreCache(layout, layout.excludeRoots, stats) : false;
     const assembled = await assembleReviewBundle(base, head, {
         config,
         renames,
@@ -199,6 +235,8 @@ async function bundle(
         ...(cliInputs.runtime ? { runtime: cliInputs.runtime } : {}),
         ...cliInputs.measured,
         title: repoTitle,
+        onPhase,
+        storeCache,
     });
 
     if (layout.enabled && cacheKey) {
@@ -224,13 +262,16 @@ async function main(): Promise<void> {
             head: { type: 'string' },
             'merge-base': { type: 'boolean' },
             config: { type: 'string' },
+            project: { type: 'string' },
             inputs: { type: 'string' },
             'inputs-base': { type: 'string' },
             'allow-revision-mismatch': { type: 'boolean' },
             render: { type: 'boolean' },
             'preview-faults': { type: 'boolean' },
+            strict: { type: 'boolean' },
             cache: { type: 'string' },
             'no-cache': { type: 'boolean' },
+            timings: { type: 'boolean' },
             out: { type: 'string' },
             help: { type: 'boolean' },
         },
@@ -247,9 +288,16 @@ async function main(): Promise<void> {
     if (!!v.review === !!v.repo) throw new Error('Choose --review or --repo.');
 
     const hasExplicitConfig = typeof v.config === 'string';
-    const config = hasExplicitConfig
+    const rawConfig = hasExplicitConfig
         ? parseDataOnlyConfig(fs.readFileSync(v.config as string, 'utf8'), v.config as string)
         : validateConfig({});
+    const config = typeof v.project === 'string' ? validateConfig({ ...rawConfig, project: v.project }) : rawConfig;
+    const shouldRender = command === 'render' || Boolean(v.render);
+    const outDir = typeof v.out === 'string' ? v.out : 'archlens-report';
+    if (shouldRender && typeof v.repo === 'string') {
+        assertCacheDirectoryOutsideRoots(outDir, collectAnalysedTargetRoots([v.repo]));
+    }
+    const phaseReporter = createPhaseReporter(Boolean(v.timings));
     const cacheStats = createCacheRunStats();
     const layout = resolveCacheLayout({
         cacheDir: typeof v.cache === 'string' ? v.cache : undefined,
@@ -260,21 +308,22 @@ async function main(): Promise<void> {
 
     try {
         if (command === 'facts') {
-            process.stdout.write(
-                renderFactsText(reportFacts(await bundle(v, config, hasExplicitConfig, layout, cacheStats))),
-            );
+            const data = await bundle(v, config, hasExplicitConfig, layout, cacheStats, phaseReporter.onPhase);
+            process.stdout.write(renderFactsText(reportFacts(data), { project: config.project }));
             return;
         }
 
         const read = readFileCapped(path.resolve(v.report as string), REPORT_MAX_INPUT_BYTES);
         if (!read.ok) throw new Error(`Cannot read ${v.report}: ${read.detail}`);
         const doc = parseReportFile(read.buffer.toString('utf8'));
-        const data = await bundle(v, config, hasExplicitConfig, layout, cacheStats);
+        const data = await bundle(v, config, hasExplicitConfig, layout, cacheStats, phaseReporter.onPhase);
 
         const options: ReportCheckOptions = {
             ...(config.project ? { tsconfig: config.project } : {}),
             ...(config.wgsl ? { wgslConfig: config.wgsl } : {}),
+            ...(config.channels ? { channels: config.channels } : {}),
             ...(v['preview-faults'] ? { previewOnFault: true } : {}),
+            ...(v.strict ? { strict: true } : {}),
         };
         if (layout.enabled && layout.engineDir) {
             const storeCache = openWrappedStoreCache(layout, layout.excludeRoots, cacheStats);
@@ -313,10 +362,26 @@ async function main(): Promise<void> {
             }
         }
 
-        await executeReportCheckAndRender(doc, data, options, {
-            shouldRender: command === 'render' || Boolean(v.render),
+        const treeSitterLanguages = [
+            ...new Set([...sideTreeSitterLanguages(data, 'base'), ...sideTreeSitterLanguages(data, 'head')]),
+        ];
+        let mergedOptions: ReportCheckOptions = options;
+        if (treeSitterLanguages.length > 0) {
+            const loaded = await preloadTreeSitterRuntimes(treeSitterLanguages);
+            mergedOptions = {
+                ...options,
+                ...(Object.keys(loaded.treeSitter).length > 0 ? { treeSitter: loaded.treeSitter } : {}),
+                ...(Object.keys(loaded.unavailableLanguages).length > 0
+                    ? { unavailableLanguages: loaded.unavailableLanguages }
+                    : {}),
+            };
+        }
+
+        await executeReportCheckAndRender(doc, data, mergedOptions, {
+            shouldRender,
             printFindings: command === 'check',
-            outDir: typeof v.out === 'string' ? v.out : 'archlens-report',
+            outDir,
+            onPhase: phaseReporter.onPhase,
         });
     } finally {
         if (layout.enabled) {
@@ -331,6 +396,7 @@ async function main(): Promise<void> {
                 );
             }
         }
+        phaseReporter.printTimings();
     }
 }
 
