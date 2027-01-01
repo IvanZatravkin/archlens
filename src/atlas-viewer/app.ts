@@ -1,3 +1,5 @@
+// @feature standalone-code-atlas
+
 import { AtlasIndex, ROOT } from '../atlas';
 import { changedDeclarations } from '../atlas/changes';
 import type { AtlasData, Bundle, Projection, Revision } from '../atlas/model';

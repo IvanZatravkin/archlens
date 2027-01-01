@@ -1,5 +1,8 @@
+// @feature authored-module-diagrams
+
 import type { EdgeKind } from '../core/model';
 
+// @topic mermaid-diagram-checking
 /** Generated copies whose file name encodes their source path; a trusted premise, never read from the target. */
 export interface WorkerCopyPremise {
     /** Directory directly holding the copies, e.g. `src/workerCore/generated`. */
@@ -11,6 +14,7 @@ export interface WorkerCopyPremise {
     /** Name endings removed before decoding, e.g. `.schema`. */
     suffixes?: string[];
 }
+// @topic mermaid-diagram-checking
 export interface DiagramConfig {
     /** Patterns locating links files in the capture. */
     links?: string[];
@@ -18,28 +22,34 @@ export interface DiagramConfig {
     /** Targets every box uses; folded into one summary instead of box pairs. */
     helperFolds?: { packages?: string[]; files?: string[] };
 }
+// @topic mermaid-diagram-checking
 export interface LinksSource {
     path: string;
     text: string;
     /** `local` is a reviewer-supplied file outside the capture. */
     origin: 'capture' | 'local';
 }
+// @topic mermaid-diagram-checking
 export type ArrowKind = 'uses' | 'types' | 'extends' | 'creates' | 'message' | 'purpose';
+// @topic mermaid-diagram-checking
 export interface MermaidBox {
     id: string;
     label: string;
     line: number;
 }
+// @topic mermaid-diagram-checking
 export interface MermaidArrow {
     from: string;
     to: string;
     label?: string;
     line: number;
 }
+// @topic mermaid-diagram-checking
 export interface NotRead {
     line: number;
     text: string;
 }
+// @topic mermaid-diagram-checking
 export interface MermaidBlock {
     /** Document line of the opening fence. */
     line: number;
@@ -49,6 +59,7 @@ export interface MermaidBlock {
     arrows: MermaidArrow[];
     notRead: NotRead[];
 }
+// @topic mermaid-diagram-checking
 export interface BoxClaim {
     id: string;
     files: string[];
@@ -56,12 +67,14 @@ export interface BoxClaim {
     packages: string[];
     note?: string;
 }
+// @topic mermaid-diagram-checking
 export interface ArrowClaim {
     from: string;
     to: string;
     kind: ArrowKind;
     purpose?: string;
 }
+// @topic mermaid-diagram-checking
 export interface LinksFile {
     diagram?: string;
     /** 1-based index among the document's Mermaid blocks. */
@@ -71,10 +84,12 @@ export interface LinksFile {
     arrows: ArrowClaim[];
     problems: string[];
 }
+// @topic mermaid-diagram-checking
 export interface Site {
     file: string;
     line: number;
 }
+// @topic mermaid-diagram-checking
 export interface ResolvedBox {
     id: string;
     label: string;
@@ -91,6 +106,7 @@ export interface ResolvedBox {
     top: { name: string; file: string; incoming: number }[];
     unresolvedCalls: number;
 }
+// @topic mermaid-diagram-checking
 export interface LinkCount {
     edges: number;
     sites: number;
@@ -99,6 +115,7 @@ export interface LinkCount {
     viaCopies: number;
     samples: Site[];
 }
+// @topic mermaid-diagram-checking
 export interface ArrowCheck extends LinkCount {
     from: string;
     to: string;
@@ -114,6 +131,7 @@ export interface ArrowCheck extends LinkCount {
     opposite?: { edges: number; kinds: EdgeKind[] };
     reason?: string;
 }
+// @topic mermaid-diagram-checking
 export interface OmittedLink extends LinkCount {
     from: string;
     to: string;
@@ -122,6 +140,7 @@ export interface OmittedLink extends LinkCount {
     childToParent: boolean;
     folded: boolean;
 }
+// @topic mermaid-diagram-checking
 export interface ResolvedDiagram {
     id: string;
     links: { path: string; origin: LinksSource['origin']; hash: string };
@@ -137,11 +156,13 @@ export interface ResolvedDiagram {
     notRead: NotRead[];
     problems: string[];
 }
+// @topic mermaid-diagram-checking
 export interface WorkerCopyResult extends WorkerCopyPremise {
     mapped: number;
     /** Copies decoding to no captured source file, or to several. */
     unmapped: { file: string; candidates: string[] }[];
 }
+// @topic mermaid-diagram-checking
 export interface DiagramsData {
     schemaVersion: 1;
     label: string;

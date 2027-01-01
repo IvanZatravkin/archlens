@@ -22,16 +22,18 @@ jobs:
                   run_install: false
             - uses: actions/setup-node@v6
               with:
-                  node-version: '22.20.0'
+                  node-version: '22.24.0'
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
+            - uses: actions/setup-python@v6
+              with:
+                  python-version: '3.11'
+            - run: cargo fetch --locked
+            - name: Rust checks
+              run: pnpm run check:rust
             - name: Fast checks (branches and PRs)
               if: env.FULL != 'true'
               run: pnpm run check:fast
-            - uses: actions/setup-python@v6
-              if: env.FULL == 'true'
-              with:
-                  python-version: '3.11'
             - if: env.FULL == 'true'
               run: python3 -m pip install -r requirements-browser.txt
             - if: env.FULL == 'true'

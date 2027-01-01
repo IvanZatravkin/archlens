@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import ELK, { type ElkExtendedEdge, type ElkNode } from 'elkjs/lib/elk.bundled.js';
 import {
     PARALLEL_WIRE_GAP,
@@ -13,7 +15,7 @@ import {
     separateVerticalSegments,
     type RouteSegment,
 } from './picture-route';
-import { selectArrowBundles, worstProof } from './contract-proof';
+import { selectArrowBundles, isVerifiedProof, worstProof } from './contract-proof';
 import {
     escSvg,
     proofWireClasses,
@@ -97,6 +99,7 @@ export interface WireGeometry {
 }
 export type BundleGeometry = BundleBracketGeometry;
 export type { PortRowGeometry };
+// @topic svg-diagram-drawing
 export interface PictureGeometry {
     picture: Picture;
     width: number;
@@ -138,6 +141,7 @@ const PORT_ITEM_GAP = 6;
 const PORT_NAME_FONT = { size: 12, weight: 600, mono: false } as const;
 const MAX_PORT_TYPE_CHARS = 44;
 
+// @topic svg-diagram-drawing
 export const text = (t: TextLine, cls = '') =>
     `<text class="t-${t.cls}${cls ? ` ${cls}` : ''}" x="${t.x}" y="${t.y}">${escSvg(t.text)}</text>`;
 const path = (ps: Point[]) => 'M' + ps.map((p) => `${p.x},${p.y}`).join('L');
@@ -183,6 +187,7 @@ function advanceFont(f: { size: number; weight: number; mono: boolean }, value: 
     const ems = f.mono ? value.length * 0.61 : [...value].reduce((n, ch) => n + em(ch, f.weight >= 600), 0);
     return Math.ceil(ems * f.size);
 }
+// @topic svg-diagram-drawing
 export const advance = (cls: TextClass, value: string) => advanceFont(FONTS[cls], value);
 const portNameAdvance = (value: string) => advanceFont(PORT_NAME_FONT, value);
 
@@ -227,6 +232,7 @@ function wrapTokens(value: string): string[] {
     return tokens;
 }
 
+// @topic svg-diagram-drawing
 /** Greedy wrap on natural token boundaries (` `, `(`, `,`, `/`, `_`, `::`, `->`, camelCase); avoids tiny orphans. */
 export function wrap(value: string, cls: TextClass, width: number): string[] {
     const fits = (t: string) => advance(cls, t.trimEnd()) <= width;
@@ -644,7 +650,7 @@ function planPortRow(p: PortModel, typeDefs: Map<string, ReportTypeModel>, targe
     const padW = 2 * (PAD + 4);
     const nameW = portNameAdvance(p.name) + PORT_ITEM_GAP;
     const toTagW = p.toTag ? advance('badge', p.toTag) + PORT_ITEM_GAP : 0;
-    const proofW = advance('badge', PROOF_DISPLAY[p.proof].shortTag) + 10;
+    const proofW = isVerifiedProof(p.proof) ? 0 : advance('badge', PROOF_DISPLAY[p.proof].shortTag) + 10;
     const fixedW = padW + nameW + toTagW + proofW + (inlineChip ? inlineChip.w + PORT_ITEM_GAP : 0);
     const chipLineW = padW + Math.max(0, ...feedbackChips.map(({ w }) => w));
     const rowH = PORT_ROW_H + feedbackChips.length * PORT_ROW_LINE_STEP;
@@ -772,14 +778,16 @@ function buildPortRows(
 
         const proofMeta = PROOF_DISPLAY[p.proof];
         const pillW = advance('badge', proofMeta.shortTag) + 10;
-        const proofPill = {
-            x: frame.x + frame.w - PAD - 4 - pillW,
-            y: rowY + 3,
-            w: pillW,
-            h: 16,
-            text: proofMeta.shortTag,
-            cls: proofMeta.pillClass,
-        };
+        const proofPill = isVerifiedProof(p.proof)
+            ? undefined
+            : {
+                  x: frame.x + frame.w - PAD - 4 - pillW,
+                  y: rowY + 3,
+                  w: pillW,
+                  h: 16,
+                  text: proofMeta.shortTag,
+                  cls: proofMeta.pillClass,
+              };
 
         return {
             port: p,
@@ -791,7 +799,7 @@ function buildPortRows(
             nameText,
             ...(typeText ? { typeText } : {}),
             ...(toTagText ? { toTagText } : {}),
-            proofPill,
+            ...(proofPill ? { proofPill } : {}),
         };
     });
 }
@@ -872,6 +880,7 @@ interface BundleGroup {
  * authored row order inside a lane; cross-lane wires end on fixed-side or fixed-order ports. Calls inside a lane
  * are drawn as vertical wires between bottom and top ports, in the lane's own column.
  */
+// @topic [svg-diagram-drawing, elk-graph-layout]
 export async function layoutPicture(model: ReportModel, pic: Picture): Promise<PictureGeometry> {
     const rawBoxes = pic.elements.filter((e) => e.kind === 'box');
     const rawLaneIndex = new Map(model.lanes.map((l, i) => [l.id, i]));
@@ -2265,6 +2274,7 @@ export async function layoutPicture(model: ReportModel, pic: Picture): Promise<P
 }
 
 /** Renders one laid-out picture as a `<section class="picture">` containing inline SVG and optional overview nav. */
+// @topic svg-diagram-drawing
 export function pictureSvg(g: PictureGeometry): string {
     const id = g.picture.id;
     const wireProofs = [

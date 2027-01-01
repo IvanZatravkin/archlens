@@ -1,3 +1,5 @@
+// @feature authored-module-diagrams
+
 import type { MermaidBlock, MermaidBox } from './model';
 
 const shapes: [string, string][] = [
@@ -65,6 +67,7 @@ function statement(text: string) {
     }
 }
 
+// @topic mermaid-diagram-checking
 /**
  * A bounded reader for the flowchart subset: ids of word characters, `.` and `/`, `id[label]` and the other bracket shapes, `-->`,
  * `-->|label|` and `-- label -->`. Any other line is returned as not read rather than guessed.

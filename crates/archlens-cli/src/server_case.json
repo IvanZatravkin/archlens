@@ -1,0 +1,2252 @@
+{
+ "data": {
+  "schemaVersion": 3,
+  "moduleRoots": [],
+  "execution": {
+   "schemaVersion": 1,
+   "base": {
+    "contexts": [],
+    "procedures": [
+     {
+      "id": "c/main.ts#file",
+      "name": "c/main.ts",
+      "file": "c/main.ts",
+      "kind": "module",
+      "location": {
+       "file": "c/main.ts",
+       "start": 0,
+       "end": 71,
+       "line": 1,
+       "column": 1,
+       "endLine": 1,
+       "endColumn": 72
+      }
+     },
+     {
+      "id": "c/main.ts#function:main",
+      "symbolId": "c/main.ts#function:main",
+      "name": "main",
+      "file": "c/main.ts",
+      "kind": "callable",
+      "location": {
+       "file": "c/main.ts",
+       "start": 32,
+       "end": 71,
+       "line": 1,
+       "column": 33,
+       "endLine": 1,
+       "endColumn": 72
+      }
+     },
+     {
+      "id": "z/leaf.ts#file",
+      "name": "z/leaf.ts",
+      "file": "z/leaf.ts",
+      "kind": "module",
+      "location": {
+       "file": "z/leaf.ts",
+       "start": 0,
+       "end": 41,
+       "line": 1,
+       "column": 1,
+       "endLine": 1,
+       "endColumn": 42
+      }
+     },
+     {
+      "id": "z/leaf.ts#function:leaf",
+      "symbolId": "z/leaf.ts#function:leaf",
+      "name": "leaf",
+      "file": "z/leaf.ts",
+      "kind": "callable",
+      "location": {
+       "file": "z/leaf.ts",
+       "start": 0,
+       "end": 41,
+       "line": 1,
+       "column": 1,
+       "endLine": 1,
+       "endColumn": 42
+      }
+     }
+    ],
+    "reachable": [],
+    "bindings": [],
+    "events": [],
+    "messages": [],
+    "gaps": [
+     {
+      "id": "entry-required|||No runtime entries established. Configure execution.entries or capture HTML module-script entries; import roots are not assumed to be Main.",
+      "code": "entry-required",
+      "detail": "No runtime entries established. Configure execution.entries or capture HTML module-script entries; import roots are not assumed to be Main."
+     }
+    ],
+    "complete": false,
+    "converged": true,
+    "passes": 1
+   },
+   "head": {
+    "contexts": [],
+    "procedures": [
+     {
+      "id": "c/main.ts#file",
+      "name": "c/main.ts",
+      "file": "c/main.ts",
+      "kind": "module",
+      "location": {
+       "file": "c/main.ts",
+       "start": 0,
+       "end": 71,
+       "line": 1,
+       "column": 1,
+       "endLine": 1,
+       "endColumn": 72
+      }
+     },
+     {
+      "id": "c/main.ts#function:main",
+      "symbolId": "c/main.ts#function:main",
+      "name": "main",
+      "file": "c/main.ts",
+      "kind": "callable",
+      "location": {
+       "file": "c/main.ts",
+       "start": 32,
+       "end": 71,
+       "line": 1,
+       "column": 33,
+       "endLine": 1,
+       "endColumn": 72
+      }
+     },
+     {
+      "id": "z/leaf.ts#file",
+      "name": "z/leaf.ts",
+      "file": "z/leaf.ts",
+      "kind": "module",
+      "location": {
+       "file": "z/leaf.ts",
+       "start": 0,
+       "end": 60,
+       "line": 1,
+       "column": 1,
+       "endLine": 1,
+       "endColumn": 61
+      }
+     },
+     {
+      "id": "z/leaf.ts#function:leaf",
+      "symbolId": "z/leaf.ts#function:leaf",
+      "name": "leaf",
+      "file": "z/leaf.ts",
+      "kind": "callable",
+      "location": {
+       "file": "z/leaf.ts",
+       "start": 0,
+       "end": 60,
+       "line": 1,
+       "column": 1,
+       "endLine": 1,
+       "endColumn": 61
+      }
+     }
+    ],
+    "reachable": [],
+    "bindings": [],
+    "events": [],
+    "messages": [],
+    "gaps": [
+     {
+      "id": "entry-required|||No runtime entries established. Configure execution.entries or capture HTML module-script entries; import roots are not assumed to be Main.",
+      "code": "entry-required",
+      "detail": "No runtime entries established. Configure execution.entries or capture HTML module-script entries; import roots are not assumed to be Main."
+     }
+    ],
+    "complete": false,
+    "converged": true,
+    "passes": 1
+   }
+  },
+  "decisions": {
+   "schemaVersion": 1,
+   "base": {
+    "functions": {
+     "c/main.ts#function:main": {
+      "id": "c/main.ts#function:main",
+      "name": "main",
+      "location": {
+       "file": "c/main.ts",
+       "start": 32,
+       "end": 71,
+       "line": 1,
+       "column": 33,
+       "endLine": 1,
+       "endColumn": 72
+      },
+      "inputs": [],
+      "gates": [],
+      "operations": [
+       {
+        "kind": "call",
+        "label": "Return leaf(…)",
+        "text": "return leaf(1);",
+        "displayText": "return leaf(1);",
+        "location": {
+         "file": "c/main.ts",
+         "start": 55,
+         "end": 70,
+         "line": 1,
+         "column": 56,
+         "endLine": 1,
+         "endColumn": 71
+        },
+        "guards": [],
+        "region": [],
+        "lexicalRegionId": "",
+        "refs": [],
+        "targetId": "z/leaf.ts#function:leaf",
+        "callbacks": [],
+        "terminal": "return",
+        "id": "o0"
+       }
+      ],
+      "limits": []
+     },
+     "z/leaf.ts#function:leaf": {
+      "id": "z/leaf.ts#function:leaf",
+      "name": "leaf",
+      "location": {
+       "file": "z/leaf.ts",
+       "start": 0,
+       "end": 41,
+       "line": 1,
+       "column": 1,
+       "endLine": 1,
+       "endColumn": 42
+      },
+      "inputs": [
+       {
+        "origin": "parameter",
+        "key": "0",
+        "name": "x",
+        "position": 0,
+        "path": [],
+        "type": "number",
+        "optional": false,
+        "rest": false,
+        "location": {
+         "file": "z/leaf.ts",
+         "start": 21,
+         "end": 29,
+         "line": 1,
+         "column": 22,
+         "endLine": 1,
+         "endColumn": 30
+        }
+       }
+      ],
+      "gates": [],
+      "operations": [
+       {
+        "kind": "return",
+        "label": "Return x",
+        "text": "return x;",
+        "displayText": "return x;",
+        "location": {
+         "file": "z/leaf.ts",
+         "start": 31,
+         "end": 40,
+         "line": 1,
+         "column": 32,
+         "endLine": 1,
+         "endColumn": 41
+        },
+        "guards": [],
+        "region": [],
+        "lexicalRegionId": "",
+        "refs": [
+         "0"
+        ],
+        "callbacks": [],
+        "terminal": "return",
+        "id": "o0"
+       }
+      ],
+      "limits": []
+     }
+    },
+    "calls": [
+     {
+      "id": "c/main.ts:62",
+      "ownerId": "c/main.ts#function:main",
+      "targetId": "z/leaf.ts#function:leaf",
+      "location": {
+       "file": "c/main.ts",
+       "start": 62,
+       "end": 69,
+       "line": 1,
+       "column": 63,
+       "endLine": 1,
+       "endColumn": 70
+      },
+      "text": "leaf(1)",
+      "args": [
+       {
+        "text": "1",
+        "refs": [],
+        "location": {
+         "file": "c/main.ts",
+         "start": 67,
+         "end": 68,
+         "line": 1,
+         "column": 68,
+         "endLine": 1,
+         "endColumn": 69
+        },
+        "kind": "literal",
+        "value": 1
+       }
+      ],
+      "deferred": false
+     }
+    ]
+   },
+   "head": {
+    "functions": {
+     "c/main.ts#function:main": {
+      "id": "c/main.ts#function:main",
+      "name": "main",
+      "location": {
+       "file": "c/main.ts",
+       "start": 32,
+       "end": 71,
+       "line": 1,
+       "column": 33,
+       "endLine": 1,
+       "endColumn": 72
+      },
+      "inputs": [],
+      "gates": [],
+      "operations": [
+       {
+        "kind": "call",
+        "label": "Return leaf(…)",
+        "text": "return leaf(1);",
+        "displayText": "return leaf(1);",
+        "location": {
+         "file": "c/main.ts",
+         "start": 55,
+         "end": 70,
+         "line": 1,
+         "column": 56,
+         "endLine": 1,
+         "endColumn": 71
+        },
+        "guards": [],
+        "region": [],
+        "lexicalRegionId": "",
+        "refs": [],
+        "targetId": "z/leaf.ts#function:leaf",
+        "callbacks": [],
+        "terminal": "return",
+        "id": "o0"
+       }
+      ],
+      "limits": []
+     },
+     "z/leaf.ts#function:leaf": {
+      "id": "z/leaf.ts#function:leaf",
+      "name": "leaf",
+      "location": {
+       "file": "z/leaf.ts",
+       "start": 0,
+       "end": 60,
+       "line": 1,
+       "column": 1,
+       "endLine": 1,
+       "endColumn": 61
+      },
+      "inputs": [
+       {
+        "origin": "parameter",
+        "key": "0",
+        "name": "x",
+        "position": 0,
+        "path": [],
+        "type": "number",
+        "optional": false,
+        "rest": false,
+        "location": {
+         "file": "z/leaf.ts",
+         "start": 21,
+         "end": 29,
+         "line": 1,
+         "column": 22,
+         "endLine": 1,
+         "endColumn": 30
+        }
+       }
+      ],
+      "gates": [
+       {
+        "id": "g0",
+        "kind": "if",
+        "purpose": "operations",
+        "condition": {
+         "text": "x<1",
+         "refs": [
+          "0"
+         ],
+         "location": {
+          "file": "z/leaf.ts",
+          "start": 34,
+          "end": 37,
+          "line": 1,
+          "column": 35,
+          "endLine": 1,
+          "endColumn": 38
+         },
+         "kind": "binary",
+         "op": "<",
+         "operands": [
+          {
+           "text": "x",
+           "refs": [
+            "0"
+           ],
+           "location": {
+            "file": "z/leaf.ts",
+            "start": 34,
+            "end": 35,
+            "line": 1,
+            "column": 35,
+            "endLine": 1,
+            "endColumn": 36
+           },
+           "kind": "input",
+           "parameter": 0,
+           "path": [],
+           "optionalAccess": false
+          },
+          {
+           "text": "1",
+           "refs": [],
+           "location": {
+            "file": "z/leaf.ts",
+            "start": 36,
+            "end": 37,
+            "line": 1,
+            "column": 37,
+            "endLine": 1,
+            "endColumn": 38
+           },
+           "kind": "literal",
+           "value": 1
+          }
+         ]
+        },
+        "location": {
+         "file": "z/leaf.ts",
+         "start": 34,
+         "end": 37,
+         "line": 1,
+         "column": 35,
+         "endLine": 1,
+         "endColumn": 38
+        },
+        "statement": {
+         "file": "z/leaf.ts",
+         "start": 31,
+         "end": 47,
+         "line": 1,
+         "column": 32,
+         "endLine": 1,
+         "endColumn": 48
+        },
+        "parents": [],
+        "region": [],
+        "lexicalRegionId": ""
+       }
+      ],
+      "operations": [
+       {
+        "kind": "return",
+        "label": "Return 0",
+        "text": "return 0;",
+        "displayText": "return 0;",
+        "location": {
+         "file": "z/leaf.ts",
+         "start": 38,
+         "end": 47,
+         "line": 1,
+         "column": 39,
+         "endLine": 1,
+         "endColumn": 48
+        },
+        "guards": [
+         {
+          "id": "g0",
+          "arm": "true",
+          "origin": "branch"
+         }
+        ],
+        "region": [],
+        "lexicalRegionId": "",
+        "refs": [],
+        "callbacks": [],
+        "terminal": "return",
+        "id": "o0"
+       },
+       {
+        "kind": "return",
+        "label": "Return x+1",
+        "text": "return x+1;",
+        "displayText": "return x+1;",
+        "location": {
+         "file": "z/leaf.ts",
+         "start": 48,
+         "end": 59,
+         "line": 1,
+         "column": 49,
+         "endLine": 1,
+         "endColumn": 60
+        },
+        "guards": [
+         {
+          "id": "g0",
+          "arm": "false",
+          "origin": "continuation"
+         }
+        ],
+        "region": [],
+        "lexicalRegionId": "",
+        "refs": [
+         "0"
+        ],
+        "callbacks": [],
+        "terminal": "return",
+        "id": "o1"
+       }
+      ],
+      "limits": []
+     }
+    },
+    "calls": [
+     {
+      "id": "c/main.ts:62",
+      "ownerId": "c/main.ts#function:main",
+      "targetId": "z/leaf.ts#function:leaf",
+      "location": {
+       "file": "c/main.ts",
+       "start": 62,
+       "end": 69,
+       "line": 1,
+       "column": 63,
+       "endLine": 1,
+       "endColumn": 70
+      },
+      "text": "leaf(1)",
+      "args": [
+       {
+        "text": "1",
+        "refs": [],
+        "location": {
+         "file": "c/main.ts",
+         "start": 67,
+         "end": 68,
+         "line": 1,
+         "column": 68,
+         "endLine": 1,
+         "endColumn": 69
+        },
+        "kind": "literal",
+        "value": 1
+       }
+      ],
+      "deferred": false
+     }
+    ]
+   }
+  },
+  "title": "head ← base",
+  "review": {
+   "schemaVersion": 1,
+   "toolVersion": "0.8.0",
+   "policy": {
+    "rules": []
+   },
+   "title": "head ← base",
+   "fingerprint": "17469b419d0f8ab0845d322f",
+   "base": {
+    "label": "base",
+    "diagnostics": [],
+    "scope": "fixture",
+    "inventory": [
+     "README.md",
+     "c/main.ts",
+     "z/leaf.ts"
+    ],
+    "metrics": {
+     "files": 3,
+     "nodes": 5,
+     "edges": 2,
+     "calls": 1,
+     "resolvedCalls": 1,
+     "elapsedMs": 250
+    }
+   },
+   "head": {
+    "label": "head",
+    "diagnostics": [],
+    "scope": "fixture",
+    "inventory": [
+     "README.md",
+     "c/main.ts",
+     "z/leaf.ts"
+    ],
+    "metrics": {
+     "files": 3,
+     "nodes": 5,
+     "edges": 2,
+     "calls": 1,
+     "resolvedCalls": 1,
+     "elapsedMs": 109
+    }
+   },
+   "nodes": [
+    {
+     "id": "README.md#file",
+     "file": "README.md",
+     "name": "README.md",
+     "qualifiedName": "README.md",
+     "kind": "file",
+     "location": {
+      "file": "README.md",
+      "line": 1,
+      "endLine": 2,
+      "column": 1,
+      "start": 0,
+      "end": 13
+     },
+     "fingerprint": "f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4",
+     "signature": "",
+     "exported": false,
+     "test": false,
+     "generated": false,
+     "before": {
+      "id": "README.md#file",
+      "file": "README.md",
+      "name": "README.md",
+      "qualifiedName": "README.md",
+      "kind": "file",
+      "location": {
+       "file": "README.md",
+       "line": 1,
+       "endLine": 2,
+       "column": 1,
+       "start": 0,
+       "end": 7
+      },
+      "fingerprint": "a35e972177595b0735e0231799361624bdff74ee9393efed07c65c8f9cad31f7",
+      "signature": "",
+      "exported": false,
+      "test": false,
+      "generated": false
+     },
+     "after": {
+      "id": "README.md#file",
+      "file": "README.md",
+      "name": "README.md",
+      "qualifiedName": "README.md",
+      "kind": "file",
+      "location": {
+       "file": "README.md",
+       "line": 1,
+       "endLine": 2,
+       "column": 1,
+       "start": 0,
+       "end": 13
+      },
+      "fingerprint": "f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4",
+      "signature": "",
+      "exported": false,
+      "test": false,
+      "generated": false
+     },
+     "status": "modified",
+     "apiChanged": false,
+     "impact": false
+    },
+    {
+     "id": "c/main.ts#file",
+     "file": "c/main.ts",
+     "name": "main.ts",
+     "qualifiedName": "c/main.ts",
+     "kind": "file",
+     "location": {
+      "file": "c/main.ts",
+      "line": 1,
+      "endLine": 1,
+      "column": 1
+     },
+     "fingerprint": "14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490",
+     "signature": "",
+     "exported": false,
+     "test": false,
+     "generated": false,
+     "before": {
+      "id": "c/main.ts#file",
+      "file": "c/main.ts",
+      "name": "main.ts",
+      "qualifiedName": "c/main.ts",
+      "kind": "file",
+      "location": {
+       "file": "c/main.ts",
+       "line": 1,
+       "endLine": 1,
+       "column": 1
+      },
+      "fingerprint": "14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490",
+      "signature": "",
+      "exported": false,
+      "test": false,
+      "generated": false
+     },
+     "after": {
+      "id": "c/main.ts#file",
+      "file": "c/main.ts",
+      "name": "main.ts",
+      "qualifiedName": "c/main.ts",
+      "kind": "file",
+      "location": {
+       "file": "c/main.ts",
+       "line": 1,
+       "endLine": 1,
+       "column": 1
+      },
+      "fingerprint": "14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490",
+      "signature": "",
+      "exported": false,
+      "test": false,
+      "generated": false
+     },
+     "status": "unchanged",
+     "apiChanged": false,
+     "impact": true,
+     "distance": 1
+    },
+    {
+     "id": "c/main.ts#function:main",
+     "file": "c/main.ts",
+     "name": "main",
+     "qualifiedName": "main",
+     "kind": "function",
+     "location": {
+      "file": "c/main.ts",
+      "start": 32,
+      "end": 71,
+      "line": 1,
+      "column": 33,
+      "endLine": 1,
+      "endColumn": 72
+     },
+     "fingerprint": "dcc477a9240401945d57e78d3519852e4b36d0c17133a9298aa821e7df6c04f9",
+     "signature": "() => number",
+     "signatureEvidence": [
+      {
+       "location": {
+        "file": "c/main.ts",
+        "start": 32,
+        "end": 71,
+        "line": 1,
+        "column": 33,
+        "endLine": 1,
+        "endColumn": 72
+       },
+       "basis": "compiler",
+       "status": "available"
+      }
+     ],
+     "exported": true,
+     "test": false,
+     "generated": false,
+     "ownerId": "c/main.ts#file",
+     "callable": true,
+     "externalPackages": [],
+     "before": {
+      "id": "c/main.ts#function:main",
+      "file": "c/main.ts",
+      "name": "main",
+      "qualifiedName": "main",
+      "kind": "function",
+      "location": {
+       "file": "c/main.ts",
+       "start": 32,
+       "end": 71,
+       "line": 1,
+       "column": 33,
+       "endLine": 1,
+       "endColumn": 72
+      },
+      "fingerprint": "dcc477a9240401945d57e78d3519852e4b36d0c17133a9298aa821e7df6c04f9",
+      "signature": "() => number",
+      "signatureEvidence": [
+       {
+        "location": {
+         "file": "c/main.ts",
+         "start": 32,
+         "end": 71,
+         "line": 1,
+         "column": 33,
+         "endLine": 1,
+         "endColumn": 72
+        },
+        "basis": "compiler",
+        "status": "available"
+       }
+      ],
+      "exported": true,
+      "test": false,
+      "generated": false,
+      "ownerId": "c/main.ts#file",
+      "callable": true,
+      "externalPackages": []
+     },
+     "after": {
+      "id": "c/main.ts#function:main",
+      "file": "c/main.ts",
+      "name": "main",
+      "qualifiedName": "main",
+      "kind": "function",
+      "location": {
+       "file": "c/main.ts",
+       "start": 32,
+       "end": 71,
+       "line": 1,
+       "column": 33,
+       "endLine": 1,
+       "endColumn": 72
+      },
+      "fingerprint": "dcc477a9240401945d57e78d3519852e4b36d0c17133a9298aa821e7df6c04f9",
+      "signature": "() => number",
+      "signatureEvidence": [
+       {
+        "location": {
+         "file": "c/main.ts",
+         "start": 32,
+         "end": 71,
+         "line": 1,
+         "column": 33,
+         "endLine": 1,
+         "endColumn": 72
+        },
+        "basis": "compiler",
+        "status": "available"
+       }
+      ],
+      "exported": true,
+      "test": false,
+      "generated": false,
+      "ownerId": "c/main.ts#file",
+      "callable": true,
+      "externalPackages": []
+     },
+     "status": "unchanged",
+     "apiChanged": false,
+     "impact": true,
+     "distance": 1
+    },
+    {
+     "id": "z/leaf.ts#file",
+     "file": "z/leaf.ts",
+     "name": "leaf.ts",
+     "qualifiedName": "z/leaf.ts",
+     "kind": "file",
+     "location": {
+      "file": "z/leaf.ts",
+      "line": 1,
+      "endLine": 1,
+      "column": 1
+     },
+     "fingerprint": "d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783",
+     "signature": "",
+     "exported": false,
+     "test": false,
+     "generated": false,
+     "before": {
+      "id": "z/leaf.ts#file",
+      "file": "z/leaf.ts",
+      "name": "leaf.ts",
+      "qualifiedName": "z/leaf.ts",
+      "kind": "file",
+      "location": {
+       "file": "z/leaf.ts",
+       "line": 1,
+       "endLine": 1,
+       "column": 1
+      },
+      "fingerprint": "783ce29b6783d68b22b7c36ab3b30aa8149dd06cbba7815ebb3cf6ea65b9f021",
+      "signature": "",
+      "exported": false,
+      "test": false,
+      "generated": false
+     },
+     "after": {
+      "id": "z/leaf.ts#file",
+      "file": "z/leaf.ts",
+      "name": "leaf.ts",
+      "qualifiedName": "z/leaf.ts",
+      "kind": "file",
+      "location": {
+       "file": "z/leaf.ts",
+       "line": 1,
+       "endLine": 1,
+       "column": 1
+      },
+      "fingerprint": "d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783",
+      "signature": "",
+      "exported": false,
+      "test": false,
+      "generated": false
+     },
+     "status": "modified",
+     "apiChanged": false,
+     "impact": false
+    },
+    {
+     "id": "z/leaf.ts#function:leaf",
+     "file": "z/leaf.ts",
+     "name": "leaf",
+     "qualifiedName": "leaf",
+     "kind": "function",
+     "location": {
+      "file": "z/leaf.ts",
+      "start": 0,
+      "end": 60,
+      "line": 1,
+      "column": 1,
+      "endLine": 1,
+      "endColumn": 61
+     },
+     "fingerprint": "d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783",
+     "signature": "(x: number) => number",
+     "signatureEvidence": [
+      {
+       "location": {
+        "file": "z/leaf.ts",
+        "start": 0,
+        "end": 60,
+        "line": 1,
+        "column": 1,
+        "endLine": 1,
+        "endColumn": 61
+       },
+       "basis": "compiler",
+       "status": "available"
+      }
+     ],
+     "exported": true,
+     "test": false,
+     "generated": false,
+     "ownerId": "z/leaf.ts#file",
+     "callable": true,
+     "externalPackages": [],
+     "before": {
+      "id": "z/leaf.ts#function:leaf",
+      "file": "z/leaf.ts",
+      "name": "leaf",
+      "qualifiedName": "leaf",
+      "kind": "function",
+      "location": {
+       "file": "z/leaf.ts",
+       "start": 0,
+       "end": 41,
+       "line": 1,
+       "column": 1,
+       "endLine": 1,
+       "endColumn": 42
+      },
+      "fingerprint": "783ce29b6783d68b22b7c36ab3b30aa8149dd06cbba7815ebb3cf6ea65b9f021",
+      "signature": "(x: number) => number",
+      "signatureEvidence": [
+       {
+        "location": {
+         "file": "z/leaf.ts",
+         "start": 0,
+         "end": 41,
+         "line": 1,
+         "column": 1,
+         "endLine": 1,
+         "endColumn": 42
+        },
+        "basis": "compiler",
+        "status": "available"
+       }
+      ],
+      "exported": true,
+      "test": false,
+      "generated": false,
+      "ownerId": "z/leaf.ts#file",
+      "callable": true,
+      "externalPackages": []
+     },
+     "after": {
+      "id": "z/leaf.ts#function:leaf",
+      "file": "z/leaf.ts",
+      "name": "leaf",
+      "qualifiedName": "leaf",
+      "kind": "function",
+      "location": {
+       "file": "z/leaf.ts",
+       "start": 0,
+       "end": 60,
+       "line": 1,
+       "column": 1,
+       "endLine": 1,
+       "endColumn": 61
+      },
+      "fingerprint": "d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783",
+      "signature": "(x: number) => number",
+      "signatureEvidence": [
+       {
+        "location": {
+         "file": "z/leaf.ts",
+         "start": 0,
+         "end": 60,
+         "line": 1,
+         "column": 1,
+         "endLine": 1,
+         "endColumn": 61
+        },
+        "basis": "compiler",
+        "status": "available"
+       }
+      ],
+      "exported": true,
+      "test": false,
+      "generated": false,
+      "ownerId": "z/leaf.ts#file",
+      "callable": true,
+      "externalPackages": []
+     },
+     "status": "modified",
+     "apiChanged": false,
+     "impact": false
+    }
+   ],
+   "edges": [
+    {
+     "id": "c/main.ts#file\u0000import\u0000z/leaf.ts#file",
+     "source": "c/main.ts#file",
+     "target": "z/leaf.ts#file",
+     "kind": "import",
+     "evidence": [
+      {
+       "file": "c/main.ts",
+       "line": 1,
+       "endLine": 1,
+       "column": 1,
+       "endColumn": 32,
+       "start": 0,
+       "end": 31
+      }
+     ],
+     "certainty": "syntax",
+     "occurrences": [
+      {
+       "location": {
+        "file": "c/main.ts",
+        "line": 1,
+        "endLine": 1,
+        "column": 1,
+        "endColumn": 32,
+        "start": 0,
+        "end": 31
+       },
+       "ownerId": "c/main.ts#file",
+       "text": "import {leaf} from '../z/leaf';",
+       "fingerprint": "bf8032c6f5231439805ddccd77fa86110aeb016bd8fc8f3b046efd25b573fddc",
+       "route": {
+        "specifier": "../z/leaf",
+        "entryFile": "z/leaf.ts",
+        "implementationFile": "z/leaf.ts",
+        "via": "direct"
+       }
+      }
+     ],
+     "before": {
+      "id": "c/main.ts#file\u0000import\u0000z/leaf.ts#file",
+      "source": "c/main.ts#file",
+      "target": "z/leaf.ts#file",
+      "kind": "import",
+      "evidence": [
+       {
+        "file": "c/main.ts",
+        "line": 1,
+        "endLine": 1,
+        "column": 1,
+        "endColumn": 32,
+        "start": 0,
+        "end": 31
+       }
+      ],
+      "certainty": "syntax",
+      "occurrences": [
+       {
+        "location": {
+         "file": "c/main.ts",
+         "line": 1,
+         "endLine": 1,
+         "column": 1,
+         "endColumn": 32,
+         "start": 0,
+         "end": 31
+        },
+        "ownerId": "c/main.ts#file",
+        "text": "import {leaf} from '../z/leaf';",
+        "fingerprint": "bf8032c6f5231439805ddccd77fa86110aeb016bd8fc8f3b046efd25b573fddc",
+        "route": {
+         "specifier": "../z/leaf",
+         "entryFile": "z/leaf.ts",
+         "implementationFile": "z/leaf.ts",
+         "via": "direct"
+        }
+       }
+      ]
+     },
+     "after": {
+      "id": "c/main.ts#file\u0000import\u0000z/leaf.ts#file",
+      "source": "c/main.ts#file",
+      "target": "z/leaf.ts#file",
+      "kind": "import",
+      "evidence": [
+       {
+        "file": "c/main.ts",
+        "line": 1,
+        "endLine": 1,
+        "column": 1,
+        "endColumn": 32,
+        "start": 0,
+        "end": 31
+       }
+      ],
+      "certainty": "syntax",
+      "occurrences": [
+       {
+        "location": {
+         "file": "c/main.ts",
+         "line": 1,
+         "endLine": 1,
+         "column": 1,
+         "endColumn": 32,
+         "start": 0,
+         "end": 31
+        },
+        "ownerId": "c/main.ts#file",
+        "text": "import {leaf} from '../z/leaf';",
+        "fingerprint": "bf8032c6f5231439805ddccd77fa86110aeb016bd8fc8f3b046efd25b573fddc",
+        "route": {
+         "specifier": "../z/leaf",
+         "entryFile": "z/leaf.ts",
+         "implementationFile": "z/leaf.ts",
+         "via": "direct"
+        }
+       }
+      ]
+     },
+     "status": "unchanged",
+     "changes": {
+      "topology": "retained",
+      "usage": false,
+      "route": false,
+      "contract": false,
+      "context": false,
+      "beforeSites": 1,
+      "afterSites": 1
+     }
+    },
+    {
+     "id": "c/main.ts#function:main\u0000call\u0000z/leaf.ts#function:leaf",
+     "source": "c/main.ts#function:main",
+     "target": "z/leaf.ts#function:leaf",
+     "kind": "call",
+     "evidence": [
+      {
+       "file": "c/main.ts",
+       "start": 62,
+       "end": 69,
+       "line": 1,
+       "column": 63,
+       "endLine": 1,
+       "endColumn": 70
+      }
+     ],
+     "certainty": "compiler",
+     "occurrences": [
+      {
+       "location": {
+        "file": "c/main.ts",
+        "start": 62,
+        "end": 69,
+        "line": 1,
+        "column": 63,
+        "endLine": 1,
+        "endColumn": 70
+       },
+       "ownerId": "c/main.ts#function:main",
+       "text": "leaf(1)",
+       "fingerprint": "f5a20950e376f04e84b03c49085c8c31e77049000d8b7ac897cbfeb0f5b36064",
+       "route": {
+        "specifier": "../z/leaf",
+        "entryFile": "z/leaf.ts",
+        "implementationFile": "z/leaf.ts",
+        "via": "direct"
+       }
+      }
+     ],
+     "before": {
+      "id": "c/main.ts#function:main\u0000call\u0000z/leaf.ts#function:leaf",
+      "source": "c/main.ts#function:main",
+      "target": "z/leaf.ts#function:leaf",
+      "kind": "call",
+      "evidence": [
+       {
+        "file": "c/main.ts",
+        "start": 62,
+        "end": 69,
+        "line": 1,
+        "column": 63,
+        "endLine": 1,
+        "endColumn": 70
+       }
+      ],
+      "certainty": "compiler",
+      "occurrences": [
+       {
+        "location": {
+         "file": "c/main.ts",
+         "start": 62,
+         "end": 69,
+         "line": 1,
+         "column": 63,
+         "endLine": 1,
+         "endColumn": 70
+        },
+        "ownerId": "c/main.ts#function:main",
+        "text": "leaf(1)",
+        "fingerprint": "f5a20950e376f04e84b03c49085c8c31e77049000d8b7ac897cbfeb0f5b36064",
+        "route": {
+         "specifier": "../z/leaf",
+         "entryFile": "z/leaf.ts",
+         "implementationFile": "z/leaf.ts",
+         "via": "direct"
+        }
+       }
+      ]
+     },
+     "after": {
+      "id": "c/main.ts#function:main\u0000call\u0000z/leaf.ts#function:leaf",
+      "source": "c/main.ts#function:main",
+      "target": "z/leaf.ts#function:leaf",
+      "kind": "call",
+      "evidence": [
+       {
+        "file": "c/main.ts",
+        "start": 62,
+        "end": 69,
+        "line": 1,
+        "column": 63,
+        "endLine": 1,
+        "endColumn": 70
+       }
+      ],
+      "certainty": "compiler",
+      "occurrences": [
+       {
+        "location": {
+         "file": "c/main.ts",
+         "start": 62,
+         "end": 69,
+         "line": 1,
+         "column": 63,
+         "endLine": 1,
+         "endColumn": 70
+        },
+        "ownerId": "c/main.ts#function:main",
+        "text": "leaf(1)",
+        "fingerprint": "f5a20950e376f04e84b03c49085c8c31e77049000d8b7ac897cbfeb0f5b36064",
+        "route": {
+         "specifier": "../z/leaf",
+         "entryFile": "z/leaf.ts",
+         "implementationFile": "z/leaf.ts",
+         "via": "direct"
+        }
+       }
+      ]
+     },
+     "status": "unchanged",
+     "changes": {
+      "topology": "retained",
+      "usage": false,
+      "route": false,
+      "contract": false,
+      "context": false,
+      "beforeSites": 1,
+      "afterSites": 1
+     }
+    }
+   ],
+   "files": [
+    {
+     "path": "README.md",
+     "before": {
+      "path": "README.md",
+      "hash": "a35e972177595b0735e0231799361624bdff74ee9393efed07c65c8f9cad31f7",
+      "semanticHash": "a35e972177595b0735e0231799361624bdff74ee9393efed07c65c8f9cad31f7",
+      "lines": 2,
+      "exports": {},
+      "test": false,
+      "generated": false
+     },
+     "after": {
+      "path": "README.md",
+      "hash": "f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4",
+      "semanticHash": "f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4",
+      "lines": 2,
+      "exports": {},
+      "test": false,
+      "generated": false
+     },
+     "status": "modified",
+     "formattingOnly": false,
+     "changedExports": []
+    },
+    {
+     "path": "c/main.ts",
+     "before": {
+      "path": "c/main.ts",
+      "hash": "727349aeaae655cbce2ba45797b3041d89ae72fc5bc70eef07e5871ddbd061ed",
+      "semanticHash": "14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490",
+      "lines": 1,
+      "exports": {
+       "main": "() => number"
+      },
+      "test": false,
+      "generated": false
+     },
+     "after": {
+      "path": "c/main.ts",
+      "hash": "727349aeaae655cbce2ba45797b3041d89ae72fc5bc70eef07e5871ddbd061ed",
+      "semanticHash": "14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490",
+      "lines": 1,
+      "exports": {
+       "main": "() => number"
+      },
+      "test": false,
+      "generated": false
+     },
+     "status": "unchanged",
+     "formattingOnly": false,
+     "changedExports": []
+    },
+    {
+     "path": "z/leaf.ts",
+     "before": {
+      "path": "z/leaf.ts",
+      "hash": "821a2f1dbb1ede19e2995c2cba74e8363b568a85ac5d5d986b67af54a17b3de8",
+      "semanticHash": "783ce29b6783d68b22b7c36ab3b30aa8149dd06cbba7815ebb3cf6ea65b9f021",
+      "lines": 1,
+      "exports": {
+       "leaf": "(x: number) => number"
+      },
+      "test": false,
+      "generated": false
+     },
+     "after": {
+      "path": "z/leaf.ts",
+      "hash": "58ca07bc6dd2f8285b859cae125d6a5395481453423fab2a11bf7bd34ede33c1",
+      "semanticHash": "d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783",
+      "lines": 1,
+      "exports": {
+       "leaf": "(x: number) => number"
+      },
+      "test": false,
+      "generated": false
+     },
+     "status": "modified",
+     "formattingOnly": false,
+     "changedExports": []
+    }
+   ],
+   "findings": [],
+   "unknowns": {
+    "base": [],
+    "head": []
+   },
+   "sources": {
+    "base": {
+     "z/leaf.ts": "export function leaf(x:number){return x;}",
+     "c/main.ts": "import {leaf} from '../z/leaf'; export function main(){return leaf(1);}",
+     "README.md": "# Base\n"
+    },
+    "head": {
+     "z/leaf.ts": "export function leaf(x:number){if(x<1)return 0; return x+1;}",
+     "c/main.ts": "import {leaf} from '../z/leaf'; export function main(){return leaf(1);}",
+     "README.md": "# Head <&>  \n"
+    }
+   },
+   "summary": {
+    "changedFiles": 2,
+    "formattingOnly": 0,
+    "changedSymbols": 1,
+    "addedEdges": 0,
+    "removedEdges": 0,
+    "impactedUnchanged": 1
+   },
+   "limitations": [
+    "Static, observed relationships — not complete runtime control or data flow.",
+    "Virtual/interface dispatch resolves declared targets; callbacks, MobX reactions, worker message routing, reflection and WASM internals are not reconstructed.",
+    "Impact traversal uses the union of base/head relationships, bounded to five hops; it is a review aid, not a proof of runtime effects.",
+    "Export/signature changes are review prompts, not a TypeScript assignability or semantic-compatibility verdict.",
+    "The analyzer includes tracked JS/TS independently of tsconfig include/exclude; compilerOptions are used for resolution. Project references are not built.",
+    "External dependencies are not executed or installed. Unavailable declarations can weaken inferred signatures and call resolution.",
+    "Only Git-detected file renames are canonicalized; symbol moves/renames are shown as removal plus addition.",
+    "JSON/resource semantics, shader behavior, tests passing, visual acceptance, and feature completeness require separate validation."
+   ]
+  },
+  "artifacts": [
+   {
+    "path": "README.md",
+    "category": "markdown",
+    "status": "modified",
+    "before": {
+     "path": "README.md",
+     "oid": "a35e972177595b0735e0231799361624bdff74ee9393efed07c65c8f9cad31f7",
+     "size": 7,
+     "availability": "embedded"
+    },
+    "after": {
+     "path": "README.md",
+     "oid": "f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4",
+     "size": 15,
+     "availability": "embedded"
+    }
+   },
+   {
+    "path": "c/main.ts",
+    "category": "code",
+    "status": "unchanged",
+    "before": {
+     "path": "c/main.ts",
+     "oid": "727349aeaae655cbce2ba45797b3041d89ae72fc5bc70eef07e5871ddbd061ed",
+     "size": 71,
+     "availability": "embedded"
+    },
+    "after": {
+     "path": "c/main.ts",
+     "oid": "727349aeaae655cbce2ba45797b3041d89ae72fc5bc70eef07e5871ddbd061ed",
+     "size": 71,
+     "availability": "embedded"
+    }
+   },
+   {
+    "path": "z/leaf.ts",
+    "category": "code",
+    "status": "modified",
+    "before": {
+     "path": "z/leaf.ts",
+     "oid": "821a2f1dbb1ede19e2995c2cba74e8363b568a85ac5d5d986b67af54a17b3de8",
+     "size": 41,
+     "availability": "embedded"
+    },
+    "after": {
+     "path": "z/leaf.ts",
+     "oid": "58ca07bc6dd2f8285b859cae125d6a5395481453423fab2a11bf7bd34ede33c1",
+     "size": 60,
+     "availability": "embedded"
+    }
+   }
+  ],
+  "inventoryComplete": false,
+  "note": "Synthetic fixture. Not a production repository.",
+  "changeFlows": {
+   "schemaVersion": 1,
+   "usable": false,
+   "executionEntryRequired": true,
+   "flows": [],
+   "observations": {
+    "executionEntryRequired": true,
+    "callsAndOps": {
+     "total": 2,
+     "items": [
+      {
+       "id": "head:call:c/main.ts:62",
+       "side": "head",
+       "ownerName": "main",
+       "kind": "call",
+       "text": "leaf(1)",
+       "location": {
+        "side": "head",
+        "file": "c/main.ts",
+        "line": 1,
+        "endLine": 1
+       },
+       "origin": "decision-ir",
+       "certainty": "resolved",
+       "bindings": [
+        {
+         "parameter": "x",
+         "argument": "1",
+         "value": "1"
+        }
+       ],
+       "inspect": {
+        "kind": "decision-evidence",
+        "id": "c/main.ts#function:main",
+        "label": "leaf(1)",
+        "after": {
+         "file": "c/main.ts",
+         "start": 62,
+         "end": 69,
+         "line": 1,
+         "column": 63,
+         "endLine": 1,
+         "endColumn": 70
+        }
+       }
+      },
+      {
+       "id": "base:call:c/main.ts:62",
+       "side": "base",
+       "ownerName": "main",
+       "kind": "call",
+       "text": "leaf(1)",
+       "location": {
+        "side": "base",
+        "file": "c/main.ts",
+        "line": 1,
+        "endLine": 1
+       },
+       "origin": "decision-ir",
+       "certainty": "resolved",
+       "bindings": [
+        {
+         "parameter": "x",
+         "argument": "1",
+         "value": "1"
+        }
+       ],
+       "inspect": {
+        "kind": "decision-evidence",
+        "id": "c/main.ts#function:main",
+        "label": "leaf(1)",
+        "before": {
+         "file": "c/main.ts",
+         "start": 62,
+         "end": 69,
+         "line": 1,
+         "column": 63,
+         "endLine": 1,
+         "endColumn": 70
+        }
+       }
+      }
+     ]
+    },
+    "staticObservations": {
+     "total": 0,
+     "items": []
+    },
+    "collaboratorSignatures": {
+     "total": 0,
+     "items": []
+    },
+    "nonCodeArtifacts": {
+     "total": 1,
+     "items": [
+      {
+       "path": "README.md",
+       "category": "markdown",
+       "kindLabel": "doc",
+       "status": "modified",
+       "inspect": {
+        "kind": "file",
+        "path": "README.md"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "history": {
+   "schemaVersion": 1,
+   "events": [
+    {
+     "subject": "a <change> &  ",
+     "files": []
+    }
+   ]
+  }
+ },
+ "files": {
+  "history.json": "{\"schemaVersion\":1,\"events\":[{\"subject\":\"a <change> &  \",\"files\":[]}]}",
+  "report/c/folder.json": "{\"path\":\"c\",\"digest\":\"46fbaf588458689062b872737913cc6ed0e2e631c174abc1545c185913b61877\",\"records\":18,\"children\":[]}",
+  "report/c/items.ndjson": "{\"f\":\"node\",\"i\":1,\"v\":{\"id\":\"c/main.ts#file\",\"file\":\"c/main.ts\",\"name\":\"main.ts\",\"qualifiedName\":\"c/main.ts\",\"kind\":\"file\",\"location\":{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1},\"fingerprint\":\"14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false,\"before\":{\"id\":\"c/main.ts#file\",\"file\":\"c/main.ts\",\"name\":\"main.ts\",\"qualifiedName\":\"c/main.ts\",\"kind\":\"file\",\"location\":{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1},\"fingerprint\":\"14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false},\"after\":{\"id\":\"c/main.ts#file\",\"file\":\"c/main.ts\",\"name\":\"main.ts\",\"qualifiedName\":\"c/main.ts\",\"kind\":\"file\",\"location\":{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1},\"fingerprint\":\"14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false},\"status\":\"unchanged\",\"apiChanged\":false,\"impact\":true,\"distance\":1}}\n{\"f\":\"node\",\"i\":2,\"v\":{\"id\":\"c/main.ts#function:main\",\"file\":\"c/main.ts\",\"name\":\"main\",\"qualifiedName\":\"main\",\"kind\":\"function\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"fingerprint\":\"dcc477a9240401945d57e78d3519852e4b36d0c17133a9298aa821e7df6c04f9\",\"signature\":\"() => number\",\"signatureEvidence\":[{\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"basis\":\"compiler\",\"status\":\"available\"}],\"exported\":true,\"test\":false,\"generated\":false,\"ownerId\":\"c/main.ts#file\",\"callable\":true,\"externalPackages\":[],\"before\":{\"id\":\"c/main.ts#function:main\",\"file\":\"c/main.ts\",\"name\":\"main\",\"qualifiedName\":\"main\",\"kind\":\"function\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"fingerprint\":\"dcc477a9240401945d57e78d3519852e4b36d0c17133a9298aa821e7df6c04f9\",\"signature\":\"() => number\",\"signatureEvidence\":[{\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"basis\":\"compiler\",\"status\":\"available\"}],\"exported\":true,\"test\":false,\"generated\":false,\"ownerId\":\"c/main.ts#file\",\"callable\":true,\"externalPackages\":[]},\"after\":{\"id\":\"c/main.ts#function:main\",\"file\":\"c/main.ts\",\"name\":\"main\",\"qualifiedName\":\"main\",\"kind\":\"function\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"fingerprint\":\"dcc477a9240401945d57e78d3519852e4b36d0c17133a9298aa821e7df6c04f9\",\"signature\":\"() => number\",\"signatureEvidence\":[{\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"basis\":\"compiler\",\"status\":\"available\"}],\"exported\":true,\"test\":false,\"generated\":false,\"ownerId\":\"c/main.ts#file\",\"callable\":true,\"externalPackages\":[]},\"status\":\"unchanged\",\"apiChanged\":false,\"impact\":true,\"distance\":1}}\n{\"f\":\"edge\",\"i\":0,\"v\":{\"id\":\"c/main.ts#file\\u0000import\\u0000z/leaf.ts#file\",\"source\":\"c/main.ts#file\",\"target\":\"z/leaf.ts#file\",\"kind\":\"import\",\"evidence\":[{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1,\"endColumn\":32,\"start\":0,\"end\":31}],\"certainty\":\"syntax\",\"occurrences\":[{\"location\":{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1,\"endColumn\":32,\"start\":0,\"end\":31},\"ownerId\":\"c/main.ts#file\",\"text\":\"import {leaf} from '../z/leaf';\",\"fingerprint\":\"bf8032c6f5231439805ddccd77fa86110aeb016bd8fc8f3b046efd25b573fddc\",\"route\":{\"specifier\":\"../z/leaf\",\"entryFile\":\"z/leaf.ts\",\"implementationFile\":\"z/leaf.ts\",\"via\":\"direct\"}}],\"before\":{\"id\":\"c/main.ts#file\\u0000import\\u0000z/leaf.ts#file\",\"source\":\"c/main.ts#file\",\"target\":\"z/leaf.ts#file\",\"kind\":\"import\",\"evidence\":[{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1,\"endColumn\":32,\"start\":0,\"end\":31}],\"certainty\":\"syntax\",\"occurrences\":[{\"location\":{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1,\"endColumn\":32,\"start\":0,\"end\":31},\"ownerId\":\"c/main.ts#file\",\"text\":\"import {leaf} from '../z/leaf';\",\"fingerprint\":\"bf8032c6f5231439805ddccd77fa86110aeb016bd8fc8f3b046efd25b573fddc\",\"route\":{\"specifier\":\"../z/leaf\",\"entryFile\":\"z/leaf.ts\",\"implementationFile\":\"z/leaf.ts\",\"via\":\"direct\"}}]},\"after\":{\"id\":\"c/main.ts#file\\u0000import\\u0000z/leaf.ts#file\",\"source\":\"c/main.ts#file\",\"target\":\"z/leaf.ts#file\",\"kind\":\"import\",\"evidence\":[{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1,\"endColumn\":32,\"start\":0,\"end\":31}],\"certainty\":\"syntax\",\"occurrences\":[{\"location\":{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1,\"endColumn\":32,\"start\":0,\"end\":31},\"ownerId\":\"c/main.ts#file\",\"text\":\"import {leaf} from '../z/leaf';\",\"fingerprint\":\"bf8032c6f5231439805ddccd77fa86110aeb016bd8fc8f3b046efd25b573fddc\",\"route\":{\"specifier\":\"../z/leaf\",\"entryFile\":\"z/leaf.ts\",\"implementationFile\":\"z/leaf.ts\",\"via\":\"direct\"}}]},\"status\":\"unchanged\",\"changes\":{\"topology\":\"retained\",\"usage\":false,\"route\":false,\"contract\":false,\"context\":false,\"beforeSites\":1,\"afterSites\":1}}}\n{\"f\":\"edge\",\"i\":1,\"v\":{\"id\":\"c/main.ts#function:main\\u0000call\\u0000z/leaf.ts#function:leaf\",\"source\":\"c/main.ts#function:main\",\"target\":\"z/leaf.ts#function:leaf\",\"kind\":\"call\",\"evidence\":[{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}],\"certainty\":\"compiler\",\"occurrences\":[{\"location\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70},\"ownerId\":\"c/main.ts#function:main\",\"text\":\"leaf(1)\",\"fingerprint\":\"f5a20950e376f04e84b03c49085c8c31e77049000d8b7ac897cbfeb0f5b36064\",\"route\":{\"specifier\":\"../z/leaf\",\"entryFile\":\"z/leaf.ts\",\"implementationFile\":\"z/leaf.ts\",\"via\":\"direct\"}}],\"before\":{\"id\":\"c/main.ts#function:main\\u0000call\\u0000z/leaf.ts#function:leaf\",\"source\":\"c/main.ts#function:main\",\"target\":\"z/leaf.ts#function:leaf\",\"kind\":\"call\",\"evidence\":[{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}],\"certainty\":\"compiler\",\"occurrences\":[{\"location\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70},\"ownerId\":\"c/main.ts#function:main\",\"text\":\"leaf(1)\",\"fingerprint\":\"f5a20950e376f04e84b03c49085c8c31e77049000d8b7ac897cbfeb0f5b36064\",\"route\":{\"specifier\":\"../z/leaf\",\"entryFile\":\"z/leaf.ts\",\"implementationFile\":\"z/leaf.ts\",\"via\":\"direct\"}}]},\"after\":{\"id\":\"c/main.ts#function:main\\u0000call\\u0000z/leaf.ts#function:leaf\",\"source\":\"c/main.ts#function:main\",\"target\":\"z/leaf.ts#function:leaf\",\"kind\":\"call\",\"evidence\":[{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}],\"certainty\":\"compiler\",\"occurrences\":[{\"location\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70},\"ownerId\":\"c/main.ts#function:main\",\"text\":\"leaf(1)\",\"fingerprint\":\"f5a20950e376f04e84b03c49085c8c31e77049000d8b7ac897cbfeb0f5b36064\",\"route\":{\"specifier\":\"../z/leaf\",\"entryFile\":\"z/leaf.ts\",\"implementationFile\":\"z/leaf.ts\",\"via\":\"direct\"}}]},\"status\":\"unchanged\",\"changes\":{\"topology\":\"retained\",\"usage\":false,\"route\":false,\"contract\":false,\"context\":false,\"beforeSites\":1,\"afterSites\":1}}}\n{\"f\":\"fileDelta\",\"i\":1,\"v\":{\"path\":\"c/main.ts\",\"before\":{\"path\":\"c/main.ts\",\"hash\":\"727349aeaae655cbce2ba45797b3041d89ae72fc5bc70eef07e5871ddbd061ed\",\"semanticHash\":\"14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490\",\"lines\":1,\"exports\":{\"main\":\"() => number\"},\"test\":false,\"generated\":false},\"after\":{\"path\":\"c/main.ts\",\"hash\":\"727349aeaae655cbce2ba45797b3041d89ae72fc5bc70eef07e5871ddbd061ed\",\"semanticHash\":\"14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490\",\"lines\":1,\"exports\":{\"main\":\"() => number\"},\"test\":false,\"generated\":false},\"status\":\"unchanged\",\"formattingOnly\":false,\"changedExports\":[]}}\n{\"f\":\"source\",\"s\":\"base\",\"k\":\"c/main.ts\",\"i\":1,\"v\":\"import {leaf} from '../z/leaf'; export function main(){return leaf(1);}\"}\n{\"f\":\"source\",\"s\":\"head\",\"k\":\"c/main.ts\",\"i\":1,\"v\":\"import {leaf} from '../z/leaf'; export function main(){return leaf(1);}\"}\n{\"f\":\"inventory\",\"s\":\"base\",\"i\":1,\"v\":\"c/main.ts\"}\n{\"f\":\"inventory\",\"s\":\"head\",\"i\":1,\"v\":\"c/main.ts\"}\n{\"f\":\"decisionFunction\",\"s\":\"base\",\"k\":\"c/main.ts#function:main\",\"i\":0,\"v\":{\"id\":\"c/main.ts#function:main\",\"name\":\"main\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"inputs\":[],\"gates\":[],\"operations\":[{\"kind\":\"call\",\"label\":\"Return leaf(…)\",\"text\":\"return leaf(1);\",\"displayText\":\"return leaf(1);\",\"location\":{\"file\":\"c/main.ts\",\"start\":55,\"end\":70,\"line\":1,\"column\":56,\"endLine\":1,\"endColumn\":71},\"guards\":[],\"region\":[],\"lexicalRegionId\":\"\",\"refs\":[],\"targetId\":\"z/leaf.ts#function:leaf\",\"callbacks\":[],\"terminal\":\"return\",\"id\":\"o0\"}],\"limits\":[]}}\n{\"f\":\"decisionFunction\",\"s\":\"head\",\"k\":\"c/main.ts#function:main\",\"i\":0,\"v\":{\"id\":\"c/main.ts#function:main\",\"name\":\"main\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"inputs\":[],\"gates\":[],\"operations\":[{\"kind\":\"call\",\"label\":\"Return leaf(…)\",\"text\":\"return leaf(1);\",\"displayText\":\"return leaf(1);\",\"location\":{\"file\":\"c/main.ts\",\"start\":55,\"end\":70,\"line\":1,\"column\":56,\"endLine\":1,\"endColumn\":71},\"guards\":[],\"region\":[],\"lexicalRegionId\":\"\",\"refs\":[],\"targetId\":\"z/leaf.ts#function:leaf\",\"callbacks\":[],\"terminal\":\"return\",\"id\":\"o0\"}],\"limits\":[]}}\n{\"f\":\"decisionCall\",\"s\":\"base\",\"i\":0,\"v\":{\"id\":\"c/main.ts:62\",\"ownerId\":\"c/main.ts#function:main\",\"targetId\":\"z/leaf.ts#function:leaf\",\"location\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70},\"text\":\"leaf(1)\",\"args\":[{\"text\":\"1\",\"refs\":[],\"location\":{\"file\":\"c/main.ts\",\"start\":67,\"end\":68,\"line\":1,\"column\":68,\"endLine\":1,\"endColumn\":69},\"kind\":\"literal\",\"value\":1}],\"deferred\":false}}\n{\"f\":\"decisionCall\",\"s\":\"head\",\"i\":0,\"v\":{\"id\":\"c/main.ts:62\",\"ownerId\":\"c/main.ts#function:main\",\"targetId\":\"z/leaf.ts#function:leaf\",\"location\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70},\"text\":\"leaf(1)\",\"args\":[{\"text\":\"1\",\"refs\":[],\"location\":{\"file\":\"c/main.ts\",\"start\":67,\"end\":68,\"line\":1,\"column\":68,\"endLine\":1,\"endColumn\":69},\"kind\":\"literal\",\"value\":1}],\"deferred\":false}}\n{\"f\":\"execution.procedures\",\"s\":\"base\",\"i\":0,\"v\":{\"id\":\"c/main.ts#file\",\"name\":\"c/main.ts\",\"file\":\"c/main.ts\",\"kind\":\"module\",\"location\":{\"file\":\"c/main.ts\",\"start\":0,\"end\":71,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":72}}}\n{\"f\":\"execution.procedures\",\"s\":\"base\",\"i\":1,\"v\":{\"id\":\"c/main.ts#function:main\",\"symbolId\":\"c/main.ts#function:main\",\"name\":\"main\",\"file\":\"c/main.ts\",\"kind\":\"callable\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72}}}\n{\"f\":\"execution.procedures\",\"s\":\"head\",\"i\":0,\"v\":{\"id\":\"c/main.ts#file\",\"name\":\"c/main.ts\",\"file\":\"c/main.ts\",\"kind\":\"module\",\"location\":{\"file\":\"c/main.ts\",\"start\":0,\"end\":71,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":72}}}\n{\"f\":\"execution.procedures\",\"s\":\"head\",\"i\":1,\"v\":{\"id\":\"c/main.ts#function:main\",\"symbolId\":\"c/main.ts#function:main\",\"name\":\"main\",\"file\":\"c/main.ts\",\"kind\":\"callable\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72}}}\n{\"f\":\"artifact\",\"i\":1,\"v\":{\"path\":\"c/main.ts\",\"category\":\"code\",\"status\":\"unchanged\",\"before\":{\"path\":\"c/main.ts\",\"oid\":\"727349aeaae655cbce2ba45797b3041d89ae72fc5bc70eef07e5871ddbd061ed\",\"size\":71,\"availability\":\"embedded\"},\"after\":{\"path\":\"c/main.ts\",\"oid\":\"727349aeaae655cbce2ba45797b3041d89ae72fc5bc70eef07e5871ddbd061ed\",\"size\":71,\"availability\":\"embedded\"}}}\n",
+  "report/folder.json": "{\"format\":\"archlens-review-tree/1\",\"path\":\"\",\"digest\":\"06840dee6160ece112bb013df12e6f8a237309ad84fd3609613019aef144f504\",\"records\":9,\"children\":[{\"name\":\"c\",\"digest\":\"13ddc265b180e83daa5d7d807e65dfec441116b7bdeae78ccd398101d287a338\"},{\"name\":\"z\",\"digest\":\"c0727c31b6b99895da3e4ab447866c2720562edd5e1f11946ecc64e24dd0e58c\"}],\"repository\":{\"schemaVersion\":3,\"moduleRoots\":[],\"execution\":{\"schemaVersion\":1,\"base\":{\"contexts\":[],\"procedures\":[],\"reachable\":[],\"bindings\":[],\"events\":[],\"messages\":[],\"gaps\":[],\"complete\":false,\"converged\":true,\"passes\":1},\"head\":{\"contexts\":[],\"procedures\":[],\"reachable\":[],\"bindings\":[],\"events\":[],\"messages\":[],\"gaps\":[],\"complete\":false,\"converged\":true,\"passes\":1}},\"decisions\":{\"schemaVersion\":1,\"base\":{\"functions\":{},\"calls\":[]},\"head\":{\"functions\":{},\"calls\":[]}},\"title\":\"head ← base\",\"review\":{\"schemaVersion\":1,\"toolVersion\":\"0.8.0\",\"policy\":{\"rules\":[]},\"title\":\"head ← base\",\"fingerprint\":\"17469b419d0f8ab0845d322f\",\"base\":{\"label\":\"base\",\"diagnostics\":[],\"scope\":\"fixture\",\"inventory\":[],\"metrics\":{\"files\":3,\"nodes\":5,\"edges\":2,\"calls\":1,\"resolvedCalls\":1,\"elapsedMs\":250}},\"head\":{\"label\":\"head\",\"diagnostics\":[],\"scope\":\"fixture\",\"inventory\":[],\"metrics\":{\"files\":3,\"nodes\":5,\"edges\":2,\"calls\":1,\"resolvedCalls\":1,\"elapsedMs\":109}},\"nodes\":[],\"edges\":[],\"files\":[],\"findings\":[],\"unknowns\":{\"base\":[],\"head\":[]},\"sources\":{\"base\":{},\"head\":{}},\"summary\":{\"changedFiles\":2,\"formattingOnly\":0,\"changedSymbols\":1,\"addedEdges\":0,\"removedEdges\":0,\"impactedUnchanged\":1},\"limitations\":[\"Static, observed relationships — not complete runtime control or data flow.\",\"Virtual/interface dispatch resolves declared targets; callbacks, MobX reactions, worker message routing, reflection and WASM internals are not reconstructed.\",\"Impact traversal uses the union of base/head relationships, bounded to five hops; it is a review aid, not a proof of runtime effects.\",\"Export/signature changes are review prompts, not a TypeScript assignability or semantic-compatibility verdict.\",\"The analyzer includes tracked JS/TS independently of tsconfig include/exclude; compilerOptions are used for resolution. Project references are not built.\",\"External dependencies are not executed or installed. Unavailable declarations can weaken inferred signatures and call resolution.\",\"Only Git-detected file renames are canonicalized; symbol moves/renames are shown as removal plus addition.\",\"JSON/resource semantics, shader behavior, tests passing, visual acceptance, and feature completeness require separate validation.\"]},\"artifacts\":[],\"inventoryComplete\":false,\"note\":\"Synthetic fixture. Not a production repository.\",\"changeFlows\":{\"schemaVersion\":1,\"usable\":false,\"executionEntryRequired\":true,\"flows\":[],\"observations\":{\"executionEntryRequired\":true,\"callsAndOps\":{\"total\":2,\"items\":[{\"id\":\"head:call:c/main.ts:62\",\"side\":\"head\",\"ownerName\":\"main\",\"kind\":\"call\",\"text\":\"leaf(1)\",\"location\":{\"side\":\"head\",\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1},\"origin\":\"decision-ir\",\"certainty\":\"resolved\",\"bindings\":[{\"parameter\":\"x\",\"argument\":\"1\",\"value\":\"1\"}],\"inspect\":{\"kind\":\"decision-evidence\",\"id\":\"c/main.ts#function:main\",\"label\":\"leaf(1)\",\"after\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}}},{\"id\":\"base:call:c/main.ts:62\",\"side\":\"base\",\"ownerName\":\"main\",\"kind\":\"call\",\"text\":\"leaf(1)\",\"location\":{\"side\":\"base\",\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1},\"origin\":\"decision-ir\",\"certainty\":\"resolved\",\"bindings\":[{\"parameter\":\"x\",\"argument\":\"1\",\"value\":\"1\"}],\"inspect\":{\"kind\":\"decision-evidence\",\"id\":\"c/main.ts#function:main\",\"label\":\"leaf(1)\",\"before\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}}}]},\"staticObservations\":{\"total\":0,\"items\":[]},\"collaboratorSignatures\":{\"total\":0,\"items\":[]},\"nonCodeArtifacts\":{\"total\":1,\"items\":[{\"path\":\"README.md\",\"category\":\"markdown\",\"kindLabel\":\"doc\",\"status\":\"modified\",\"inspect\":{\"kind\":\"file\",\"path\":\"README.md\"}}]}}}},\"history\":\"9f1d442bd3e5569e348504491ca59945a07c354017789d939225201e8acb5d05\"}",
+  "report/items.ndjson": "{\"f\":\"node\",\"i\":0,\"v\":{\"id\":\"README.md#file\",\"file\":\"README.md\",\"name\":\"README.md\",\"qualifiedName\":\"README.md\",\"kind\":\"file\",\"location\":{\"file\":\"README.md\",\"line\":1,\"endLine\":2,\"column\":1,\"start\":0,\"end\":13},\"fingerprint\":\"f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false,\"before\":{\"id\":\"README.md#file\",\"file\":\"README.md\",\"name\":\"README.md\",\"qualifiedName\":\"README.md\",\"kind\":\"file\",\"location\":{\"file\":\"README.md\",\"line\":1,\"endLine\":2,\"column\":1,\"start\":0,\"end\":7},\"fingerprint\":\"a35e972177595b0735e0231799361624bdff74ee9393efed07c65c8f9cad31f7\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false},\"after\":{\"id\":\"README.md#file\",\"file\":\"README.md\",\"name\":\"README.md\",\"qualifiedName\":\"README.md\",\"kind\":\"file\",\"location\":{\"file\":\"README.md\",\"line\":1,\"endLine\":2,\"column\":1,\"start\":0,\"end\":13},\"fingerprint\":\"f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false},\"status\":\"modified\",\"apiChanged\":false,\"impact\":false}}\n{\"f\":\"fileDelta\",\"i\":0,\"v\":{\"path\":\"README.md\",\"before\":{\"path\":\"README.md\",\"hash\":\"a35e972177595b0735e0231799361624bdff74ee9393efed07c65c8f9cad31f7\",\"semanticHash\":\"a35e972177595b0735e0231799361624bdff74ee9393efed07c65c8f9cad31f7\",\"lines\":2,\"exports\":{},\"test\":false,\"generated\":false},\"after\":{\"path\":\"README.md\",\"hash\":\"f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4\",\"semanticHash\":\"f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4\",\"lines\":2,\"exports\":{},\"test\":false,\"generated\":false},\"status\":\"modified\",\"formattingOnly\":false,\"changedExports\":[]}}\n{\"f\":\"source\",\"s\":\"base\",\"k\":\"README.md\",\"i\":2,\"v\":\"# Base\\n\"}\n{\"f\":\"source\",\"s\":\"head\",\"k\":\"README.md\",\"i\":2,\"v\":\"# Head <&>  \\n\"}\n{\"f\":\"inventory\",\"s\":\"base\",\"i\":0,\"v\":\"README.md\"}\n{\"f\":\"inventory\",\"s\":\"head\",\"i\":0,\"v\":\"README.md\"}\n{\"f\":\"execution.gaps\",\"s\":\"base\",\"i\":0,\"v\":{\"id\":\"entry-required|||No runtime entries established. Configure execution.entries or capture HTML module-script entries; import roots are not assumed to be Main.\",\"code\":\"entry-required\",\"detail\":\"No runtime entries established. Configure execution.entries or capture HTML module-script entries; import roots are not assumed to be Main.\"}}\n{\"f\":\"execution.gaps\",\"s\":\"head\",\"i\":0,\"v\":{\"id\":\"entry-required|||No runtime entries established. Configure execution.entries or capture HTML module-script entries; import roots are not assumed to be Main.\",\"code\":\"entry-required\",\"detail\":\"No runtime entries established. Configure execution.entries or capture HTML module-script entries; import roots are not assumed to be Main.\"}}\n{\"f\":\"artifact\",\"i\":0,\"v\":{\"path\":\"README.md\",\"category\":\"markdown\",\"status\":\"modified\",\"before\":{\"path\":\"README.md\",\"oid\":\"a35e972177595b0735e0231799361624bdff74ee9393efed07c65c8f9cad31f7\",\"size\":7,\"availability\":\"embedded\"},\"after\":{\"path\":\"README.md\",\"oid\":\"f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4\",\"size\":15,\"availability\":\"embedded\"}}}\n",
+  "report/z/folder.json": "{\"path\":\"z\",\"digest\":\"3dfc274bf887d4013b48cd047777f2c808beaca3b24754e19dfae35a9b4214a6\",\"records\":14,\"children\":[]}",
+  "report/z/items.ndjson": "{\"f\":\"node\",\"i\":3,\"v\":{\"id\":\"z/leaf.ts#file\",\"file\":\"z/leaf.ts\",\"name\":\"leaf.ts\",\"qualifiedName\":\"z/leaf.ts\",\"kind\":\"file\",\"location\":{\"file\":\"z/leaf.ts\",\"line\":1,\"endLine\":1,\"column\":1},\"fingerprint\":\"d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false,\"before\":{\"id\":\"z/leaf.ts#file\",\"file\":\"z/leaf.ts\",\"name\":\"leaf.ts\",\"qualifiedName\":\"z/leaf.ts\",\"kind\":\"file\",\"location\":{\"file\":\"z/leaf.ts\",\"line\":1,\"endLine\":1,\"column\":1},\"fingerprint\":\"783ce29b6783d68b22b7c36ab3b30aa8149dd06cbba7815ebb3cf6ea65b9f021\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false},\"after\":{\"id\":\"z/leaf.ts#file\",\"file\":\"z/leaf.ts\",\"name\":\"leaf.ts\",\"qualifiedName\":\"z/leaf.ts\",\"kind\":\"file\",\"location\":{\"file\":\"z/leaf.ts\",\"line\":1,\"endLine\":1,\"column\":1},\"fingerprint\":\"d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false},\"status\":\"modified\",\"apiChanged\":false,\"impact\":false}}\n{\"f\":\"node\",\"i\":4,\"v\":{\"id\":\"z/leaf.ts#function:leaf\",\"file\":\"z/leaf.ts\",\"name\":\"leaf\",\"qualifiedName\":\"leaf\",\"kind\":\"function\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":60,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":61},\"fingerprint\":\"d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783\",\"signature\":\"(x: number) => number\",\"signatureEvidence\":[{\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":60,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":61},\"basis\":\"compiler\",\"status\":\"available\"}],\"exported\":true,\"test\":false,\"generated\":false,\"ownerId\":\"z/leaf.ts#file\",\"callable\":true,\"externalPackages\":[],\"before\":{\"id\":\"z/leaf.ts#function:leaf\",\"file\":\"z/leaf.ts\",\"name\":\"leaf\",\"qualifiedName\":\"leaf\",\"kind\":\"function\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":41,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":42},\"fingerprint\":\"783ce29b6783d68b22b7c36ab3b30aa8149dd06cbba7815ebb3cf6ea65b9f021\",\"signature\":\"(x: number) => number\",\"signatureEvidence\":[{\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":41,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":42},\"basis\":\"compiler\",\"status\":\"available\"}],\"exported\":true,\"test\":false,\"generated\":false,\"ownerId\":\"z/leaf.ts#file\",\"callable\":true,\"externalPackages\":[]},\"after\":{\"id\":\"z/leaf.ts#function:leaf\",\"file\":\"z/leaf.ts\",\"name\":\"leaf\",\"qualifiedName\":\"leaf\",\"kind\":\"function\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":60,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":61},\"fingerprint\":\"d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783\",\"signature\":\"(x: number) => number\",\"signatureEvidence\":[{\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":60,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":61},\"basis\":\"compiler\",\"status\":\"available\"}],\"exported\":true,\"test\":false,\"generated\":false,\"ownerId\":\"z/leaf.ts#file\",\"callable\":true,\"externalPackages\":[]},\"status\":\"modified\",\"apiChanged\":false,\"impact\":false}}\n{\"f\":\"fileDelta\",\"i\":2,\"v\":{\"path\":\"z/leaf.ts\",\"before\":{\"path\":\"z/leaf.ts\",\"hash\":\"821a2f1dbb1ede19e2995c2cba74e8363b568a85ac5d5d986b67af54a17b3de8\",\"semanticHash\":\"783ce29b6783d68b22b7c36ab3b30aa8149dd06cbba7815ebb3cf6ea65b9f021\",\"lines\":1,\"exports\":{\"leaf\":\"(x: number) => number\"},\"test\":false,\"generated\":false},\"after\":{\"path\":\"z/leaf.ts\",\"hash\":\"58ca07bc6dd2f8285b859cae125d6a5395481453423fab2a11bf7bd34ede33c1\",\"semanticHash\":\"d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783\",\"lines\":1,\"exports\":{\"leaf\":\"(x: number) => number\"},\"test\":false,\"generated\":false},\"status\":\"modified\",\"formattingOnly\":false,\"changedExports\":[]}}\n{\"f\":\"source\",\"s\":\"base\",\"k\":\"z/leaf.ts\",\"i\":0,\"v\":\"export function leaf(x:number){return x;}\"}\n{\"f\":\"source\",\"s\":\"head\",\"k\":\"z/leaf.ts\",\"i\":0,\"v\":\"export function leaf(x:number){if(x<1)return 0; return x+1;}\"}\n{\"f\":\"inventory\",\"s\":\"base\",\"i\":2,\"v\":\"z/leaf.ts\"}\n{\"f\":\"inventory\",\"s\":\"head\",\"i\":2,\"v\":\"z/leaf.ts\"}\n{\"f\":\"decisionFunction\",\"s\":\"base\",\"k\":\"z/leaf.ts#function:leaf\",\"i\":1,\"v\":{\"id\":\"z/leaf.ts#function:leaf\",\"name\":\"leaf\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":41,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":42},\"inputs\":[{\"origin\":\"parameter\",\"key\":\"0\",\"name\":\"x\",\"position\":0,\"path\":[],\"type\":\"number\",\"optional\":false,\"rest\":false,\"location\":{\"file\":\"z/leaf.ts\",\"start\":21,\"end\":29,\"line\":1,\"column\":22,\"endLine\":1,\"endColumn\":30}}],\"gates\":[],\"operations\":[{\"kind\":\"return\",\"label\":\"Return x\",\"text\":\"return x;\",\"displayText\":\"return x;\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":31,\"end\":40,\"line\":1,\"column\":32,\"endLine\":1,\"endColumn\":41},\"guards\":[],\"region\":[],\"lexicalRegionId\":\"\",\"refs\":[\"0\"],\"callbacks\":[],\"terminal\":\"return\",\"id\":\"o0\"}],\"limits\":[]}}\n{\"f\":\"decisionFunction\",\"s\":\"head\",\"k\":\"z/leaf.ts#function:leaf\",\"i\":1,\"v\":{\"id\":\"z/leaf.ts#function:leaf\",\"name\":\"leaf\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":60,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":61},\"inputs\":[{\"origin\":\"parameter\",\"key\":\"0\",\"name\":\"x\",\"position\":0,\"path\":[],\"type\":\"number\",\"optional\":false,\"rest\":false,\"location\":{\"file\":\"z/leaf.ts\",\"start\":21,\"end\":29,\"line\":1,\"column\":22,\"endLine\":1,\"endColumn\":30}}],\"gates\":[{\"id\":\"g0\",\"kind\":\"if\",\"purpose\":\"operations\",\"condition\":{\"text\":\"x<1\",\"refs\":[\"0\"],\"location\":{\"file\":\"z/leaf.ts\",\"start\":34,\"end\":37,\"line\":1,\"column\":35,\"endLine\":1,\"endColumn\":38},\"kind\":\"binary\",\"op\":\"<\",\"operands\":[{\"text\":\"x\",\"refs\":[\"0\"],\"location\":{\"file\":\"z/leaf.ts\",\"start\":34,\"end\":35,\"line\":1,\"column\":35,\"endLine\":1,\"endColumn\":36},\"kind\":\"input\",\"parameter\":0,\"path\":[],\"optionalAccess\":false},{\"text\":\"1\",\"refs\":[],\"location\":{\"file\":\"z/leaf.ts\",\"start\":36,\"end\":37,\"line\":1,\"column\":37,\"endLine\":1,\"endColumn\":38},\"kind\":\"literal\",\"value\":1}]},\"location\":{\"file\":\"z/leaf.ts\",\"start\":34,\"end\":37,\"line\":1,\"column\":35,\"endLine\":1,\"endColumn\":38},\"statement\":{\"file\":\"z/leaf.ts\",\"start\":31,\"end\":47,\"line\":1,\"column\":32,\"endLine\":1,\"endColumn\":48},\"parents\":[],\"region\":[],\"lexicalRegionId\":\"\"}],\"operations\":[{\"kind\":\"return\",\"label\":\"Return 0\",\"text\":\"return 0;\",\"displayText\":\"return 0;\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":38,\"end\":47,\"line\":1,\"column\":39,\"endLine\":1,\"endColumn\":48},\"guards\":[{\"id\":\"g0\",\"arm\":\"true\",\"origin\":\"branch\"}],\"region\":[],\"lexicalRegionId\":\"\",\"refs\":[],\"callbacks\":[],\"terminal\":\"return\",\"id\":\"o0\"},{\"kind\":\"return\",\"label\":\"Return x+1\",\"text\":\"return x+1;\",\"displayText\":\"return x+1;\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":48,\"end\":59,\"line\":1,\"column\":49,\"endLine\":1,\"endColumn\":60},\"guards\":[{\"id\":\"g0\",\"arm\":\"false\",\"origin\":\"continuation\"}],\"region\":[],\"lexicalRegionId\":\"\",\"refs\":[\"0\"],\"callbacks\":[],\"terminal\":\"return\",\"id\":\"o1\"}],\"limits\":[]}}\n{\"f\":\"execution.procedures\",\"s\":\"base\",\"i\":2,\"v\":{\"id\":\"z/leaf.ts#file\",\"name\":\"z/leaf.ts\",\"file\":\"z/leaf.ts\",\"kind\":\"module\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":41,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":42}}}\n{\"f\":\"execution.procedures\",\"s\":\"base\",\"i\":3,\"v\":{\"id\":\"z/leaf.ts#function:leaf\",\"symbolId\":\"z/leaf.ts#function:leaf\",\"name\":\"leaf\",\"file\":\"z/leaf.ts\",\"kind\":\"callable\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":41,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":42}}}\n{\"f\":\"execution.procedures\",\"s\":\"head\",\"i\":2,\"v\":{\"id\":\"z/leaf.ts#file\",\"name\":\"z/leaf.ts\",\"file\":\"z/leaf.ts\",\"kind\":\"module\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":60,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":61}}}\n{\"f\":\"execution.procedures\",\"s\":\"head\",\"i\":3,\"v\":{\"id\":\"z/leaf.ts#function:leaf\",\"symbolId\":\"z/leaf.ts#function:leaf\",\"name\":\"leaf\",\"file\":\"z/leaf.ts\",\"kind\":\"callable\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":60,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":61}}}\n{\"f\":\"artifact\",\"i\":2,\"v\":{\"path\":\"z/leaf.ts\",\"category\":\"code\",\"status\":\"modified\",\"before\":{\"path\":\"z/leaf.ts\",\"oid\":\"821a2f1dbb1ede19e2995c2cba74e8363b568a85ac5d5d986b67af54a17b3de8\",\"size\":41,\"availability\":\"embedded\"},\"after\":{\"path\":\"z/leaf.ts\",\"oid\":\"58ca07bc6dd2f8285b859cae125d6a5395481453423fab2a11bf7bd34ede33c1\",\"size\":60,\"availability\":\"embedded\"}}}\n"
+ },
+ "answers": [
+  {
+   "request": "GET / HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "page": "{\"schemaVersion\":3,\"moduleRoots\":[],\"execution\":{\"schemaVersion\":1,\"base\":{\"contexts\":[],\"procedures\":[],\"reachable\":[],\"bindings\":[],\"events\":[],\"messages\":[],\"gaps\":[],\"complete\":false,\"converged\":true,\"passes\":1},\"head\":{\"contexts\":[],\"procedures\":[],\"reachable\":[],\"bindings\":[],\"events\":[],\"messages\":[],\"gaps\":[],\"complete\":false,\"converged\":true,\"passes\":1}},\"title\":\"head ← base\",\"review\":{\"schemaVersion\":1,\"toolVersion\":\"0.8.0\",\"policy\":{\"rules\":[]},\"title\":\"head ← base\",\"fingerprint\":\"17469b419d0f8ab0845d322f\",\"base\":{\"label\":\"base\",\"diagnostics\":[],\"scope\":\"fixture\",\"inventory\":[],\"metrics\":{\"files\":3,\"nodes\":5,\"edges\":2,\"calls\":1,\"resolvedCalls\":1,\"elapsedMs\":250}},\"head\":{\"label\":\"head\",\"diagnostics\":[],\"scope\":\"fixture\",\"inventory\":[],\"metrics\":{\"files\":3,\"nodes\":5,\"edges\":2,\"calls\":1,\"resolvedCalls\":1,\"elapsedMs\":109}},\"nodes\":[],\"edges\":[],\"files\":[],\"findings\":[],\"unknowns\":{\"base\":[],\"head\":[]},\"sources\":{\"base\":{},\"head\":{}},\"summary\":{\"changedFiles\":2,\"formattingOnly\":0,\"changedSymbols\":1,\"addedEdges\":0,\"removedEdges\":0,\"impactedUnchanged\":1},\"limitations\":[\"Static, observed relationships — not complete runtime control or data flow.\",\"Virtual/interface dispatch resolves declared targets; callbacks, MobX reactions, worker message routing, reflection and WASM internals are not reconstructed.\",\"Impact traversal uses the union of base/head relationships, bounded to five hops; it is a review aid, not a proof of runtime effects.\",\"Export/signature changes are review prompts, not a TypeScript assignability or semantic-compatibility verdict.\",\"The analyzer includes tracked JS/TS independently of tsconfig include/exclude; compilerOptions are used for resolution. Project references are not built.\",\"External dependencies are not executed or installed. Unavailable declarations can weaken inferred signatures and call resolution.\",\"Only Git-detected file renames are canonicalized; symbol moves/renames are shown as removal plus addition.\",\"JSON/resource semantics, shader behavior, tests passing, visual acceptance, and feature completeness require separate validation.\"]},\"artifacts\":[],\"inventoryComplete\":false,\"note\":\"Synthetic fixture. Not a production repository.\",\"changeFlows\":{\"schemaVersion\":1,\"usable\":false,\"executionEntryRequired\":true,\"flows\":[],\"observations\":{\"executionEntryRequired\":true,\"callsAndOps\":{\"total\":2,\"items\":[{\"id\":\"head:call:c/main.ts:62\",\"side\":\"head\",\"ownerName\":\"main\",\"kind\":\"call\",\"text\":\"leaf(1)\",\"location\":{\"side\":\"head\",\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1},\"origin\":\"decision-ir\",\"certainty\":\"resolved\",\"bindings\":[{\"parameter\":\"x\",\"argument\":\"1\",\"value\":\"1\"}],\"inspect\":{\"kind\":\"decision-evidence\",\"id\":\"c/main.ts#function:main\",\"label\":\"leaf(1)\",\"after\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}}},{\"id\":\"base:call:c/main.ts:62\",\"side\":\"base\",\"ownerName\":\"main\",\"kind\":\"call\",\"text\":\"leaf(1)\",\"location\":{\"side\":\"base\",\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1},\"origin\":\"decision-ir\",\"certainty\":\"resolved\",\"bindings\":[{\"parameter\":\"x\",\"argument\":\"1\",\"value\":\"1\"}],\"inspect\":{\"kind\":\"decision-evidence\",\"id\":\"c/main.ts#function:main\",\"label\":\"leaf(1)\",\"before\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}}}]},\"staticObservations\":{\"total\":0,\"items\":[]},\"collaboratorSignatures\":{\"total\":0,\"items\":[]},\"nonCodeArtifacts\":{\"total\":1,\"items\":[{\"path\":\"README.md\",\"category\":\"markdown\",\"kindLabel\":\"doc\",\"status\":\"modified\",\"inspect\":{\"kind\":\"file\",\"path\":\"README.md\"}}]}}},\"workspace\":{\"lazy\":true},\"history\":{\"schemaVersion\":1,\"events\":[{\"subject\":\"a \\u003cchange\\u003e \\u0026 \\u2028\",\"files\":[]}]}}"
+  },
+  {
+   "request": "GET /api/records?fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 200,
+   "headers": {
+    "content-type": "application/x-ndjson; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "{\"f\":\"node\",\"i\":0,\"v\":{\"id\":\"README.md#file\",\"file\":\"README.md\",\"name\":\"README.md\",\"qualifiedName\":\"README.md\",\"kind\":\"file\",\"location\":{\"file\":\"README.md\",\"line\":1,\"endLine\":2,\"column\":1,\"start\":0,\"end\":13},\"fingerprint\":\"f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false,\"before\":{\"id\":\"README.md#file\",\"file\":\"README.md\",\"name\":\"README.md\",\"qualifiedName\":\"README.md\",\"kind\":\"file\",\"location\":{\"file\":\"README.md\",\"line\":1,\"endLine\":2,\"column\":1,\"start\":0,\"end\":7},\"fingerprint\":\"a35e972177595b0735e0231799361624bdff74ee9393efed07c65c8f9cad31f7\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false},\"after\":{\"id\":\"README.md#file\",\"file\":\"README.md\",\"name\":\"README.md\",\"qualifiedName\":\"README.md\",\"kind\":\"file\",\"location\":{\"file\":\"README.md\",\"line\":1,\"endLine\":2,\"column\":1,\"start\":0,\"end\":13},\"fingerprint\":\"f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false},\"status\":\"modified\",\"apiChanged\":false,\"impact\":false}}\n{\"f\":\"fileDelta\",\"i\":0,\"v\":{\"path\":\"README.md\",\"before\":{\"path\":\"README.md\",\"hash\":\"a35e972177595b0735e0231799361624bdff74ee9393efed07c65c8f9cad31f7\",\"semanticHash\":\"a35e972177595b0735e0231799361624bdff74ee9393efed07c65c8f9cad31f7\",\"lines\":2,\"exports\":{},\"test\":false,\"generated\":false},\"after\":{\"path\":\"README.md\",\"hash\":\"f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4\",\"semanticHash\":\"f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4\",\"lines\":2,\"exports\":{},\"test\":false,\"generated\":false},\"status\":\"modified\",\"formattingOnly\":false,\"changedExports\":[]}}\n{\"f\":\"inventory\",\"s\":\"base\",\"i\":0,\"v\":\"README.md\"}\n{\"f\":\"inventory\",\"s\":\"head\",\"i\":0,\"v\":\"README.md\"}\n{\"f\":\"execution.gaps\",\"s\":\"base\",\"i\":0,\"v\":{\"id\":\"entry-required|||No runtime entries established. Configure execution.entries or capture HTML module-script entries; import roots are not assumed to be Main.\",\"code\":\"entry-required\",\"detail\":\"No runtime entries established. Configure execution.entries or capture HTML module-script entries; import roots are not assumed to be Main.\"}}\n{\"f\":\"execution.gaps\",\"s\":\"head\",\"i\":0,\"v\":{\"id\":\"entry-required|||No runtime entries established. Configure execution.entries or capture HTML module-script entries; import roots are not assumed to be Main.\",\"code\":\"entry-required\",\"detail\":\"No runtime entries established. Configure execution.entries or capture HTML module-script entries; import roots are not assumed to be Main.\"}}\n{\"f\":\"artifact\",\"i\":0,\"v\":{\"path\":\"README.md\",\"category\":\"markdown\",\"status\":\"modified\",\"before\":{\"path\":\"README.md\",\"oid\":\"a35e972177595b0735e0231799361624bdff74ee9393efed07c65c8f9cad31f7\",\"size\":7,\"availability\":\"embedded\"},\"after\":{\"path\":\"README.md\",\"oid\":\"f43c3e7c023addd3e362489c49c3fa6bda2af11eef9486068de2a0fb8dec8af4\",\"size\":15,\"availability\":\"embedded\"}}}\n{\"f\":\"node\",\"i\":1,\"v\":{\"id\":\"c/main.ts#file\",\"file\":\"c/main.ts\",\"name\":\"main.ts\",\"qualifiedName\":\"c/main.ts\",\"kind\":\"file\",\"location\":{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1},\"fingerprint\":\"14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false,\"before\":{\"id\":\"c/main.ts#file\",\"file\":\"c/main.ts\",\"name\":\"main.ts\",\"qualifiedName\":\"c/main.ts\",\"kind\":\"file\",\"location\":{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1},\"fingerprint\":\"14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false},\"after\":{\"id\":\"c/main.ts#file\",\"file\":\"c/main.ts\",\"name\":\"main.ts\",\"qualifiedName\":\"c/main.ts\",\"kind\":\"file\",\"location\":{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1},\"fingerprint\":\"14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false},\"status\":\"unchanged\",\"apiChanged\":false,\"impact\":true,\"distance\":1}}\n{\"f\":\"node\",\"i\":2,\"v\":{\"id\":\"c/main.ts#function:main\",\"file\":\"c/main.ts\",\"name\":\"main\",\"qualifiedName\":\"main\",\"kind\":\"function\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"fingerprint\":\"dcc477a9240401945d57e78d3519852e4b36d0c17133a9298aa821e7df6c04f9\",\"signature\":\"() => number\",\"signatureEvidence\":[{\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"basis\":\"compiler\",\"status\":\"available\"}],\"exported\":true,\"test\":false,\"generated\":false,\"ownerId\":\"c/main.ts#file\",\"callable\":true,\"externalPackages\":[],\"before\":{\"id\":\"c/main.ts#function:main\",\"file\":\"c/main.ts\",\"name\":\"main\",\"qualifiedName\":\"main\",\"kind\":\"function\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"fingerprint\":\"dcc477a9240401945d57e78d3519852e4b36d0c17133a9298aa821e7df6c04f9\",\"signature\":\"() => number\",\"signatureEvidence\":[{\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"basis\":\"compiler\",\"status\":\"available\"}],\"exported\":true,\"test\":false,\"generated\":false,\"ownerId\":\"c/main.ts#file\",\"callable\":true,\"externalPackages\":[]},\"after\":{\"id\":\"c/main.ts#function:main\",\"file\":\"c/main.ts\",\"name\":\"main\",\"qualifiedName\":\"main\",\"kind\":\"function\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"fingerprint\":\"dcc477a9240401945d57e78d3519852e4b36d0c17133a9298aa821e7df6c04f9\",\"signature\":\"() => number\",\"signatureEvidence\":[{\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"basis\":\"compiler\",\"status\":\"available\"}],\"exported\":true,\"test\":false,\"generated\":false,\"ownerId\":\"c/main.ts#file\",\"callable\":true,\"externalPackages\":[]},\"status\":\"unchanged\",\"apiChanged\":false,\"impact\":true,\"distance\":1}}\n{\"f\":\"edge\",\"i\":0,\"v\":{\"id\":\"c/main.ts#file\\u0000import\\u0000z/leaf.ts#file\",\"source\":\"c/main.ts#file\",\"target\":\"z/leaf.ts#file\",\"kind\":\"import\",\"evidence\":[{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1,\"endColumn\":32,\"start\":0,\"end\":31}],\"certainty\":\"syntax\",\"occurrences\":[{\"location\":{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1,\"endColumn\":32,\"start\":0,\"end\":31},\"ownerId\":\"c/main.ts#file\",\"text\":\"import {leaf} from '../z/leaf';\",\"fingerprint\":\"bf8032c6f5231439805ddccd77fa86110aeb016bd8fc8f3b046efd25b573fddc\",\"route\":{\"specifier\":\"../z/leaf\",\"entryFile\":\"z/leaf.ts\",\"implementationFile\":\"z/leaf.ts\",\"via\":\"direct\"}}],\"before\":{\"id\":\"c/main.ts#file\\u0000import\\u0000z/leaf.ts#file\",\"source\":\"c/main.ts#file\",\"target\":\"z/leaf.ts#file\",\"kind\":\"import\",\"evidence\":[{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1,\"endColumn\":32,\"start\":0,\"end\":31}],\"certainty\":\"syntax\",\"occurrences\":[{\"location\":{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1,\"endColumn\":32,\"start\":0,\"end\":31},\"ownerId\":\"c/main.ts#file\",\"text\":\"import {leaf} from '../z/leaf';\",\"fingerprint\":\"bf8032c6f5231439805ddccd77fa86110aeb016bd8fc8f3b046efd25b573fddc\",\"route\":{\"specifier\":\"../z/leaf\",\"entryFile\":\"z/leaf.ts\",\"implementationFile\":\"z/leaf.ts\",\"via\":\"direct\"}}]},\"after\":{\"id\":\"c/main.ts#file\\u0000import\\u0000z/leaf.ts#file\",\"source\":\"c/main.ts#file\",\"target\":\"z/leaf.ts#file\",\"kind\":\"import\",\"evidence\":[{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1,\"endColumn\":32,\"start\":0,\"end\":31}],\"certainty\":\"syntax\",\"occurrences\":[{\"location\":{\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1,\"column\":1,\"endColumn\":32,\"start\":0,\"end\":31},\"ownerId\":\"c/main.ts#file\",\"text\":\"import {leaf} from '../z/leaf';\",\"fingerprint\":\"bf8032c6f5231439805ddccd77fa86110aeb016bd8fc8f3b046efd25b573fddc\",\"route\":{\"specifier\":\"../z/leaf\",\"entryFile\":\"z/leaf.ts\",\"implementationFile\":\"z/leaf.ts\",\"via\":\"direct\"}}]},\"status\":\"unchanged\",\"changes\":{\"topology\":\"retained\",\"usage\":false,\"route\":false,\"contract\":false,\"context\":false,\"beforeSites\":1,\"afterSites\":1}}}\n{\"f\":\"edge\",\"i\":1,\"v\":{\"id\":\"c/main.ts#function:main\\u0000call\\u0000z/leaf.ts#function:leaf\",\"source\":\"c/main.ts#function:main\",\"target\":\"z/leaf.ts#function:leaf\",\"kind\":\"call\",\"evidence\":[{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}],\"certainty\":\"compiler\",\"occurrences\":[{\"location\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70},\"ownerId\":\"c/main.ts#function:main\",\"text\":\"leaf(1)\",\"fingerprint\":\"f5a20950e376f04e84b03c49085c8c31e77049000d8b7ac897cbfeb0f5b36064\",\"route\":{\"specifier\":\"../z/leaf\",\"entryFile\":\"z/leaf.ts\",\"implementationFile\":\"z/leaf.ts\",\"via\":\"direct\"}}],\"before\":{\"id\":\"c/main.ts#function:main\\u0000call\\u0000z/leaf.ts#function:leaf\",\"source\":\"c/main.ts#function:main\",\"target\":\"z/leaf.ts#function:leaf\",\"kind\":\"call\",\"evidence\":[{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}],\"certainty\":\"compiler\",\"occurrences\":[{\"location\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70},\"ownerId\":\"c/main.ts#function:main\",\"text\":\"leaf(1)\",\"fingerprint\":\"f5a20950e376f04e84b03c49085c8c31e77049000d8b7ac897cbfeb0f5b36064\",\"route\":{\"specifier\":\"../z/leaf\",\"entryFile\":\"z/leaf.ts\",\"implementationFile\":\"z/leaf.ts\",\"via\":\"direct\"}}]},\"after\":{\"id\":\"c/main.ts#function:main\\u0000call\\u0000z/leaf.ts#function:leaf\",\"source\":\"c/main.ts#function:main\",\"target\":\"z/leaf.ts#function:leaf\",\"kind\":\"call\",\"evidence\":[{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}],\"certainty\":\"compiler\",\"occurrences\":[{\"location\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70},\"ownerId\":\"c/main.ts#function:main\",\"text\":\"leaf(1)\",\"fingerprint\":\"f5a20950e376f04e84b03c49085c8c31e77049000d8b7ac897cbfeb0f5b36064\",\"route\":{\"specifier\":\"../z/leaf\",\"entryFile\":\"z/leaf.ts\",\"implementationFile\":\"z/leaf.ts\",\"via\":\"direct\"}}]},\"status\":\"unchanged\",\"changes\":{\"topology\":\"retained\",\"usage\":false,\"route\":false,\"contract\":false,\"context\":false,\"beforeSites\":1,\"afterSites\":1}}}\n{\"f\":\"fileDelta\",\"i\":1,\"v\":{\"path\":\"c/main.ts\",\"before\":{\"path\":\"c/main.ts\",\"hash\":\"727349aeaae655cbce2ba45797b3041d89ae72fc5bc70eef07e5871ddbd061ed\",\"semanticHash\":\"14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490\",\"lines\":1,\"exports\":{\"main\":\"() => number\"},\"test\":false,\"generated\":false},\"after\":{\"path\":\"c/main.ts\",\"hash\":\"727349aeaae655cbce2ba45797b3041d89ae72fc5bc70eef07e5871ddbd061ed\",\"semanticHash\":\"14e7b59bd6a975cb602c1e847904be69c6947cd1ad1391196a3219a019633490\",\"lines\":1,\"exports\":{\"main\":\"() => number\"},\"test\":false,\"generated\":false},\"status\":\"unchanged\",\"formattingOnly\":false,\"changedExports\":[]}}\n{\"f\":\"inventory\",\"s\":\"base\",\"i\":1,\"v\":\"c/main.ts\"}\n{\"f\":\"inventory\",\"s\":\"head\",\"i\":1,\"v\":\"c/main.ts\"}\n{\"f\":\"execution.procedures\",\"s\":\"base\",\"i\":0,\"v\":{\"id\":\"c/main.ts#file\",\"name\":\"c/main.ts\",\"file\":\"c/main.ts\",\"kind\":\"module\",\"location\":{\"file\":\"c/main.ts\",\"start\":0,\"end\":71,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":72}}}\n{\"f\":\"execution.procedures\",\"s\":\"base\",\"i\":1,\"v\":{\"id\":\"c/main.ts#function:main\",\"symbolId\":\"c/main.ts#function:main\",\"name\":\"main\",\"file\":\"c/main.ts\",\"kind\":\"callable\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72}}}\n{\"f\":\"execution.procedures\",\"s\":\"head\",\"i\":0,\"v\":{\"id\":\"c/main.ts#file\",\"name\":\"c/main.ts\",\"file\":\"c/main.ts\",\"kind\":\"module\",\"location\":{\"file\":\"c/main.ts\",\"start\":0,\"end\":71,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":72}}}\n{\"f\":\"execution.procedures\",\"s\":\"head\",\"i\":1,\"v\":{\"id\":\"c/main.ts#function:main\",\"symbolId\":\"c/main.ts#function:main\",\"name\":\"main\",\"file\":\"c/main.ts\",\"kind\":\"callable\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72}}}\n{\"f\":\"artifact\",\"i\":1,\"v\":{\"path\":\"c/main.ts\",\"category\":\"code\",\"status\":\"unchanged\",\"before\":{\"path\":\"c/main.ts\",\"oid\":\"727349aeaae655cbce2ba45797b3041d89ae72fc5bc70eef07e5871ddbd061ed\",\"size\":71,\"availability\":\"embedded\"},\"after\":{\"path\":\"c/main.ts\",\"oid\":\"727349aeaae655cbce2ba45797b3041d89ae72fc5bc70eef07e5871ddbd061ed\",\"size\":71,\"availability\":\"embedded\"}}}\n{\"f\":\"node\",\"i\":3,\"v\":{\"id\":\"z/leaf.ts#file\",\"file\":\"z/leaf.ts\",\"name\":\"leaf.ts\",\"qualifiedName\":\"z/leaf.ts\",\"kind\":\"file\",\"location\":{\"file\":\"z/leaf.ts\",\"line\":1,\"endLine\":1,\"column\":1},\"fingerprint\":\"d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false,\"before\":{\"id\":\"z/leaf.ts#file\",\"file\":\"z/leaf.ts\",\"name\":\"leaf.ts\",\"qualifiedName\":\"z/leaf.ts\",\"kind\":\"file\",\"location\":{\"file\":\"z/leaf.ts\",\"line\":1,\"endLine\":1,\"column\":1},\"fingerprint\":\"783ce29b6783d68b22b7c36ab3b30aa8149dd06cbba7815ebb3cf6ea65b9f021\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false},\"after\":{\"id\":\"z/leaf.ts#file\",\"file\":\"z/leaf.ts\",\"name\":\"leaf.ts\",\"qualifiedName\":\"z/leaf.ts\",\"kind\":\"file\",\"location\":{\"file\":\"z/leaf.ts\",\"line\":1,\"endLine\":1,\"column\":1},\"fingerprint\":\"d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false},\"status\":\"modified\",\"apiChanged\":false,\"impact\":false}}\n{\"f\":\"node\",\"i\":4,\"v\":{\"id\":\"z/leaf.ts#function:leaf\",\"file\":\"z/leaf.ts\",\"name\":\"leaf\",\"qualifiedName\":\"leaf\",\"kind\":\"function\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":60,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":61},\"fingerprint\":\"d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783\",\"signature\":\"(x: number) => number\",\"signatureEvidence\":[{\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":60,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":61},\"basis\":\"compiler\",\"status\":\"available\"}],\"exported\":true,\"test\":false,\"generated\":false,\"ownerId\":\"z/leaf.ts#file\",\"callable\":true,\"externalPackages\":[],\"before\":{\"id\":\"z/leaf.ts#function:leaf\",\"file\":\"z/leaf.ts\",\"name\":\"leaf\",\"qualifiedName\":\"leaf\",\"kind\":\"function\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":41,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":42},\"fingerprint\":\"783ce29b6783d68b22b7c36ab3b30aa8149dd06cbba7815ebb3cf6ea65b9f021\",\"signature\":\"(x: number) => number\",\"signatureEvidence\":[{\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":41,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":42},\"basis\":\"compiler\",\"status\":\"available\"}],\"exported\":true,\"test\":false,\"generated\":false,\"ownerId\":\"z/leaf.ts#file\",\"callable\":true,\"externalPackages\":[]},\"after\":{\"id\":\"z/leaf.ts#function:leaf\",\"file\":\"z/leaf.ts\",\"name\":\"leaf\",\"qualifiedName\":\"leaf\",\"kind\":\"function\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":60,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":61},\"fingerprint\":\"d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783\",\"signature\":\"(x: number) => number\",\"signatureEvidence\":[{\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":60,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":61},\"basis\":\"compiler\",\"status\":\"available\"}],\"exported\":true,\"test\":false,\"generated\":false,\"ownerId\":\"z/leaf.ts#file\",\"callable\":true,\"externalPackages\":[]},\"status\":\"modified\",\"apiChanged\":false,\"impact\":false}}\n{\"f\":\"fileDelta\",\"i\":2,\"v\":{\"path\":\"z/leaf.ts\",\"before\":{\"path\":\"z/leaf.ts\",\"hash\":\"821a2f1dbb1ede19e2995c2cba74e8363b568a85ac5d5d986b67af54a17b3de8\",\"semanticHash\":\"783ce29b6783d68b22b7c36ab3b30aa8149dd06cbba7815ebb3cf6ea65b9f021\",\"lines\":1,\"exports\":{\"leaf\":\"(x: number) => number\"},\"test\":false,\"generated\":false},\"after\":{\"path\":\"z/leaf.ts\",\"hash\":\"58ca07bc6dd2f8285b859cae125d6a5395481453423fab2a11bf7bd34ede33c1\",\"semanticHash\":\"d30baa7cf61e5934a92cc3376088dd2600f832580d913a4dc1f7b24db1ff0783\",\"lines\":1,\"exports\":{\"leaf\":\"(x: number) => number\"},\"test\":false,\"generated\":false},\"status\":\"modified\",\"formattingOnly\":false,\"changedExports\":[]}}\n{\"f\":\"inventory\",\"s\":\"base\",\"i\":2,\"v\":\"z/leaf.ts\"}\n{\"f\":\"inventory\",\"s\":\"head\",\"i\":2,\"v\":\"z/leaf.ts\"}\n{\"f\":\"execution.procedures\",\"s\":\"base\",\"i\":2,\"v\":{\"id\":\"z/leaf.ts#file\",\"name\":\"z/leaf.ts\",\"file\":\"z/leaf.ts\",\"kind\":\"module\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":41,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":42}}}\n{\"f\":\"execution.procedures\",\"s\":\"base\",\"i\":3,\"v\":{\"id\":\"z/leaf.ts#function:leaf\",\"symbolId\":\"z/leaf.ts#function:leaf\",\"name\":\"leaf\",\"file\":\"z/leaf.ts\",\"kind\":\"callable\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":41,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":42}}}\n{\"f\":\"execution.procedures\",\"s\":\"head\",\"i\":2,\"v\":{\"id\":\"z/leaf.ts#file\",\"name\":\"z/leaf.ts\",\"file\":\"z/leaf.ts\",\"kind\":\"module\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":60,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":61}}}\n{\"f\":\"execution.procedures\",\"s\":\"head\",\"i\":3,\"v\":{\"id\":\"z/leaf.ts#function:leaf\",\"symbolId\":\"z/leaf.ts#function:leaf\",\"name\":\"leaf\",\"file\":\"z/leaf.ts\",\"kind\":\"callable\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":60,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":61}}}\n{\"f\":\"artifact\",\"i\":2,\"v\":{\"path\":\"z/leaf.ts\",\"category\":\"code\",\"status\":\"modified\",\"before\":{\"path\":\"z/leaf.ts\",\"oid\":\"821a2f1dbb1ede19e2995c2cba74e8363b568a85ac5d5d986b67af54a17b3de8\",\"size\":41,\"availability\":\"embedded\"},\"after\":{\"path\":\"z/leaf.ts\",\"oid\":\"58ca07bc6dd2f8285b859cae125d6a5395481453423fab2a11bf7bd34ede33c1\",\"size\":60,\"availability\":\"embedded\"}}}\n"
+  },
+  {
+   "request": "GET /api/source?side=head&file=README.md&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "{\"text\":\"# Head <&>  \\n\"}"
+  },
+  {
+   "request": "GET /api/flow?id=z%2Fleaf.ts%23function%3Aleaf&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "{\"schemaVersion\":1,\"base\":{\"functions\":{\"z/leaf.ts#function:leaf\":{\"id\":\"z/leaf.ts#function:leaf\",\"name\":\"leaf\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":41,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":42},\"inputs\":[{\"origin\":\"parameter\",\"key\":\"0\",\"name\":\"x\",\"position\":0,\"path\":[],\"type\":\"number\",\"optional\":false,\"rest\":false,\"location\":{\"file\":\"z/leaf.ts\",\"start\":21,\"end\":29,\"line\":1,\"column\":22,\"endLine\":1,\"endColumn\":30}}],\"gates\":[],\"operations\":[{\"kind\":\"return\",\"label\":\"Return x\",\"text\":\"return x;\",\"displayText\":\"return x;\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":31,\"end\":40,\"line\":1,\"column\":32,\"endLine\":1,\"endColumn\":41},\"guards\":[],\"region\":[],\"lexicalRegionId\":\"\",\"refs\":[\"0\"],\"callbacks\":[],\"terminal\":\"return\",\"id\":\"o0\"}],\"limits\":[]},\"c/main.ts#function:main\":{\"id\":\"c/main.ts#function:main\",\"name\":\"main\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"inputs\":[],\"gates\":[],\"operations\":[],\"limits\":[]}},\"calls\":[{\"id\":\"c/main.ts:62\",\"ownerId\":\"c/main.ts#function:main\",\"targetId\":\"z/leaf.ts#function:leaf\",\"location\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70},\"text\":\"leaf(1)\",\"args\":[{\"text\":\"1\",\"refs\":[],\"location\":{\"file\":\"c/main.ts\",\"start\":67,\"end\":68,\"line\":1,\"column\":68,\"endLine\":1,\"endColumn\":69},\"kind\":\"literal\",\"value\":1}],\"deferred\":false}]},\"head\":{\"functions\":{\"z/leaf.ts#function:leaf\":{\"id\":\"z/leaf.ts#function:leaf\",\"name\":\"leaf\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":0,\"end\":60,\"line\":1,\"column\":1,\"endLine\":1,\"endColumn\":61},\"inputs\":[{\"origin\":\"parameter\",\"key\":\"0\",\"name\":\"x\",\"position\":0,\"path\":[],\"type\":\"number\",\"optional\":false,\"rest\":false,\"location\":{\"file\":\"z/leaf.ts\",\"start\":21,\"end\":29,\"line\":1,\"column\":22,\"endLine\":1,\"endColumn\":30}}],\"gates\":[{\"id\":\"g0\",\"kind\":\"if\",\"purpose\":\"operations\",\"condition\":{\"text\":\"x<1\",\"refs\":[\"0\"],\"location\":{\"file\":\"z/leaf.ts\",\"start\":34,\"end\":37,\"line\":1,\"column\":35,\"endLine\":1,\"endColumn\":38},\"kind\":\"binary\",\"op\":\"<\",\"operands\":[{\"text\":\"x\",\"refs\":[\"0\"],\"location\":{\"file\":\"z/leaf.ts\",\"start\":34,\"end\":35,\"line\":1,\"column\":35,\"endLine\":1,\"endColumn\":36},\"kind\":\"input\",\"parameter\":0,\"path\":[],\"optionalAccess\":false},{\"text\":\"1\",\"refs\":[],\"location\":{\"file\":\"z/leaf.ts\",\"start\":36,\"end\":37,\"line\":1,\"column\":37,\"endLine\":1,\"endColumn\":38},\"kind\":\"literal\",\"value\":1}]},\"location\":{\"file\":\"z/leaf.ts\",\"start\":34,\"end\":37,\"line\":1,\"column\":35,\"endLine\":1,\"endColumn\":38},\"statement\":{\"file\":\"z/leaf.ts\",\"start\":31,\"end\":47,\"line\":1,\"column\":32,\"endLine\":1,\"endColumn\":48},\"parents\":[],\"region\":[],\"lexicalRegionId\":\"\"}],\"operations\":[{\"kind\":\"return\",\"label\":\"Return 0\",\"text\":\"return 0;\",\"displayText\":\"return 0;\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":38,\"end\":47,\"line\":1,\"column\":39,\"endLine\":1,\"endColumn\":48},\"guards\":[{\"id\":\"g0\",\"arm\":\"true\",\"origin\":\"branch\"}],\"region\":[],\"lexicalRegionId\":\"\",\"refs\":[],\"callbacks\":[],\"terminal\":\"return\",\"id\":\"o0\"},{\"kind\":\"return\",\"label\":\"Return x+1\",\"text\":\"return x+1;\",\"displayText\":\"return x+1;\",\"location\":{\"file\":\"z/leaf.ts\",\"start\":48,\"end\":59,\"line\":1,\"column\":49,\"endLine\":1,\"endColumn\":60},\"guards\":[{\"id\":\"g0\",\"arm\":\"false\",\"origin\":\"continuation\"}],\"region\":[],\"lexicalRegionId\":\"\",\"refs\":[\"0\"],\"callbacks\":[],\"terminal\":\"return\",\"id\":\"o1\"}],\"limits\":[]},\"c/main.ts#function:main\":{\"id\":\"c/main.ts#function:main\",\"name\":\"main\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"inputs\":[],\"gates\":[],\"operations\":[],\"limits\":[]}},\"calls\":[{\"id\":\"c/main.ts:62\",\"ownerId\":\"c/main.ts#function:main\",\"targetId\":\"z/leaf.ts#function:leaf\",\"location\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70},\"text\":\"leaf(1)\",\"args\":[{\"text\":\"1\",\"refs\":[],\"location\":{\"file\":\"c/main.ts\",\"start\":67,\"end\":68,\"line\":1,\"column\":68,\"endLine\":1,\"endColumn\":69},\"kind\":\"literal\",\"value\":1}],\"deferred\":false}]}}"
+  },
+  {
+   "request": "GET /arbitrary.txt HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Not found"
+  },
+  {
+   "request": "HEAD / HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": ""
+  },
+  {
+   "request": "HEAD /api/records?fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 200,
+   "headers": {
+    "content-type": "application/x-ndjson; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": ""
+  },
+  {
+   "request": "HEAD /api/source?side=head&file=README.md&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": ""
+  },
+  {
+   "request": "HEAD /api/flow?id=z%2Fleaf.ts%23function%3Aleaf&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": ""
+  },
+  {
+   "request": "HEAD /arbitrary.txt HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": ""
+  },
+  {
+   "request": "GET /? HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "page": "{\"schemaVersion\":3,\"moduleRoots\":[],\"execution\":{\"schemaVersion\":1,\"base\":{\"contexts\":[],\"procedures\":[],\"reachable\":[],\"bindings\":[],\"events\":[],\"messages\":[],\"gaps\":[],\"complete\":false,\"converged\":true,\"passes\":1},\"head\":{\"contexts\":[],\"procedures\":[],\"reachable\":[],\"bindings\":[],\"events\":[],\"messages\":[],\"gaps\":[],\"complete\":false,\"converged\":true,\"passes\":1}},\"title\":\"head ← base\",\"review\":{\"schemaVersion\":1,\"toolVersion\":\"0.8.0\",\"policy\":{\"rules\":[]},\"title\":\"head ← base\",\"fingerprint\":\"17469b419d0f8ab0845d322f\",\"base\":{\"label\":\"base\",\"diagnostics\":[],\"scope\":\"fixture\",\"inventory\":[],\"metrics\":{\"files\":3,\"nodes\":5,\"edges\":2,\"calls\":1,\"resolvedCalls\":1,\"elapsedMs\":250}},\"head\":{\"label\":\"head\",\"diagnostics\":[],\"scope\":\"fixture\",\"inventory\":[],\"metrics\":{\"files\":3,\"nodes\":5,\"edges\":2,\"calls\":1,\"resolvedCalls\":1,\"elapsedMs\":109}},\"nodes\":[],\"edges\":[],\"files\":[],\"findings\":[],\"unknowns\":{\"base\":[],\"head\":[]},\"sources\":{\"base\":{},\"head\":{}},\"summary\":{\"changedFiles\":2,\"formattingOnly\":0,\"changedSymbols\":1,\"addedEdges\":0,\"removedEdges\":0,\"impactedUnchanged\":1},\"limitations\":[\"Static, observed relationships — not complete runtime control or data flow.\",\"Virtual/interface dispatch resolves declared targets; callbacks, MobX reactions, worker message routing, reflection and WASM internals are not reconstructed.\",\"Impact traversal uses the union of base/head relationships, bounded to five hops; it is a review aid, not a proof of runtime effects.\",\"Export/signature changes are review prompts, not a TypeScript assignability or semantic-compatibility verdict.\",\"The analyzer includes tracked JS/TS independently of tsconfig include/exclude; compilerOptions are used for resolution. Project references are not built.\",\"External dependencies are not executed or installed. Unavailable declarations can weaken inferred signatures and call resolution.\",\"Only Git-detected file renames are canonicalized; symbol moves/renames are shown as removal plus addition.\",\"JSON/resource semantics, shader behavior, tests passing, visual acceptance, and feature completeness require separate validation.\"]},\"artifacts\":[],\"inventoryComplete\":false,\"note\":\"Synthetic fixture. Not a production repository.\",\"changeFlows\":{\"schemaVersion\":1,\"usable\":false,\"executionEntryRequired\":true,\"flows\":[],\"observations\":{\"executionEntryRequired\":true,\"callsAndOps\":{\"total\":2,\"items\":[{\"id\":\"head:call:c/main.ts:62\",\"side\":\"head\",\"ownerName\":\"main\",\"kind\":\"call\",\"text\":\"leaf(1)\",\"location\":{\"side\":\"head\",\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1},\"origin\":\"decision-ir\",\"certainty\":\"resolved\",\"bindings\":[{\"parameter\":\"x\",\"argument\":\"1\",\"value\":\"1\"}],\"inspect\":{\"kind\":\"decision-evidence\",\"id\":\"c/main.ts#function:main\",\"label\":\"leaf(1)\",\"after\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}}},{\"id\":\"base:call:c/main.ts:62\",\"side\":\"base\",\"ownerName\":\"main\",\"kind\":\"call\",\"text\":\"leaf(1)\",\"location\":{\"side\":\"base\",\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1},\"origin\":\"decision-ir\",\"certainty\":\"resolved\",\"bindings\":[{\"parameter\":\"x\",\"argument\":\"1\",\"value\":\"1\"}],\"inspect\":{\"kind\":\"decision-evidence\",\"id\":\"c/main.ts#function:main\",\"label\":\"leaf(1)\",\"before\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}}}]},\"staticObservations\":{\"total\":0,\"items\":[]},\"collaboratorSignatures\":{\"total\":0,\"items\":[]},\"nonCodeArtifacts\":{\"total\":1,\"items\":[{\"path\":\"README.md\",\"category\":\"markdown\",\"kindLabel\":\"doc\",\"status\":\"modified\",\"inspect\":{\"kind\":\"file\",\"path\":\"README.md\"}}]}}},\"workspace\":{\"lazy\":true},\"history\":{\"schemaVersion\":1,\"events\":[{\"subject\":\"a \\u003cchange\\u003e \\u0026 \\u2028\",\"files\":[]}]}}"
+  },
+  {
+   "request": "GET /?x=1 HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Not found"
+  },
+  {
+   "request": "GET /a/../ HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "page": "{\"schemaVersion\":3,\"moduleRoots\":[],\"execution\":{\"schemaVersion\":1,\"base\":{\"contexts\":[],\"procedures\":[],\"reachable\":[],\"bindings\":[],\"events\":[],\"messages\":[],\"gaps\":[],\"complete\":false,\"converged\":true,\"passes\":1},\"head\":{\"contexts\":[],\"procedures\":[],\"reachable\":[],\"bindings\":[],\"events\":[],\"messages\":[],\"gaps\":[],\"complete\":false,\"converged\":true,\"passes\":1}},\"title\":\"head ← base\",\"review\":{\"schemaVersion\":1,\"toolVersion\":\"0.8.0\",\"policy\":{\"rules\":[]},\"title\":\"head ← base\",\"fingerprint\":\"17469b419d0f8ab0845d322f\",\"base\":{\"label\":\"base\",\"diagnostics\":[],\"scope\":\"fixture\",\"inventory\":[],\"metrics\":{\"files\":3,\"nodes\":5,\"edges\":2,\"calls\":1,\"resolvedCalls\":1,\"elapsedMs\":250}},\"head\":{\"label\":\"head\",\"diagnostics\":[],\"scope\":\"fixture\",\"inventory\":[],\"metrics\":{\"files\":3,\"nodes\":5,\"edges\":2,\"calls\":1,\"resolvedCalls\":1,\"elapsedMs\":109}},\"nodes\":[],\"edges\":[],\"files\":[],\"findings\":[],\"unknowns\":{\"base\":[],\"head\":[]},\"sources\":{\"base\":{},\"head\":{}},\"summary\":{\"changedFiles\":2,\"formattingOnly\":0,\"changedSymbols\":1,\"addedEdges\":0,\"removedEdges\":0,\"impactedUnchanged\":1},\"limitations\":[\"Static, observed relationships — not complete runtime control or data flow.\",\"Virtual/interface dispatch resolves declared targets; callbacks, MobX reactions, worker message routing, reflection and WASM internals are not reconstructed.\",\"Impact traversal uses the union of base/head relationships, bounded to five hops; it is a review aid, not a proof of runtime effects.\",\"Export/signature changes are review prompts, not a TypeScript assignability or semantic-compatibility verdict.\",\"The analyzer includes tracked JS/TS independently of tsconfig include/exclude; compilerOptions are used for resolution. Project references are not built.\",\"External dependencies are not executed or installed. Unavailable declarations can weaken inferred signatures and call resolution.\",\"Only Git-detected file renames are canonicalized; symbol moves/renames are shown as removal plus addition.\",\"JSON/resource semantics, shader behavior, tests passing, visual acceptance, and feature completeness require separate validation.\"]},\"artifacts\":[],\"inventoryComplete\":false,\"note\":\"Synthetic fixture. Not a production repository.\",\"changeFlows\":{\"schemaVersion\":1,\"usable\":false,\"executionEntryRequired\":true,\"flows\":[],\"observations\":{\"executionEntryRequired\":true,\"callsAndOps\":{\"total\":2,\"items\":[{\"id\":\"head:call:c/main.ts:62\",\"side\":\"head\",\"ownerName\":\"main\",\"kind\":\"call\",\"text\":\"leaf(1)\",\"location\":{\"side\":\"head\",\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1},\"origin\":\"decision-ir\",\"certainty\":\"resolved\",\"bindings\":[{\"parameter\":\"x\",\"argument\":\"1\",\"value\":\"1\"}],\"inspect\":{\"kind\":\"decision-evidence\",\"id\":\"c/main.ts#function:main\",\"label\":\"leaf(1)\",\"after\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}}},{\"id\":\"base:call:c/main.ts:62\",\"side\":\"base\",\"ownerName\":\"main\",\"kind\":\"call\",\"text\":\"leaf(1)\",\"location\":{\"side\":\"base\",\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1},\"origin\":\"decision-ir\",\"certainty\":\"resolved\",\"bindings\":[{\"parameter\":\"x\",\"argument\":\"1\",\"value\":\"1\"}],\"inspect\":{\"kind\":\"decision-evidence\",\"id\":\"c/main.ts#function:main\",\"label\":\"leaf(1)\",\"before\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}}}]},\"staticObservations\":{\"total\":0,\"items\":[]},\"collaboratorSignatures\":{\"total\":0,\"items\":[]},\"nonCodeArtifacts\":{\"total\":1,\"items\":[{\"path\":\"README.md\",\"category\":\"markdown\",\"kindLabel\":\"doc\",\"status\":\"modified\",\"inspect\":{\"kind\":\"file\",\"path\":\"README.md\"}}]}}},\"workspace\":{\"lazy\":true},\"history\":{\"schemaVersion\":1,\"events\":[{\"subject\":\"a \\u003cchange\\u003e \\u0026 \\u2028\",\"files\":[]}]}}"
+  },
+  {
+   "request": "GET //other/ HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "page": "{\"schemaVersion\":3,\"moduleRoots\":[],\"execution\":{\"schemaVersion\":1,\"base\":{\"contexts\":[],\"procedures\":[],\"reachable\":[],\"bindings\":[],\"events\":[],\"messages\":[],\"gaps\":[],\"complete\":false,\"converged\":true,\"passes\":1},\"head\":{\"contexts\":[],\"procedures\":[],\"reachable\":[],\"bindings\":[],\"events\":[],\"messages\":[],\"gaps\":[],\"complete\":false,\"converged\":true,\"passes\":1}},\"title\":\"head ← base\",\"review\":{\"schemaVersion\":1,\"toolVersion\":\"0.8.0\",\"policy\":{\"rules\":[]},\"title\":\"head ← base\",\"fingerprint\":\"17469b419d0f8ab0845d322f\",\"base\":{\"label\":\"base\",\"diagnostics\":[],\"scope\":\"fixture\",\"inventory\":[],\"metrics\":{\"files\":3,\"nodes\":5,\"edges\":2,\"calls\":1,\"resolvedCalls\":1,\"elapsedMs\":250}},\"head\":{\"label\":\"head\",\"diagnostics\":[],\"scope\":\"fixture\",\"inventory\":[],\"metrics\":{\"files\":3,\"nodes\":5,\"edges\":2,\"calls\":1,\"resolvedCalls\":1,\"elapsedMs\":109}},\"nodes\":[],\"edges\":[],\"files\":[],\"findings\":[],\"unknowns\":{\"base\":[],\"head\":[]},\"sources\":{\"base\":{},\"head\":{}},\"summary\":{\"changedFiles\":2,\"formattingOnly\":0,\"changedSymbols\":1,\"addedEdges\":0,\"removedEdges\":0,\"impactedUnchanged\":1},\"limitations\":[\"Static, observed relationships — not complete runtime control or data flow.\",\"Virtual/interface dispatch resolves declared targets; callbacks, MobX reactions, worker message routing, reflection and WASM internals are not reconstructed.\",\"Impact traversal uses the union of base/head relationships, bounded to five hops; it is a review aid, not a proof of runtime effects.\",\"Export/signature changes are review prompts, not a TypeScript assignability or semantic-compatibility verdict.\",\"The analyzer includes tracked JS/TS independently of tsconfig include/exclude; compilerOptions are used for resolution. Project references are not built.\",\"External dependencies are not executed or installed. Unavailable declarations can weaken inferred signatures and call resolution.\",\"Only Git-detected file renames are canonicalized; symbol moves/renames are shown as removal plus addition.\",\"JSON/resource semantics, shader behavior, tests passing, visual acceptance, and feature completeness require separate validation.\"]},\"artifacts\":[],\"inventoryComplete\":false,\"note\":\"Synthetic fixture. Not a production repository.\",\"changeFlows\":{\"schemaVersion\":1,\"usable\":false,\"executionEntryRequired\":true,\"flows\":[],\"observations\":{\"executionEntryRequired\":true,\"callsAndOps\":{\"total\":2,\"items\":[{\"id\":\"head:call:c/main.ts:62\",\"side\":\"head\",\"ownerName\":\"main\",\"kind\":\"call\",\"text\":\"leaf(1)\",\"location\":{\"side\":\"head\",\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1},\"origin\":\"decision-ir\",\"certainty\":\"resolved\",\"bindings\":[{\"parameter\":\"x\",\"argument\":\"1\",\"value\":\"1\"}],\"inspect\":{\"kind\":\"decision-evidence\",\"id\":\"c/main.ts#function:main\",\"label\":\"leaf(1)\",\"after\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}}},{\"id\":\"base:call:c/main.ts:62\",\"side\":\"base\",\"ownerName\":\"main\",\"kind\":\"call\",\"text\":\"leaf(1)\",\"location\":{\"side\":\"base\",\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1},\"origin\":\"decision-ir\",\"certainty\":\"resolved\",\"bindings\":[{\"parameter\":\"x\",\"argument\":\"1\",\"value\":\"1\"}],\"inspect\":{\"kind\":\"decision-evidence\",\"id\":\"c/main.ts#function:main\",\"label\":\"leaf(1)\",\"before\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}}}]},\"staticObservations\":{\"total\":0,\"items\":[]},\"collaboratorSignatures\":{\"total\":0,\"items\":[]},\"nonCodeArtifacts\":{\"total\":1,\"items\":[{\"path\":\"README.md\",\"category\":\"markdown\",\"kindLabel\":\"doc\",\"status\":\"modified\",\"inspect\":{\"kind\":\"file\",\"path\":\"README.md\"}}]}}},\"workspace\":{\"lazy\":true},\"history\":{\"schemaVersion\":1,\"events\":[{\"subject\":\"a \\u003cchange\\u003e \\u0026 \\u2028\",\"files\":[]}]}}"
+  },
+  {
+   "request": "GET // HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 400,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Malformed URL"
+  },
+  {
+   "request": "GET //other:99999/ HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 400,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Malformed URL"
+  },
+  {
+   "request": "GET * HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Not found"
+  },
+  {
+   "request": "GET /api/flow?id=c%2Fmain.ts%23function%3Amain&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "{\"schemaVersion\":1,\"base\":{\"functions\":{\"c/main.ts#function:main\":{\"id\":\"c/main.ts#function:main\",\"name\":\"main\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"inputs\":[],\"gates\":[],\"operations\":[{\"kind\":\"call\",\"label\":\"Return leaf(…)\",\"text\":\"return leaf(1);\",\"displayText\":\"return leaf(1);\",\"location\":{\"file\":\"c/main.ts\",\"start\":55,\"end\":70,\"line\":1,\"column\":56,\"endLine\":1,\"endColumn\":71},\"guards\":[],\"region\":[],\"lexicalRegionId\":\"\",\"refs\":[],\"targetId\":\"z/leaf.ts#function:leaf\",\"callbacks\":[],\"terminal\":\"return\",\"id\":\"o0\"}],\"limits\":[]}},\"calls\":[]},\"head\":{\"functions\":{\"c/main.ts#function:main\":{\"id\":\"c/main.ts#function:main\",\"name\":\"main\",\"location\":{\"file\":\"c/main.ts\",\"start\":32,\"end\":71,\"line\":1,\"column\":33,\"endLine\":1,\"endColumn\":72},\"inputs\":[],\"gates\":[],\"operations\":[{\"kind\":\"call\",\"label\":\"Return leaf(…)\",\"text\":\"return leaf(1);\",\"displayText\":\"return leaf(1);\",\"location\":{\"file\":\"c/main.ts\",\"start\":55,\"end\":70,\"line\":1,\"column\":56,\"endLine\":1,\"endColumn\":71},\"guards\":[],\"region\":[],\"lexicalRegionId\":\"\",\"refs\":[],\"targetId\":\"z/leaf.ts#function:leaf\",\"callbacks\":[],\"terminal\":\"return\",\"id\":\"o0\"}],\"limits\":[]}},\"calls\":[]}}"
+  },
+  {
+   "request": "GET /api/source?side=base&file=z%2Fleaf.ts&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 200,
+   "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "{\"text\":\"export function leaf(x:number){return x;}\"}"
+  },
+  {
+   "request": "GET /api/source?side=head&file=..%2F..%2Fetc%2Fpasswd&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Source not captured"
+  },
+  {
+   "request": "GET /api/source?side=other&file=README.md&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 400,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Invalid source selection"
+  },
+  {
+   "request": "GET /api/source?side=head&file=&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 400,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Invalid source selection"
+  },
+  {
+   "request": "GET /api/flow?id=unknown&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Unknown declaration"
+  },
+  {
+   "request": "GET /api/flow?id=%zz&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Unknown declaration"
+  },
+  {
+   "request": "GET /api/flow?id=%E0%A4&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Unknown declaration"
+  },
+  {
+   "request": "GET /api/flow?fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Unknown declaration"
+  },
+  {
+   "request": "GET /api/nothing?fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Not found"
+  },
+  {
+   "request": "GET /api/records?fingerprint=stale HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 409,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Comparison changed; reload the workspace"
+  },
+  {
+   "request": "GET /api/records HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 409,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Comparison changed; reload the workspace"
+  },
+  {
+   "request": "GET /api/records?fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: stale\r\nConnection: close\r\n\r\n",
+   "status": 409,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Comparison changed; reload the workspace"
+  },
+  {
+   "request": "GET / HTTP/1.1\r\nHost: 127.0.0.1:1\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 403,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Invalid local Host"
+  },
+  {
+   "request": "POST / HTTP/1.1\r\nHost: attacker.example\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 403,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Invalid local Host"
+  },
+  {
+   "request": "GET / HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nOrigin: http://{host}\r\nConnection: close\r\n\r\n",
+   "status": 200,
+   "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "page": "{\"schemaVersion\":3,\"moduleRoots\":[],\"execution\":{\"schemaVersion\":1,\"base\":{\"contexts\":[],\"procedures\":[],\"reachable\":[],\"bindings\":[],\"events\":[],\"messages\":[],\"gaps\":[],\"complete\":false,\"converged\":true,\"passes\":1},\"head\":{\"contexts\":[],\"procedures\":[],\"reachable\":[],\"bindings\":[],\"events\":[],\"messages\":[],\"gaps\":[],\"complete\":false,\"converged\":true,\"passes\":1}},\"title\":\"head ← base\",\"review\":{\"schemaVersion\":1,\"toolVersion\":\"0.8.0\",\"policy\":{\"rules\":[]},\"title\":\"head ← base\",\"fingerprint\":\"17469b419d0f8ab0845d322f\",\"base\":{\"label\":\"base\",\"diagnostics\":[],\"scope\":\"fixture\",\"inventory\":[],\"metrics\":{\"files\":3,\"nodes\":5,\"edges\":2,\"calls\":1,\"resolvedCalls\":1,\"elapsedMs\":250}},\"head\":{\"label\":\"head\",\"diagnostics\":[],\"scope\":\"fixture\",\"inventory\":[],\"metrics\":{\"files\":3,\"nodes\":5,\"edges\":2,\"calls\":1,\"resolvedCalls\":1,\"elapsedMs\":109}},\"nodes\":[],\"edges\":[],\"files\":[],\"findings\":[],\"unknowns\":{\"base\":[],\"head\":[]},\"sources\":{\"base\":{},\"head\":{}},\"summary\":{\"changedFiles\":2,\"formattingOnly\":0,\"changedSymbols\":1,\"addedEdges\":0,\"removedEdges\":0,\"impactedUnchanged\":1},\"limitations\":[\"Static, observed relationships — not complete runtime control or data flow.\",\"Virtual/interface dispatch resolves declared targets; callbacks, MobX reactions, worker message routing, reflection and WASM internals are not reconstructed.\",\"Impact traversal uses the union of base/head relationships, bounded to five hops; it is a review aid, not a proof of runtime effects.\",\"Export/signature changes are review prompts, not a TypeScript assignability or semantic-compatibility verdict.\",\"The analyzer includes tracked JS/TS independently of tsconfig include/exclude; compilerOptions are used for resolution. Project references are not built.\",\"External dependencies are not executed or installed. Unavailable declarations can weaken inferred signatures and call resolution.\",\"Only Git-detected file renames are canonicalized; symbol moves/renames are shown as removal plus addition.\",\"JSON/resource semantics, shader behavior, tests passing, visual acceptance, and feature completeness require separate validation.\"]},\"artifacts\":[],\"inventoryComplete\":false,\"note\":\"Synthetic fixture. Not a production repository.\",\"changeFlows\":{\"schemaVersion\":1,\"usable\":false,\"executionEntryRequired\":true,\"flows\":[],\"observations\":{\"executionEntryRequired\":true,\"callsAndOps\":{\"total\":2,\"items\":[{\"id\":\"head:call:c/main.ts:62\",\"side\":\"head\",\"ownerName\":\"main\",\"kind\":\"call\",\"text\":\"leaf(1)\",\"location\":{\"side\":\"head\",\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1},\"origin\":\"decision-ir\",\"certainty\":\"resolved\",\"bindings\":[{\"parameter\":\"x\",\"argument\":\"1\",\"value\":\"1\"}],\"inspect\":{\"kind\":\"decision-evidence\",\"id\":\"c/main.ts#function:main\",\"label\":\"leaf(1)\",\"after\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}}},{\"id\":\"base:call:c/main.ts:62\",\"side\":\"base\",\"ownerName\":\"main\",\"kind\":\"call\",\"text\":\"leaf(1)\",\"location\":{\"side\":\"base\",\"file\":\"c/main.ts\",\"line\":1,\"endLine\":1},\"origin\":\"decision-ir\",\"certainty\":\"resolved\",\"bindings\":[{\"parameter\":\"x\",\"argument\":\"1\",\"value\":\"1\"}],\"inspect\":{\"kind\":\"decision-evidence\",\"id\":\"c/main.ts#function:main\",\"label\":\"leaf(1)\",\"before\":{\"file\":\"c/main.ts\",\"start\":62,\"end\":69,\"line\":1,\"column\":63,\"endLine\":1,\"endColumn\":70}}}]},\"staticObservations\":{\"total\":0,\"items\":[]},\"collaboratorSignatures\":{\"total\":0,\"items\":[]},\"nonCodeArtifacts\":{\"total\":1,\"items\":[{\"path\":\"README.md\",\"category\":\"markdown\",\"kindLabel\":\"doc\",\"status\":\"modified\",\"inspect\":{\"kind\":\"file\",\"path\":\"README.md\"}}]}}},\"workspace\":{\"lazy\":true},\"history\":{\"schemaVersion\":1,\"events\":[{\"subject\":\"a \\u003cchange\\u003e \\u0026 \\u2028\",\"files\":[]}]}}"
+  },
+  {
+   "request": "GET / HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nOrigin: http://other.example\r\nConnection: close\r\n\r\n",
+   "status": 403,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Cross-origin access rejected"
+  },
+  {
+   "request": "DELETE / HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nSec-Fetch-Site: cross-site\r\nConnection: close\r\n\r\n",
+   "status": 403,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Cross-origin access rejected"
+  },
+  {
+   "request": "POST / HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 405,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "allow": "GET, HEAD",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Read-only server"
+  },
+  {
+   "request": "GET /xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Not found"
+  },
+  {
+   "request": "GET /xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 414,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "URL too long"
+  },
+  {
+   "request": "PUT /xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 405,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "allow": "GET, HEAD",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Read-only server"
+  },
+  {
+   "request": "GET /../../etc/passwd HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Not found"
+  },
+  {
+   "request": "GET /%2e%2e/%2e%2e/etc/passwd HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Not found"
+  },
+  {
+   "request": "GET /..%2F..%2Fetc%2Fpasswd HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Not found"
+  },
+  {
+   "request": "GET /api/../../etc/passwd HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Not found"
+  },
+  {
+   "request": "GET /api/%2e%2e/%2e%2e/etc/passwd HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Not found"
+  },
+  {
+   "request": "GET /api/source/../../etc/passwd?fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Not found"
+  },
+  {
+   "request": "GET /api/source?side=head&file=../../etc/passwd&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Source not captured"
+  },
+  {
+   "request": "GET /api/source?side=head&file=/etc/passwd&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Source not captured"
+  },
+  {
+   "request": "GET /api/source?side=head&file=%2Fetc%2Fpasswd&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Source not captured"
+  },
+  {
+   "request": "GET /api/source?side=..%2F..&file=README.md&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 400,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Invalid source selection"
+  },
+  {
+   "request": "GET /api/flow?id=../../etc/passwd&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Unknown declaration"
+  },
+  {
+   "request": "GET /api/flow?id=..%2F..%2Fetc%2Fpasswd&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Unknown declaration"
+  },
+  {
+   "request": "GET /api/flow?id=%2Fetc%2Fpasswd&fingerprint={fingerprint} HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nConnection: close\r\n\r\n",
+   "status": 404,
+   "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer"
+   },
+   "body": "Unknown declaration"
+  },
+  {
+   "request": "GET / HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nOrigin: http://{host}\r\nOrigin: http://other.example\r\nConnection: close\r\n\r\n",
+   "status": 403,
+   "headers": {
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer",
+    "content-type": "text/plain; charset=utf-8"
+   },
+   "body": "Cross-origin access rejected"
+  },
+  {
+   "request": "GET / HTTP/1.1\r\nHost: {host}\r\nX-ArchLens-Review-Digest: {digest}\r\nOrigin: \r\nOrigin: http://other.example\r\nConnection: close\r\n\r\n",
+   "status": 403,
+   "headers": {
+    "x-content-type-options": "nosniff",
+    "cross-origin-resource-policy": "same-origin",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer",
+    "content-type": "text/plain; charset=utf-8"
+   },
+   "body": "Cross-origin access rejected"
+  }
+ ]
+}

@@ -17,4 +17,4 @@ Resolves captured CPU profiles and V8 coverage via source maps into folder/route
 - At any depth: viewer folders, `cli`, `server`, `tools/`, `typescript`, or anything that loads `fs`/`child_process` at runtime.
 
 ## Commands
-- `pnpm run build`, then `node --test tests/runtime.test.cjs tests/runtime-scenario.test.cjs tests/contracts.test.cjs tests/report.test.cjs`
+- `pnpm run build`, then `node --test tests/runtime-scenario.test.cjs tests/contracts.test.cjs tests/report.test.cjs`

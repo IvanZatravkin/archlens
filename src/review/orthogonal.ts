@@ -1,4 +1,7 @@
+// @feature local-source-review
+
 /** Small measured-card routing. Never crosses an unrelated card or invents a connection. */
+// @topic rect-geometry
 export interface Rect {
     id: string;
     x: number;
@@ -6,16 +9,19 @@ export interface Rect {
     width: number;
     height: number;
 }
+// @topic rect-geometry
 export interface Point {
     x: number;
     y: number;
 }
+// @topic orthogonal-edge-routing
 export interface RoutedLink {
     id: string;
     source: string;
     target: string;
     points: Point[];
 }
+// @topic rect-geometry
 export function intersectsInterior(a: Point, b: Point, r: Rect): boolean {
     if (a.x === b.x)
         return (
@@ -47,31 +53,9 @@ function simplify(ps: Point[]): Point[] {
     }
     return out;
 }
-/** Routes are display geometry only. The caller supplies evidence-backed edges. */
-export function routeRectangles(
-    rects: Rect[],
-    links: { id: string; source: string; target: string }[],
-    width: number,
-    height: number,
-): RoutedLink[] {
-    const gap = 5,
-        byId = new Map(rects.map((r) => [r.id, r]));
-    const ports = (r: Rect) => [
-        { p: { x: r.x - gap, y: r.y + r.height / 2 }, anchor: { x: r.x, y: r.y + r.height / 2 } },
-        { p: { x: r.x + r.width + gap, y: r.y + r.height / 2 }, anchor: { x: r.x + r.width, y: r.y + r.height / 2 } },
-        { p: { x: r.x + r.width / 2, y: r.y - gap }, anchor: { x: r.x + r.width / 2, y: r.y } },
-        { p: { x: r.x + r.width / 2, y: r.y + r.height + gap }, anchor: { x: r.x + r.width / 2, y: r.y + r.height } },
-    ];
-    const all = rects.flatMap(ports),
-        xs = [...new Set([2, width - 2, ...all.map((p) => p.p.x)])]
-            .filter((x) => x >= 0 && x <= width)
-            .sort((a, b) => a - b),
-        ys = [...new Set([2, height - 2, ...all.map((p) => p.p.y)])]
-            .filter((y) => y >= 0 && y <= height)
-            .sort((a, b) => a - b);
+function routingGraph(rects: Rect[], xs: number[], ys: number[], key: (p: Point) => string) {
     const points: Point[] = [],
         ids = new Map<string, number>();
-    const key = (p: Point) => `${p.x},${p.y}`;
     for (const y of ys)
         for (const x of xs)
             if (
@@ -101,6 +85,33 @@ export function routeRectangles(
         const col = ys.map((y) => ids.get(key({ x, y }))).filter((n): n is number => n !== undefined);
         for (let i = 1; i < col.length; i++) connect(col[i - 1]!, col[i]!, 2);
     }
+    return { points, ids, neighbours };
+}
+// @topic orthogonal-edge-routing
+/** Routes are display geometry only. The caller supplies evidence-backed edges. */
+export function routeRectangles(
+    rects: Rect[],
+    links: { id: string; source: string; target: string }[],
+    width: number,
+    height: number,
+): RoutedLink[] {
+    const gap = 5,
+        byId = new Map(rects.map((r) => [r.id, r]));
+    const ports = (r: Rect) => [
+        { p: { x: r.x - gap, y: r.y + r.height / 2 }, anchor: { x: r.x, y: r.y + r.height / 2 } },
+        { p: { x: r.x + r.width + gap, y: r.y + r.height / 2 }, anchor: { x: r.x + r.width, y: r.y + r.height / 2 } },
+        { p: { x: r.x + r.width / 2, y: r.y - gap }, anchor: { x: r.x + r.width / 2, y: r.y } },
+        { p: { x: r.x + r.width / 2, y: r.y + r.height + gap }, anchor: { x: r.x + r.width / 2, y: r.y + r.height } },
+    ];
+    const all = rects.flatMap(ports),
+        xs = [...new Set([2, width - 2, ...all.map((p) => p.p.x)])]
+            .filter((x) => x >= 0 && x <= width)
+            .sort((a, b) => a - b),
+        ys = [...new Set([2, height - 2, ...all.map((p) => p.p.y)])]
+            .filter((y) => y >= 0 && y <= height)
+            .sort((a, b) => a - b);
+    const key = (p: Point) => `${p.x},${p.y}`;
+    const { points, ids, neighbours } = routingGraph(rects, xs, ys, key);
     const uses = new Map<string, number>(),
         result: RoutedLink[] = [];
     for (const link of [...links].sort((a, b) => a.id.localeCompare(b.id))) {

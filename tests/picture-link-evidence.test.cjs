@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { buildViews, snapshotFromText } = require('../dist/review/build');
+const { encodeLinkChangesText } = require('../dist/pictures/encode');
 const { buildLinkChangesFacts } = require('../dist/pictures/facts');
 
 function linkChanges(base, head) {
@@ -37,4 +38,32 @@ test('link-change cycle evidence excludes type-only returns and includes indirec
     assert.equal(runtimeLink?.newCycle, false);
     assert.ok((closingLink?.addedRuntime ?? 0) > 0);
     assert.equal(closingLink?.newCycle, true);
+});
+
+test('link-change text names a place to open for each folder pair and how to ask further', () => {
+    const facts = linkChanges(
+        {
+            'src/a/a.ts': "import { c } from '../c/c';\nexport const a = c;\n",
+            'src/b/b.ts': 'export const b = 1;\n',
+            'src/c/c.ts': 'export const c = 1;\n',
+        },
+        {
+            'src/a/a.ts': "import { b } from '../b/b';\nexport const a = b;\n",
+            'src/b/b.ts': 'export const b = 1;\n',
+            'src/c/c.ts': 'export const c = 1;\n',
+        },
+    );
+    const text = encodeLinkChangesText(facts);
+    const open = (dst) =>
+        text
+            .split('\n')
+            .find((line) => line.startsWith(`pair\ta\t${dst}\t`))
+            .split('\t')
+            .at(-1);
+    assert.equal(open('b'), 'src/a/a.ts:1');
+    assert.equal(open('c'), 'src/a/a.ts:1@base');
+    assert.match(
+        text,
+        /archlens-query --repo \. --head \S+ --query '\{"v":1,"steps":\[\["files","<file>"\],\["importedBy"\]\]\}'/,
+    );
 });

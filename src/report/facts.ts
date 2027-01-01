@@ -1,12 +1,73 @@
+// @feature checked-change-reports
+
+import { isSecretEnvFile } from '../core/env-file';
 import type { ExecutionContext, ExecutionProcedure, MessageLink } from '../execution/model';
-import { discoverNestedTsconfigs } from '../core/engine-snapshot';
+import { languageForPath, withTypeScriptScope } from 'arch-engine/engine';
+import { SnapshotFileSystem, snapshotFromFiles } from 'arch-engine/snapshot';
+import { discoverNestedTsconfigs, resolveSnapshotTsconfig } from '../core/engine-snapshot';
 import { changedPlacements } from '../execution/queries';
 import { asMeasuredList, type FlowSide, type ReviewViewsData } from '../review/model';
 import { hunksBetween, sourceLines } from './hunks';
 import type { ChangedFile, CodeRow, Hunk } from './model';
 
 const DIFF_CONTEXT = 3;
+const FACTS_LANGUAGE_SUPPORT = new Map([
+    ['python', 'Python: call arrows are checked syntactically'],
+    ['go', 'Go: symbol anchors are name-only; call arrows are not checked'],
+    ['ruby', 'Ruby: symbol anchors are name-only; call arrows are not checked'],
+    ['java', 'Java: symbol and call facts are not collected'],
+    ['sql', 'SQL: symbol and call facts are not collected'],
+]);
 
+function factsLanguage(file: string): string | undefined {
+    const language = languageForPath(file)?.id;
+    return language && FACTS_LANGUAGE_SUPPORT.has(language) ? language : undefined;
+}
+
+function rootProjectFiles(sources: Readonly<Record<string, string>>, config: string): Set<string> | undefined {
+    // Keep the config files and paths without parsing source bodies a second time.
+    const captured = Object.fromEntries(
+        Object.entries(sources).map(([file, text]) => [file, /\.[cm]?[jt]sx?$/i.test(file) ? '' : text]),
+    );
+    const files = new SnapshotFileSystem(snapshotFromFiles(captured));
+    try {
+        return withTypeScriptScope(
+            files,
+            { tsconfig: config },
+            ({ query }) => new Set(query().configuredFiles.map((file) => file.toLowerCase())),
+        );
+    } catch {
+        return undefined;
+    }
+}
+
+function nestedProjectHint(f: ReportFacts): string | undefined {
+    const files = f.data.review.sources.head;
+    const paths = Object.keys(files);
+    const nested = discoverNestedTsconfigs(paths);
+    if (!nested.length) return undefined;
+    const { tsconfig } = resolveSnapshotTsconfig({ files });
+    const isTs = (file: string) => /\.[cm]?tsx?$/i.test(file);
+    let relevant = nested;
+    if (tsconfig) {
+        const changed = [...f.byHead.keys()].filter((file) => isTs(file) && Object.hasOwn(files, file));
+        const under = (config: string, file: string) => file.startsWith(config.slice(0, -'tsconfig.json'.length));
+        if (!nested.some((config) => changed.some((file) => under(config, file)))) return undefined;
+        const selected = rootProjectFiles(files, tsconfig);
+        if (!selected) return undefined;
+        const outside = changed.filter((file) => !selected.has(file.toLowerCase()));
+        relevant = nested.filter((config) => outside.some((file) => under(config, file)));
+        if (!relevant.length) return undefined;
+    } else if (!paths.some(isTs)) return undefined;
+    const shown = relevant.slice(0, 6).join(', ');
+    const more = relevant.length > 6 ? `, … ${relevant.length - 6} more` : '';
+    const reason = tsconfig
+        ? `changed head TypeScript files are outside root ${tsconfig} project selection; relevant nested tsconfig(s)`
+        : 'no root tsconfig.json at head; discovered nested tsconfig(s)';
+    return `  ${reason}: ${shown}${more} (pass --project <path> or set "project" in --config)`;
+}
+
+// @topic report-claim-checking
 /** `main` for a browser main thread, else the entry file's name without its script extension. */
 export const contextAlias = (c: ExecutionContext) =>
     c.kind === 'browser-main'
@@ -23,6 +84,7 @@ export interface Caller {
     via: string;
     contexts: string[];
 }
+// @topic report-claim-checking
 export interface SideFacts {
     aliases: Set<string>;
     reach: Map<string, Set<string>>;
@@ -46,6 +108,7 @@ interface Loc {
     line: number;
 }
 
+// @topic report-claim-checking
 /** What the checker and panels read from a review bundle, indexed once. */
 export interface ReportFacts {
     data: ReviewViewsData;
@@ -141,6 +204,7 @@ function sections(hunks: Hunk[], after: number): CodeRow[][] {
     return out;
 }
 
+// @topic report-claim-checking
 export function reportFacts(data: ReviewViewsData): ReportFacts {
     const src = data.review.sources;
     const cache = new Map<string, string[] | undefined>();
@@ -169,7 +233,7 @@ export function reportFacts(data: ReviewViewsData): ReportFacts {
                 status: a.status,
                 hunks,
                 stat: excluded
-                    ? 'changed, excluded by config'
+                    ? `changed, ${excludedReason(a.path)}`
                     : coarse
                       ? `changed, lines not computable (net ${netLines(before!, after!)} lines)`
                       : uncaptured
@@ -198,16 +262,21 @@ const netLines = (before: string, after: string) => {
     return d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '±0';
 };
 
+const excludedReason = (file: string) =>
+    isSecretEnvFile(file) ? 'contents of .env files are left out' : 'excluded by config';
+
+// @topic line-diffing
 /** Why a changed file has no line-level evidence, or undefined when its hunks are exact. */
 export const lineLimit = (c: ChangedFile | undefined) =>
     c?.excluded
-        ? `changed lines not computable for ${c.file} (excluded by config)`
+        ? `changed lines not computable for ${c.file} (${excludedReason(c.file)})`
         : c?.coarse
           ? `changed lines not computable for ${c.file} (change too large for the bounded diff)`
           : c?.uncaptured
             ? `changed lines not computable for ${c.file} (text not captured on one side)`
             : undefined;
 
+// @topic line-diffing
 /**
  * Changed line numbers of a file at one side; `all` when the file exists only on that side, and
  * `unknown` when the diff gives no line-level evidence.
@@ -220,10 +289,12 @@ export function changedLines(f: ReportFacts, side: FlowSide, file: string): Set<
     return new Set(c.hunks.flatMap((h) => (side === 'head' ? h.added : h.deleted)));
 }
 
+// @topic line-diffing
 /** Head lines bordering a pure deletion: the removal sits between them. */
 export const deletionPoints = (f: ReportFacts, file: string) =>
     new Set((f.byHead.get(file)?.hunks ?? []).filter((h) => h.new[1] === 0).flatMap((h) => [h.new[0], h.new[0] + 1]));
 
+// @topic anchor-resolution
 export function callableAt(f: ReportFacts, side: FlowSide, file: string, line: number, endLine: number) {
     const matches = f.side[side].procedures.filter(
         (p) => p.kind === 'callable' && p.file === file && p.location.line <= line && p.location.endLine >= endLine,
@@ -233,6 +304,7 @@ export function callableAt(f: ReportFacts, side: FlowSide, file: string, line: n
     return specific.length === 1 ? specific[0] : undefined;
 }
 
+// @topic anchor-resolution
 export function anchoredProcedure(
     f: ReportFacts,
     side: FlowSide,
@@ -279,6 +351,7 @@ export function anchoredProcedure(
     return callableAt(f, side, anchor.file, anchor.line, anchor.endLine)?.id;
 }
 
+// @topic points-to-execution
 export const inContext = (f: ReportFacts, side: FlowSide, alias: string, file: string, procedureId?: string) =>
     procedureId
         ? (f.side[side].reachableProcedures.get(alias)?.has(procedureId) ?? false)
@@ -310,6 +383,7 @@ const UNENTERED = new Set([
     'worker-wrapper-unresolved',
 ]);
 
+// @topic report-claim-checking
 /**
  * Compact text an agent reads before writing a report: the binding header, contexts and the line
  * that creates each, messages `mN`, procedures whose context membership changed, changed files by
@@ -380,7 +454,18 @@ export function renderFactsText(f: ReportFacts, opts?: { project?: string }): st
             );
     }
 
-    const category = new Map(data.artifacts.map((a) => [a.path, a.path.endsWith('.rs') ? 'rust' : a.category]));
+    const category = new Map<string, string>(data.artifacts.map((a) => [a.path, a.category]));
+    const languages = new Set<string>();
+    for (const changed of f.changed) {
+        if (changed.binary) continue;
+        const language = factsLanguage(changed.file);
+        if (language) {
+            languages.add(language);
+            category.set(changed.file, language);
+        } else if (changed.file.endsWith('.rs')) category.set(changed.file, 'rust');
+        const previous = changed.previousPath && factsLanguage(changed.previousPath);
+        if (previous) languages.add(previous);
+    }
     const reached = (side: FlowSide, file: string) =>
         [...f.side[side].reach].filter(([, files]) => files.has(file)).map(([a]) => a);
     out.push('changed files (status +added −deleted  contexts base -> head):');
@@ -400,6 +485,7 @@ export function renderFactsText(f: ReportFacts, opts?: { project?: string }): st
     }
 
     out.push('analysis gaps:');
+    for (const language of languages) out.push(`  ${FACTS_LANGUAGE_SUPPORT.get(language)}`);
     if (!ex) out.push('  no execution analysis in this bundle: lanes and messages cannot be checked');
     for (const side of ['base', 'head'] as const) {
         if (!ex) break;
@@ -415,21 +501,9 @@ export function renderFactsText(f: ReportFacts, opts?: { project?: string }): st
                       : `  no entry point found at ${side}: add a trusted config with execution.entries naming the page or process entry`;
             out.push(message);
         }
-        if (
-            side === 'head' &&
-            !opts?.project &&
-            !Object.hasOwn(data.review.sources.head, 'tsconfig.json') &&
-            !Object.hasOwn(data.review.sources.head, 'jsconfig.json') &&
-            Object.keys(data.review.sources.head).some((p) => /\.[cm]?tsx?$/i.test(p))
-        ) {
-            const nested = discoverNestedTsconfigs(Object.keys(data.review.sources.head));
-            if (nested.length) {
-                const shown = nested.slice(0, 6).join(', ');
-                const more = nested.length > 6 ? `, … ${nested.length - 6} more` : '';
-                out.push(
-                    `  no root tsconfig.json at head; discovered nested tsconfig(s): ${shown}${more} (pass --project <path> or set "project" in --config)`,
-                );
-            }
+        if (side === 'head' && !opts?.project) {
+            const hint = nestedProjectHint(f);
+            if (hint) out.push(hint);
         }
         const codes = new Map<string, number>();
         for (const g of ex[side].gaps) codes.set(g.code, (codes.get(g.code) ?? 0) + 1);

@@ -1,6 +1,9 @@
-import type { CompilerNode } from 'arch-engine/querying';
+// @feature decision-and-execution-analysis
+
+import type { NativeCompilerNode as CompilerNode } from '../core/engine-contract';
 import type { BindingNameNode, ExecutionCompiler, ExpressionNode, Invocation, ValueState } from './value-state';
 
+// @topic points-to-execution
 export interface StatementWalker {
     values: ValueState;
     compiler: ExecutionCompiler;
@@ -9,11 +12,12 @@ export interface StatementWalker {
     bind(name: BindingNameNode, incoming: Set<string>, invocation: Invocation): void;
 }
 
+// @topic points-to-execution
 /** Walks local normal flow; exception and loop feasibility remain opaque. */
 export function walkStatement(node: CompilerNode, invocation: Invocation, state: StatementWalker): boolean {
     const { compiler } = state;
     if (compiler.isFunctionLike(node)) return true;
-    if (compiler.isClassLike(node)) {
+    if (compiler.isClassLikeDeclaration(node)) {
         for (const member of node.members) {
             if (
                 compiler.isPropertyDeclaration(member) &&
@@ -77,7 +81,7 @@ function unwrap(expression: ExpressionNode, compiler: ExecutionCompiler): Expres
     while (
         compiler.isParenthesizedExpression(node) ||
         compiler.isAsExpression(node) ||
-        compiler.isTypeAssertionExpression(node) ||
+        compiler.isTypeAssertion(node) ||
         compiler.isNonNullExpression(node) ||
         compiler.isSatisfiesExpression(node)
     ) {

@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 /**
  * Versioned, JSON-serializable connector result and input manifest contracts.
  * Connectors read inert project-produced files only and never execute analysed code.
@@ -5,6 +7,7 @@
 
 export type RevisionCheckStatus = 'matched' | 'mismatch' | 'unchecked' | 'missing';
 
+// @topic external-input-connectors
 export interface RevisionCheck {
     status: RevisionCheckStatus;
     expectedRevision?: string;
@@ -16,6 +19,7 @@ export interface RevisionCheck {
 export type ContentCheckStatus = 'matched' | 'mismatch' | 'not-available';
 export type ContentCheckKind = 'embedded-source' | 'path-and-line-bounds' | 'not-available';
 
+// @topic external-input-connectors
 export interface ContentCheck {
     status: ContentCheckStatus;
     kind: ContentCheckKind;
@@ -30,6 +34,7 @@ export type InputPresenceStatus = 'present' | 'missing' | 'unreadable';
 export type InputSchemaStatus = 'accepted' | 'too-large' | 'unknown-format';
 export type MissingInputReason = 'missing' | 'unreadable' | 'too-large' | 'unknown-format';
 
+// @topic external-input-connectors
 export interface InputCheckEntry {
     kind: string;
     path?: string;
@@ -41,6 +46,7 @@ export interface InputCheckEntry {
     detail?: string;
 }
 
+// @topic external-input-connectors
 export interface MissingInputReport {
     kind: string;
     path?: string;
@@ -48,6 +54,7 @@ export interface MissingInputReport {
     impact: string;
 }
 
+// @topic external-input-connectors
 export interface ConnectorChecks {
     revision: RevisionCheck;
     content: ContentCheck;
@@ -57,6 +64,7 @@ export interface ConnectorChecks {
     missingInputs: MissingInputReport[];
 }
 
+// @topic external-input-connectors
 export interface ConnectorResult<F = unknown> {
     schemaVersion: 1;
     connectorId: string;
@@ -65,6 +73,7 @@ export interface ConnectorResult<F = unknown> {
     statusLines: string[];
 }
 
+// @topic external-input-connectors
 export interface RuntimeBundleEntry {
     bundlePath: string;
     sourceMapPath?: string;
@@ -72,6 +81,7 @@ export interface RuntimeBundleEntry {
     sourceMapSha256?: string;
 }
 
+// @topic external-input-connectors
 /** Shape of `runtime.json` written by a project's capture probe for inert ArchLens analysis. */
 export interface RuntimeManifest {
     schemaVersion: 1;
@@ -87,6 +97,7 @@ export interface RuntimeManifest {
     createdAt?: string;
 }
 
+// @topic external-input-connectors
 /** Entry in the unified `archlens-inputs.json` manifest across connectors. */
 export interface InputsManifestEntry {
     kind: string;
@@ -100,6 +111,7 @@ export interface InputsManifestEntry {
     createdAt?: string;
 }
 
+// @topic external-input-connectors
 /** Unified `archlens-inputs.json` manifest pointing at inert project inputs. */
 export interface InputsManifest {
     schemaVersion: 1;
@@ -110,6 +122,7 @@ export interface InputsManifest {
     createdAt?: string;
 }
 
+// @topic external-input-connectors
 export interface IstanbulFileCoverage {
     path?: string;
     s?: Record<string, number>;
@@ -117,6 +130,7 @@ export interface IstanbulFileCoverage {
     b?: Record<string, number[]>;
 }
 
+// @topic external-input-connectors
 export interface CoverageInput {
     entries: Record<string, IstanbulFileCoverage>;
     coverageRoot?: string;
@@ -127,6 +141,7 @@ export interface CoverageInput {
 export type TestFramework = 'jest' | 'playwright';
 export type TestStatus = 'passed' | 'failed' | 'skipped';
 
+// @topic external-input-connectors
 export interface TestCaseFact {
     name: string;
     file: string;
@@ -136,6 +151,7 @@ export interface TestCaseFact {
     failureMessages: string[];
 }
 
+// @topic external-input-connectors
 export interface TestSuiteFact {
     file: string;
     status: TestStatus;
@@ -148,6 +164,7 @@ export interface TestSuiteFact {
     exercisedFiles?: string[];
 }
 
+// @topic external-input-connectors
 export interface TestResultsFacts {
     schemaVersion: 1;
     framework: TestFramework;
@@ -176,6 +193,7 @@ export interface TraceTrackThread {
     name?: string;
 }
 
+// @topic external-input-connectors
 export interface TraceSpanFact {
     name: string;
     cat?: string;
@@ -190,6 +208,7 @@ export interface TraceSpanFact {
     args?: Record<string, unknown>;
 }
 
+// @topic external-input-connectors
 export interface TraceInstantFact {
     name: string;
     cat?: string;
@@ -204,6 +223,7 @@ export interface TraceInstantFact {
     args?: Record<string, unknown>;
 }
 
+// @topic external-input-connectors
 export interface TraceSpansFacts {
     schemaVersion: 1;
     sourcePath?: string;
@@ -218,6 +238,7 @@ export interface TraceSpansFacts {
     instants: TraceInstantFact[];
 }
 
+// @topic external-input-connectors
 export interface GateEntryFact {
     id: string;
     label?: string;
@@ -226,6 +247,7 @@ export interface GateEntryFact {
     source?: string;
 }
 
+// @topic external-input-connectors
 export interface GatesFacts {
     schemaVersion: 1;
     sourcePath?: string;
@@ -257,6 +279,7 @@ export type FrameStoreOp = (typeof FRAME_STORE_OPS)[number];
 export const FRAME_STEP_KINDS = ['render-pass', 'compute-pass', 'upload', 'copy', 'present'] as const;
 export type FrameStepKind = (typeof FRAME_STEP_KINDS)[number];
 
+// @topic external-input-connectors
 export interface GpuFrameMeasuredFlags {
     passCounts: boolean;
     timestamps: boolean;
@@ -265,12 +288,14 @@ export interface GpuFrameMeasuredFlags {
 
 export type GpuFrameScenario = Record<string, string | number | boolean>;
 
+// @topic external-input-connectors
 export interface GpuFramePassAnchor {
     file: string;
     line: number;
     endLine?: number;
 }
 
+// @topic external-input-connectors
 export interface GpuFrameAccessFact {
     resource: string;
     mode: FrameAccessMode;
@@ -278,6 +303,7 @@ export interface GpuFrameAccessFact {
     version?: string;
 }
 
+// @topic external-input-connectors
 export interface GpuFramePassFact {
     id: string;
     kind: FrameStepKind;
@@ -293,6 +319,7 @@ export interface GpuFramePassFact {
     anchor: GpuFramePassAnchor;
 }
 
+// @topic external-input-connectors
 export interface GpuFrameFacts {
     schemaVersion: 1;
     sourcePath?: string;

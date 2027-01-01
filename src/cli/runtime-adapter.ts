@@ -1,3 +1,5 @@
+// @feature runtime-profile-attribution
+
 import path from 'node:path';
 import { revisionsAgree, type CaptureContext } from '../connectors/checks';
 import { loadInputsFromManifest } from '../connectors/host';
@@ -15,6 +17,7 @@ import type {
 import type { ReviewViewsData } from '../review/model';
 import { folderOf } from '../workspace/folders';
 
+// @topic [external-input-connectors, source-map-runtime]
 export interface ReadRuntimeAdapterOptions {
     sourceRoot?: string;
     allowRevisionMismatch?: boolean;
@@ -43,6 +46,7 @@ function captureContextForGraph(
     };
 }
 
+// @topic [external-input-connectors, source-map-runtime]
 /**
  * Host adapter reading a `runtime.json` or `archlens-inputs.json` manifest through `src/connectors/`
  * and producing `ConnectorResult<RuntimeFacts>`.
@@ -109,6 +113,7 @@ export function readRuntimeConnectorResult(
     return runtimeFactsFromConnectorResult(runtimeConn, report, { ...options, side: mapSide });
 }
 
+// @topic [external-input-connectors, source-map-runtime]
 /** Host adapter reading head (and optional base) manifests into `RuntimeDeltaFacts`. */
 export function readRuntimeDeltaFromManifests(
     headManifestPath: string,

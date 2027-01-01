@@ -109,6 +109,17 @@ test('TS direct call and construct arrows verify as verified-ts with single-pass
     assert.equal(constructRes.findingLevel, 'pass');
     assert.equal(constructRes.proof.matchedSites, 1);
 
+    // The anchored construction is in `run`, not in the box the arrow starts at.
+    const outside = checkPictureArrowCall(
+        pic.arrows[0],
+        'fn_target',
+        'cls_target',
+        [anchor('src/caller.ts', 4)],
+        index,
+        scopes,
+    );
+    assert.deepEqual([outside.proof.proof, outside.proof.reason], ['not-checked', 'outside-from']);
+
     const callRes = checkPictureArrowCall(
         pic.arrows[1],
         'caller',
@@ -765,6 +776,12 @@ test('data return wires verify only with independent receipt evidence and render
     const res = resolveReport(doc, data);
     assert.equal(res.ok, true);
     const pic = res.model.pictures[0];
+    const head = openReportEngine(data, 'head', { cache: false });
+    const injected = resolveReport(doc, data, { engines: { head } });
+    assert.equal(injected.ok, true);
+    assert.deepEqual(injected.findings, res.findings);
+    const proofs = (picture) => picture.elements.map(({ id, arrowProof }) => [id, arrowProof]);
+    assert.deepEqual(proofs(injected.model.pictures[0]), proofs(pic));
     const arrow = (id) => pic.elements.find((e) => e.id === id);
 
     assert.equal(arrow('call-lookup').arrowProof.proof, 'verified-ts');

@@ -102,6 +102,20 @@ test('query anchor resolves an aliased TypeScript call where a text anchor mis-h
     );
 });
 
+test('a file-scoped YAML symbol anchor ignores same-name TypeScript declarations', async () => {
+    const data = await singleRevisionBundle({
+        'src/first.ts': 'export function main() { return 1; }\n',
+        'src/second.ts': 'export function main() { return 2; }\n',
+        'config.yml': 'main:\n  enabled: true\n',
+    });
+    const anchor = "{ at: head, file: 'config.yml', symbol: main }";
+    const result = resolveReport(parseReportFile(reportYaml(anchor, anchor)), data);
+
+    assert.equal(result.ok, true, JSON.stringify(result.findings.filter((finding) => finding.level === 'fail')));
+    assert.equal(result.model.panels.find((panel) => panel.id === 'lane-audio').code[0].file, 'config.yml');
+    assert.equal(result.model.panels.find((panel) => panel.id === 'flow-call_site').code[0].file, 'config.yml');
+});
+
 test('query anchor failures report the engine trace and relaxed counts for zero and multiple matches', async () => {
     const data = await singleRevisionBundle({
         'src/gpu/pass.ts': PASS_TS,

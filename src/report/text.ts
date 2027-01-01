@@ -1,7 +1,10 @@
+// @feature checked-change-reports
+
 import { formatScenarioSummary } from './frame';
 import { lineLimit as changedFileLineLimit } from './facts';
 import {
     PROOF_DISPLAY,
+    besideLabel,
     SYNTACTIC_LANGUAGES,
     SYNTACTIC_LANGUAGE_LABELS,
     feedbackLabel,
@@ -47,6 +50,7 @@ function formatOutcomeTextSource(cell: ReportOutcomeCell): string {
     return `${cell.sourcePath ?? 'none'} (${rev})`;
 }
 
+// @topic report-claim-checking
 /** One line per finding, then a verdict line. */
 export function renderFindingsText(findings: ReportFinding[]): string {
     const fails = findings.filter((f) => f.level === 'fail').length;
@@ -64,6 +68,7 @@ export function renderFindingsText(findings: ReportFinding[]): string {
     ].join('\n');
 }
 
+// @topic report-claim-checking
 /** The verified and per-language syntactic arrow counts, one per line, for `check --strict` console output. */
 export function formatStrictArrowSummary(counts: StrictArrowCounts): string {
     const out = [`Arrows: ${counts.verified} verified`];
@@ -115,8 +120,10 @@ type ReportFeedbackItem = NonNullable<ReportPanelModel['feedbackItems']>[number]
 
 function formatFeedbackItem(item: ReportFeedbackItem): string {
     const checks = [
-        item.typeCheck && `type ${tag(item.typeCheck.proof)}: ${inline(item.typeCheck.detail)}`,
-        item.flowCheck && `flow ${tag(item.flowCheck.proof)}: ${inline(item.flowCheck.detail)}`,
+        item.typeCheck &&
+            `type ${tag(item.typeCheck.proof)}: ${inline(besideLabel(item.typeCheck.proof, item.typeCheck.detail))}`,
+        item.flowCheck &&
+            `flow ${tag(item.flowCheck.proof)}: ${inline(besideLabel(item.flowCheck.proof, item.flowCheck.detail))}`,
     ]
         .filter(Boolean)
         .join('; ');
@@ -257,7 +264,9 @@ function formatArrowWire(
         : e.arrowProof
           ? tag(e.arrowProof.proof)
           : '[authored]';
-    const proofDetail = e.arrowProof?.proofDetail ? ` (${inline(e.arrowProof.proofDetail)})` : '';
+    const proofDetail = e.arrowProof?.proofDetail
+        ? ` (${inline(besideLabel(e.arrowProof.proof, e.arrowProof.proofDetail))})`
+        : '';
     return {
         line: `wire ${fromRef} → ${toRef}${typePart} ${proofTag}${proofDetail}`,
         ...(info.fromPortId !== undefined ? { fromPortId: info.fromPortId } : {}),
@@ -265,6 +274,7 @@ function formatArrowWire(
     };
 }
 
+// @topic report-claim-checking
 export interface ReportTextLedger {
     entries: Map<string, string[]>;
     snippets: Map<string, string[]>;
@@ -272,6 +282,7 @@ export interface ReportTextLedger {
     emittedQuoteIds: Set<string>;
 }
 
+// @topic report-claim-checking
 /** Verifies every checked fact and structural invariant in `model` was recorded in the emission ledger. */
 export function verifyEmittedReportLedger(model: ReportModel, ledger: ReportTextLedger): string[] {
     const drops: string[] = [];
@@ -467,16 +478,20 @@ export function verifyEmittedReportLedger(model: ReportModel, ledger: ReportText
                 if (epInfo.singleEndpoint) {
                     const se = epInfo.singleEndpoint;
                     requireLines(`pic[${picIdx}]:endpoint:${e.id}`, `${lbl} single-endpoint check`, [
-                        `endpoint ${se.ref} ${tag(se.proof)}: ${inline(se.detail)} (single-endpoint check only; no two-port type mapping)`,
+                        `endpoint ${se.ref} ${tag(se.proof)}: ${inline(besideLabel(se.proof, se.detail))} (single-endpoint check only; no two-port type mapping)`,
                     ]);
                 }
                 const convertText = e.convert ?? e.arrowProof?.typeCheck?.convert;
                 if (convertText) requireLines(elemKey, `${lbl} convert`, [`convert (authored): ${convertText}`]);
                 const ap = e.arrowProof;
                 requireLines(`pic[${picIdx}]:proof:${e.id}`, `${lbl} proof`, [
-                    ap ? `proof ${tag(ap.proof)} (${inline(ap.proofDetail)})` : 'proof [authored]',
-                    ap?.typeCheck && `type ${tag(ap.typeCheck.proof)}: ${inline(ap.typeCheck.detail)}`,
-                    ap?.flowCheck && `flow ${tag(ap.flowCheck.proof)}: ${inline(ap.flowCheck.detail)}`,
+                    ap
+                        ? `proof ${tag(ap.proof)} (${inline(besideLabel(ap.proof, ap.proofDetail))})`
+                        : 'proof [authored]',
+                    ap?.typeCheck &&
+                        `type ${tag(ap.typeCheck.proof)}: ${inline(besideLabel(ap.typeCheck.proof, ap.typeCheck.detail))}`,
+                    ap?.flowCheck &&
+                        `flow ${tag(ap.flowCheck.proof)}: ${inline(besideLabel(ap.flowCheck.proof, ap.flowCheck.detail))}`,
                 ]);
             } else {
                 for (const pt of [...(e.inputs ?? []), ...(e.outputs ?? [])]) {
@@ -576,6 +591,7 @@ export function verifyEmittedReportLedger(model: ReportModel, ledger: ReportText
     return drops;
 }
 
+// @topic report-claim-checking
 /**
  * Renders `report.txt` in `dev` section order while tracking emitted checked evidence in a ledger, failing closed
  * before returning if any checked fact or structural invariant was dropped.
@@ -785,7 +801,7 @@ export function renderReportTextWithLedger(model: ReportModel): { text: string; 
                     const se = epInfo.singleEndpoint;
                     emit(
                         `pic[${picIdx}]:endpoint:${e.id}`,
-                        `    endpoint ${se.ref} ${tag(se.proof)}: ${inline(se.detail)} (single-endpoint check only; no two-port type mapping)`,
+                        `    endpoint ${se.ref} ${tag(se.proof)}: ${inline(besideLabel(se.proof, se.detail))} (single-endpoint check only; no two-port type mapping)`,
                     );
                 }
             }
@@ -801,15 +817,18 @@ export function renderReportTextWithLedger(model: ReportModel): { text: string; 
                     const sites = ap.matchedSites !== undefined ? ` matchedSites=${ap.matchedSites}` : '';
                     emit(
                         proofKey,
-                        `    proof ${tag(ap.proof)} (${inline(ap.proofDetail)})${ap.reason ? ` reason=${ap.reason}` : ''}${sites}`,
+                        `    proof ${tag(ap.proof)} (${inline(besideLabel(ap.proof, ap.proofDetail))})${ap.reason ? ` reason=${ap.reason}` : ''}${sites}`,
                     );
                     if (ap.typeCheck)
-                        emit(proofKey, `    type ${tag(ap.typeCheck.proof)}: ${inline(ap.typeCheck.detail)}`);
+                        emit(
+                            proofKey,
+                            `    type ${tag(ap.typeCheck.proof)}: ${inline(besideLabel(ap.typeCheck.proof, ap.typeCheck.detail))}`,
+                        );
                     const fc = ap.flowCheck;
                     if (fc) {
                         emit(
                             proofKey,
-                            `    flow ${tag(fc.proof)}: ${inline(fc.detail)}${fc.resource ? ` resource=${fc.resource}` : ''}${fc.hostSite ? ` hostSite=${fc.hostSite}` : ''}${fc.reason ? ` reason=${fc.reason}` : ''}`,
+                            `    flow ${tag(fc.proof)}: ${inline(besideLabel(fc.proof, fc.detail))}${fc.resource ? ` resource=${fc.resource}` : ''}${fc.hostSite ? ` hostSite=${fc.hostSite}` : ''}${fc.reason ? ` reason=${fc.reason}` : ''}`,
                         );
                     }
                 } else {
@@ -969,6 +988,7 @@ export function renderReportTextWithLedger(model: ReportModel): { text: string; 
 }
 
 /** Compact agent-facing text: checked facts, quotes, counts and markers in report order; fails closed on drops. */
+// @topic report-claim-checking
 export function renderReportText(model: ReportModel): string {
     return renderReportTextWithLedger(model).text;
 }

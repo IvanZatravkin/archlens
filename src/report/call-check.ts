@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import {
     languageForPath,
     readLimits,
@@ -11,6 +13,7 @@ import {
 } from 'arch-engine/engine';
 import { sourceTreeFactsKey, type SourceTreeFacts } from 'arch-engine/querying';
 import type { FlowSide } from '../review/model';
+import { matchesEntityQualifiedName, stripGoPackagePrefix } from './engine-symbol';
 import { changedLines, type ReportFacts, type SideFacts } from './facts';
 import type { TsReturnReceiptChecker } from './ts-assignability';
 import {
@@ -33,6 +36,7 @@ const NON_CONCRETE_PARENT_SUBKINDS = new Set(['interface', 'type']);
 const TS_DECL_RE = /\.d\.[cm]?ts$/u;
 const MAX_OMITTED_SAMPLES = 3;
 
+// @topic report-claim-checking
 export interface CallSideIndex {
     readonly side: FlowSide;
     readonly entitiesById: ReadonlyMap<string, Entity>;
@@ -54,12 +58,14 @@ export interface CallSideIndex {
     readonly uncapturedFiles: ReadonlySet<string>;
 }
 
+// @topic report-claim-checking
 export interface LineRange {
     readonly file: string;
     readonly line: number;
     readonly endLine: number;
 }
 
+// @topic report-claim-checking
 export interface BoxScope {
     readonly boxId: string;
     readonly entityIds: ReadonlySet<string>;
@@ -71,12 +77,14 @@ export interface BoxScope {
     readonly overlapping: boolean;
 }
 
+// @topic report-claim-checking
 export interface BoxOverlap {
     readonly boxes: readonly string[];
     readonly file: string;
     readonly detail: string;
 }
 
+// @topic report-claim-checking
 export interface BoxScopeResult {
     readonly side: FlowSide;
     readonly boxes: ReadonlyMap<string, BoxScope>;
@@ -85,6 +93,7 @@ export interface BoxScopeResult {
     readonly findings: readonly ReportFinding[];
 }
 
+// @topic report-claim-checking
 export interface ArrowCallCheckResult {
     readonly proof: ArrowProofModel;
     readonly findingLevel: 'pass' | 'warn' | 'fail';
@@ -97,10 +106,12 @@ function pushToMapList<K, V>(map: Map<K, V[]>, key: K, value: V): void {
     else map.set(key, [value]);
 }
 
+// @topic report-claim-checking
 export function spanEndLine(loc: { readonly line: number; readonly endLine?: number }): number {
     return loc.endLine ?? loc.line;
 }
 
+// @topic report-claim-checking
 export function spansOverlapLines(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
     return aStart <= bEnd && bStart <= aEnd;
 }
@@ -147,6 +158,7 @@ function collectDescendants(rootId: string, containsChildren: ReadonlyMap<string
     return result;
 }
 
+// @topic report-claim-checking
 /**
  * Index entities, call/construct/JSX/contains/reference relations, and limits
  * in a single pass per `(engine, side)`.
@@ -305,20 +317,15 @@ interface RawBoxClaim {
     readonly claimedEntityIds: Set<string>;
 }
 
-function matchesDeclSymbol(decl: Entity, qualifiedName: string): boolean {
-    const attrQname = typeof decl.attrs?.qualifiedName === 'string' ? decl.attrs.qualifiedName : undefined;
-    if (decl.qualifiedName === qualifiedName || attrQname === qualifiedName) return true;
-    return decl.qualifiedName === undefined && attrQname === undefined && decl.name === qualifiedName;
-}
-
 function matchesAnchorSymbol(anchorSymbol: string, decl: Entity): boolean {
     const hash = anchorSymbol.indexOf('#');
     const rawName = hash > 0 && hash < anchorSymbol.length - 1 ? anchorSymbol.slice(hash + 1) : anchorSymbol;
-    if (matchesDeclSymbol(decl, rawName)) return true;
+    if (matchesEntityQualifiedName(decl, rawName)) return true;
     const kindColon = /^[a-z][a-z0-9_-]*:(?!:)(.+)$/u.exec(rawName);
-    return kindColon !== null && matchesDeclSymbol(decl, kindColon[1]!);
+    return kindColon !== null && matchesEntityQualifiedName(decl, kindColon[1]!);
 }
 
+// @topic report-claim-checking
 /**
  * Map each box's resolved anchors on `pic.side` to its owned code scope
  * and flag overlapping claims between distinct boxes.
@@ -515,11 +522,32 @@ function entityOwnedByScope(entityId: string, scope: BoxScope): boolean {
     return scope.entityIds.has(entityId) && !scope.subtractedEntityIds.has(entityId);
 }
 
+// @topic report-claim-checking
 export function locationOwnedByScope(file: string, line: number, endLine: number, scope: BoxScope): boolean {
     return (
         locationInRanges(file, line, endLine, scope.ranges) &&
         !locationInRanges(file, line, endLine, scope.subtractedRanges)
     );
+}
+
+/** Whether the call or call site is code of the box, outside any box drawn inside it. */
+function lieInScope(entityId: string, location: Location, scope: BoxScope | undefined): boolean {
+    return (
+        scope !== undefined &&
+        (entityOwnedByScope(entityId, scope) ||
+            locationOwnedByScope(location.file, location.line, spanEndLine(location), scope))
+    );
+}
+
+/** The calls are on the anchored lines, but none of them is code of the arrow's source box. */
+function outsideFromResult(fromBoxId: string, sideAnchors: readonly ResolvedAnchor[]): ArrowCallCheckResult {
+    const places = sideAnchors.map((a) => `${a.file}:${a.line}`).join(', ');
+    const detail = `${PROOF_DISPLAY['not-checked'].label}: no anchored call is inside ${fromBoxId} (${places}); anchor the arrow at a call in the code of ${fromBoxId}, or widen the anchor of that box`;
+    return {
+        proof: { proof: 'not-checked', proofDetail: detail, reason: 'outside-from' },
+        findingLevel: 'warn',
+        findingMessage: detail,
+    };
 }
 
 function parseToTextParts(toText: string | undefined): { file?: string; symbol?: string } {
@@ -535,7 +563,12 @@ function parseToTextParts(toText: string | undefined): { file?: string; symbol?:
 function symbolMatchesEntity(symbolPath: string, entity: Entity): boolean {
     const entityQualified = entity.qualifiedName ?? entity.name;
     if (!entityQualified) return false;
-    return symbolPath === entityQualified || symbolPath.startsWith(`${entityQualified}.`) || symbolPath === entity.name;
+    if (symbolPath === entityQualified || symbolPath.startsWith(`${entityQualified}.`) || symbolPath === entity.name) {
+        return true;
+    }
+    if (entity.provider !== 'go' || entity.qualifiedName === undefined) return false;
+    const stripped = stripGoPackagePrefix(entity.location.file, entity.qualifiedName);
+    return stripped !== undefined && (symbolPath === stripped || symbolPath.startsWith(`${stripped}.`));
 }
 
 function targetMatchesBox(rel: Relation, boxId: string, index: CallSideIndex, scopes: BoxScopeResult): boolean {
@@ -591,8 +624,8 @@ function findConcreteEntityByTarget(rel: Relation, index: CallSideIndex): Entity
     const targetFile = typeof rel.attrs?.targetFile === 'string' ? rel.attrs.targetFile : toTextParts.file;
     const symbolPath = toTextParts.symbol;
     if (!targetFile || !symbolPath) return undefined;
-    const matches = (index.declarationsByFile.get(targetFile) ?? []).filter(
-        (d) => (d.qualifiedName ?? d.name) === symbolPath,
+    const matches = (index.declarationsByFile.get(targetFile) ?? []).filter((d) =>
+        matchesEntityQualifiedName(d, symbolPath),
     );
     return matches.length === 1 ? matches[0] : undefined;
 }
@@ -794,9 +827,9 @@ function checkSyntacticCallArrow(
         }
     }
 
-    const callSites = [...callSitesById.values()];
+    const anchoredSites = [...callSitesById.values()];
     const label = SYNTACTIC_LANGUAGE_LABELS[lang];
-    if (callSites.length === 0) {
+    if (anchoredSites.length === 0) {
         const places = sideAnchors.map((anchor) => `${anchor.file}:${anchor.line}`).join(', ');
         const detail = `no ${label} call sites at anchored lines (${places})`;
         return {
@@ -805,6 +838,10 @@ function checkSyntacticCallArrow(
             findingMessage: `${PROOF_DISPLAY.fault.label}: ${detail}`,
         };
     }
+
+    const fromScope = scopes.boxes.get(fromBoxId);
+    const callSites = anchoredSites.filter((site) => lieInScope(site.id, site.location, fromScope));
+    if (callSites.length === 0) return outsideFromResult(fromBoxId, sideAnchors);
 
     const toScope = scopes.boxes.get(toBoxId);
     const refusals: Array<{ reason: string; detail: string }> = [];
@@ -858,7 +895,7 @@ function checkSyntacticCallArrow(
                 const externalReason = reason ?? 'external';
                 refusals.push({
                     reason: externalReason,
-                    detail: relationDetail ?? `${calleeName} is external/${externalReason}`,
+                    detail: relationDetail ?? `${calleeName} is not code of this repository`,
                 });
             } else {
                 refusals.push({
@@ -1017,7 +1054,11 @@ function checkGenericTreeSitterCallArrow(
                 const dedupeKey = `${callName}\0${decl.id}`;
                 if (seenMatches.has(dedupeKey)) continue;
                 seenMatches.add(dedupeKey);
-                const symbolLabel = decl.qualifiedName ?? decl.name ?? callName;
+                const rawLabel = decl.qualifiedName ?? decl.name ?? callName;
+                const symbolLabel =
+                    decl.provider === 'go' && decl.qualifiedName !== undefined
+                        ? (stripGoPackagePrefix(decl.location.file, decl.qualifiedName) ?? rawLabel)
+                        : rawLabel;
                 matches.push(`${callName} -> ${symbolLabel} at ${decl.location.file}:${decl.location.line}`);
             }
         }
@@ -1058,6 +1099,7 @@ function checkGenericTreeSitterCallArrow(
 /**
  * Verify a picture arrow against call-graph facts and box scopes without calling `store.relations`.
  */
+// @topic report-claim-checking
 export function checkPictureArrowCall(
     arrow: ReportElementSpec,
     fromBoxId: string,
@@ -1181,20 +1223,18 @@ export function checkPictureArrowCall(
 
     const relevantFiles = new Set<string>([...anchorFiles, ...(fromScope?.files ?? []), ...(toScope?.files ?? [])]);
 
-    const overlappingCalls: Relation[] = [];
+    const anchoredCalls: Relation[] = [];
     for (const anchor of sideAnchors) {
-        const fileCalls = (index.callRelationsByFile.get(anchor.file) ?? []).filter(
-            (r) =>
-                r.provider === 'typescript' &&
-                spansOverlapLines(r.location.line, spanEndLine(r.location), anchor.line, anchor.endLine),
+        anchoredCalls.push(
+            ...(index.callRelationsByFile.get(anchor.file) ?? []).filter(
+                (r) =>
+                    r.provider === 'typescript' &&
+                    spansOverlapLines(r.location.line, spanEndLine(r.location), anchor.line, anchor.endLine),
+            ),
         );
-        if (fromScope) {
-            const scoped = fileCalls.filter((r) => entityOwnedByScope(r.from, fromScope));
-            overlappingCalls.push(...(scoped.length > 0 ? scoped : fileCalls));
-        } else {
-            overlappingCalls.push(...fileCalls);
-        }
     }
+    const overlappingCalls = anchoredCalls.filter((r) => lieInScope(r.from, r.location, fromScope));
+    if (anchoredCalls.length > 0 && overlappingCalls.length === 0) return outsideFromResult(fromBoxId, sideAnchors);
 
     const matchedCalls = overlappingCalls.filter(
         (rel) => rel.resolved && rel.certainty === 'compiler' && targetMatchesBox(rel, toBoxId, index, scopes),
@@ -1258,6 +1298,7 @@ export function checkPictureArrowCall(
 }
 
 /** Verify a render arrow against compiler-resolved JSX component relations. */
+// @topic report-claim-checking
 export function checkPictureArrowRender(
     arrow: ReportElementSpec,
     fromBoxId: string,
@@ -1419,6 +1460,7 @@ export function checkPictureArrowRender(
  * Never verifies a return as a forward call, and never verifies without independent TS receipt evidence:
  * Rust/WGSL/unanchored returns and shared call anchors whose return value is not received stay `not-checked`.
  */
+// @topic report-claim-checking
 export function checkPictureArrowReturn(
     arrow: ReportElementSpec,
     fromBoxId: string,
@@ -1506,13 +1548,7 @@ export function checkPictureArrowReturn(
                 r.provider === 'typescript' &&
                 spansOverlapLines(r.location.line, spanEndLine(r.location), anchor.line, anchor.endLine),
         );
-        const scoped = toScope
-            ? fileCalls.filter(
-                  (r) =>
-                      entityOwnedByScope(r.from, toScope) ||
-                      locationOwnedByScope(r.location.file, r.location.line, spanEndLine(r.location), toScope),
-              )
-            : fileCalls;
+        const scoped = toScope ? fileCalls.filter((r) => lieInScope(r.from, r.location, toScope)) : fileCalls;
         for (const rel of scoped) {
             const key = relationKey(rel);
             if (seenRelationKeys.has(key)) continue;
@@ -1679,6 +1715,7 @@ function uniqueTargetBoxForRelation(rel: Relation, index: CallSideIndex, scopes:
  * Collect resolved internal TypeScript `calls`/`constructs` links between distinct drawn boxes
  * that have no drawn arrow in `pic`. WGSL links are omitted (no call-fact provider).
  */
+// @topic report-claim-checking
 export function collectOmittedCallLinks(
     pic: ReportPictureSpec,
     drawnArrowPairs: ReadonlySet<string>,

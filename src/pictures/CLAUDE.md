@@ -9,10 +9,10 @@ Generates deterministic review pictures (raster PNG/Canvas, sidecars, text, and 
 - `verify.ts`: checks PNG dimensions, text/mark sizes, callout caps, and sidecars (`verifyPictureSidecar`, `verifyLinkChanges`, `verifyQuietChanges`, `verifyCoverage`, `verifyCoChange`, `verifyRuntimeRoutes`, `verifyRuntimeDelta`).
 
 ## Entry points
-- `src/cli/pictures.ts` imports `encode.ts`, `font.ts`, `model.ts`, `render.ts`, and `verify.ts` (`archlens-pictures` bin).
+- `src/cli/pictures-ts.ts` (behind the `pictures.ts` shim, `archlens-pictures` bin) imports `encode.ts`, `font.ts`, `model.ts`, `render.ts`, and `verify.ts`.
 
 ## Must not import
 - At any depth: viewer folders, `cli`, `server`, `tools/`, `typescript`, or anything that loads `fs`/`child_process` at runtime.
 
 ## Commands
-- `pnpm run build`, then `node --test tests/pictures.test.cjs tests/contracts.test.cjs tests/picture-geometry-parity.test.cjs tests/picture-link-evidence.test.cjs tests/third-party-notices.test.cjs tests/quality.test.cjs tests/runtime.test.cjs`
+- `pnpm run build`, then `node --test tests/pictures.test.cjs tests/contracts.test.cjs tests/picture-geometry-parity.test.cjs tests/picture-link-evidence.test.cjs tests/third-party-notices.test.cjs tests/quality.test.cjs`

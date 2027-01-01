@@ -1,0 +1,243 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Late sections</title><style>:root{--al-canvas:#ffffff;--al-surface:#f4f6f8;--al-ink:#1b1f24;--al-ink-muted:#57606a;--al-line:#808a95;--al-untouched:#c4cbd3;--al-focus:#1b1f24;--al-on-badge:#ffffff;--al-added:#28744a;--al-modified:#093995;--al-moved:#8258aa;--al-removed:#5b646f;--al-removed-fill:#fcdbb7;--al-fault:#b71c0e;--al-caution:#8a6d00;--al-diff-add:#e6ffec;--al-diff-del:#f1e8d5;--al-cat-1:#0e3a7b;--al-cat-2:#3b7759;--al-cat-3:#776a90;--al-cat-4:#3a4204;--al-heat-low:#eaedf0;--al-heat-mid:#b0b8c1;--al-heat-high:#7e8893;--al-dash-inferred:6 4;--al-dash-authored:1.5 3.5;}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--al-canvas:#0c1421;--al-surface:#131f30;--al-ink:#e5eef9;--al-ink-muted:#a1b2c8;--al-line:#7d8ea3;--al-untouched:#33445a;--al-focus:#e5eef9;--al-on-badge:#0c1421;--al-added:#a2e694;--al-modified:#32a5fb;--al-moved:#d4b4f8;--al-removed:#aeb9c4;--al-removed-fill:#543a19;--al-fault:#f17070;--al-caution:#f0b44c;--al-diff-add:#12341f;--al-diff-del:#3a3022;--al-cat-1:#24abe8;--al-cat-2:#b0efcc;--al-cat-3:#fbccfb;--al-cat-4:#649406;--al-heat-low:#182231;--al-heat-mid:#39495f;--al-heat-high:#596c86;}}
+:root[data-theme="dark"]{--al-canvas:#0c1421;--al-surface:#131f30;--al-ink:#e5eef9;--al-ink-muted:#a1b2c8;--al-line:#7d8ea3;--al-untouched:#33445a;--al-focus:#e5eef9;--al-on-badge:#0c1421;--al-added:#a2e694;--al-modified:#32a5fb;--al-moved:#d4b4f8;--al-removed:#aeb9c4;--al-removed-fill:#543a19;--al-fault:#f17070;--al-caution:#f0b44c;--al-diff-add:#12341f;--al-diff-del:#3a3022;--al-cat-1:#24abe8;--al-cat-2:#b0efcc;--al-cat-3:#fbccfb;--al-cat-4:#649406;--al-heat-low:#182231;--al-heat-mid:#39495f;--al-heat-high:#596c86;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--al-canvas);color:var(--al-ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 64px}
+body.open main{margin-right:min(640px,50vw)}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:18px;margin:28px 0 10px}h3{margin:6px 0}
+.lead{max-width:80ch}.hint{color:var(--al-ink-muted);font-size:13px}
+.mono,code,.diff{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.terms{display:grid;gap:2px;margin:12px 0}.terms div{display:flex;gap:8px}.terms dt{font-weight:600;white-space:nowrap}.terms dd{margin:0;color:var(--al-ink-muted)}
+.pic{display:block;max-width:100%;height:auto;margin:4px 0 8px}
+.picture{overflow-x:auto}body.open .pic{max-width:none}
+.pic .lane{fill:var(--al-surface);stroke:var(--al-untouched)}
+.pic .hd{fill:transparent;stroke:none}
+.pic [data-open]{cursor:pointer}
+.pic [data-open]:focus{outline:none}
+.pic [data-open]:focus-visible>.frame,.pic [data-open]:focus-visible>.hd{stroke:var(--al-focus);stroke-width:3}
+.pic .wire:focus-visible .w{stroke-width:5}
+.pic .frame{fill:var(--al-canvas);stroke:var(--al-line);stroke-width:1.5}
+.pic .added>.frame{stroke:var(--al-added);stroke-width:2.5}.pic .modified>.frame{stroke:var(--al-modified);stroke-width:2.5}.pic .moved>.frame{stroke:var(--al-moved);stroke-width:2.5}
+.pic .sel>.frame,.pic .sel>.hd{stroke:var(--al-focus);stroke-width:3}.pic .wire.sel .w{stroke-width:5}
+.pic text{fill:var(--al-ink)}
+.pic .t-caption,.pic .t-sub,.pic .t-ref,.pic .t-note,.pic .empty{fill:var(--al-ink-muted)}.pic .t-note,.pic .empty{font-style:italic}
+.pic .lh[data-open] .t-lane{text-decoration:underline}
+.pic .pill-r{fill:var(--al-removed)}.pic .pill-r.added{fill:var(--al-added)}.pic .pill-r.modified{fill:var(--al-modified)}.pic .pill-r.moved{fill:var(--al-moved)}
+.pic .pill-t{fill:var(--al-on-badge)}
+.w{fill:none;stroke-width:2}.pic .hit{fill:none;stroke:transparent;stroke-width:14}
+.tip{stroke:none}
+.call .w{stroke:var(--al-line)}.call .tip{fill:var(--al-line)}
+.return .w,.message .w,.transfer .w,.gpu .w{stroke:var(--al-ink)}
+.render .w{stroke:var(--al-ink)}.channel .w{stroke:var(--al-ink);stroke-dasharray:6 4}
+.message .tip{fill:none;stroke:var(--al-ink);stroke-width:1.8}
+.return .tip,.transfer .tip,.gpu .tip{fill:var(--al-ink)}
+.render .tip{fill:none;stroke:var(--al-ink);stroke-width:1.8}.channel .tip{fill:var(--al-ink)}
+.pic .return .t-label,.pic .message .t-label,.pic .transfer .t-label,.pic .gpu .t-label{fill:var(--al-ink)}
+.pic .render .t-label{fill:var(--al-ink)}.pic .channel .t-label{fill:var(--al-ink)}
+.pic .t-badge.added{fill:var(--al-added)}.pic .t-badge.modified{fill:var(--al-modified)}.pic .t-badge.moved{fill:var(--al-moved)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:13px;color:var(--al-ink-muted);margin:12px 0}
+.legend svg{vertical-align:middle;margin-right:4px}
+.pic .t-lane{font-size:15px;font-weight:600}
+.pic .t-caption{font-size:13px;font-weight:400}
+.pic .t-note{font-size:12px;font-weight:400}
+.pic .t-title{font-size:14px;font-weight:600}
+.pic .t-sub{font-size:13px;font-weight:400}
+.pic .t-ref{font-size:11px;font-weight:400;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.pic .t-label{font-size:12px;font-weight:400;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.pic .t-badge{font-size:11px;font-weight:700}
+.pill{display:inline-block;border-radius:9px;padding:0 8px;font-size:12px;color:var(--al-on-badge);background:var(--al-removed);margin-right:6px}
+.pill.added{background:var(--al-added)}.pill.modified{background:var(--al-modified)}.pill.moved{background:var(--al-moved)}
+.au{display:inline-block;font-size:11px;border:1px solid var(--al-line);border-radius:4px;padding:0 4px;margin-right:6px;color:var(--al-ink-muted)}
+aside{position:fixed;top:0;right:0;bottom:0;width:min(640px,50vw);overflow:auto;background:var(--al-canvas);border-left:1px solid var(--al-line);padding:16px;display:none}
+body.open aside{display:block}
+.x{float:right;font-size:20px;background:none;border:0;color:var(--al-ink);cursor:pointer}
+.sn{border:1px solid var(--al-untouched);border-radius:6px;margin:10px 0;overflow:auto}
+.sh{display:flex;justify-content:space-between;gap:8px;padding:4px 8px;background:var(--al-surface);font-size:12px}
+a{color:var(--al-modified)}
+.diff{border-collapse:collapse;width:100%}.diff td{padding:0 6px;white-space:pre;vertical-align:top}
+.diff .ln{color:var(--al-ink-muted);text-align:right;user-select:none;width:1%}.diff .sg{width:1%;user-select:none}
+.diff tr.add{background:var(--al-diff-add)}.diff tr.del{background:var(--al-diff-del)}.diff tr.focus td.ln{font-weight:700;color:var(--al-ink)}
+.diff tr.add td,.diff tr.del td,.diff tr.add span,.diff tr.del span{color:var(--al-ink)}
+.diff tr.gap td{color:var(--al-ink-muted);background:var(--al-surface)}
+.fault{color:var(--al-fault)}
+.hljs-keyword,.hljs-built_in,.hljs-type,.hljs-selector-tag{color:var(--al-cat-1)}
+.hljs-string,.hljs-regexp,.hljs-attr{color:var(--al-cat-2)}
+.hljs-number,.hljs-literal,.hljs-symbol{color:var(--al-cat-3)}
+.hljs-title,.hljs-name,.hljs-section{color:var(--al-cat-4)}
+.hljs-comment,.hljs-meta{color:var(--al-ink-muted);font-style:italic}
+.time-pic .tgroup{fill:var(--al-surface);stroke:var(--al-untouched);stroke-width:1}
+.time-pic .tsep{stroke:var(--al-untouched);stroke-width:1}
+.time-pic .tgrid{stroke:var(--al-untouched);stroke-width:1;stroke-dasharray:4 3}
+.time-pic .taxis{stroke:var(--al-line);stroke-width:1}
+.time-pic .hatch-bg{fill:var(--al-surface)}
+.time-pic .hatch-ln{stroke:var(--al-line);stroke-width:1.2}
+.time-pic .tbar-r{stroke-width:1.5}
+.time-pic .tbar.heatLow .tbar-r{fill:var(--al-heat-low);stroke:var(--al-ink)}
+.time-pic .tbar.heatMid .tbar-r{fill:var(--al-heat-mid);stroke:var(--al-ink)}
+.time-pic .tbar.heatHigh .tbar-r{fill:var(--al-heat-high);stroke:var(--al-ink)}
+.time-pic .tbar.unmeasured .tbar-r,.time-pic .tbar.missing .tbar-r{fill:url(#time-hatch);stroke:var(--al-line)}
+.time-pic .tbar-leader{stroke:var(--al-line);stroke-width:1}
+.time-pic .t-muted{fill:var(--al-ink-muted)}
+.time-pic .caution,.caution{fill:var(--al-caution);color:var(--al-caution);font-weight:700}
+.time-pic .tlh[data-open] .t-title{text-decoration:underline}
+.time-pic [data-open]:focus-visible>rect.tbar-r,.time-pic .tbar.sel>rect.tbar-r{stroke:var(--al-focus);stroke-width:3}
+.time-pic [data-open]:focus-visible>rect.hd,.time-pic .tlh.sel>rect.hd{stroke:var(--al-focus);stroke-width:3}
+.time-pic .tinst-ln{stroke:var(--al-line);stroke-width:1;stroke-dasharray:2 2}
+.time-pic .tinst-hit{fill:transparent;stroke:none}
+.time-pic .tinst[data-open]:focus-visible>.tinst-hit,.time-pic .tinst.sel>.tinst-hit{stroke:var(--al-focus);stroke-width:2}
+.pill.timing{background:var(--al-surface);color:var(--al-ink);border:1px solid var(--al-line)}
+.pill.timing-caution{background:var(--al-surface);color:var(--al-caution);border:1px solid var(--al-caution)}
+.timing-meta{display:grid;grid-template-columns:minmax(96px,185px) minmax(0,1fr);gap:4px 12px;margin:10px 0;font-size:13px}
+.timing-meta dt{color:var(--al-ink-muted);font-weight:600;min-width:0;overflow-wrap:anywhere;word-break:break-word}.timing-meta dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.tlegend-swatch{vertical-align:middle;margin-right:4px}
+.outcomes{margin:24px 0}
+.outcomes-table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+.outcomes-table th,.outcomes-table td{border-bottom:1px solid var(--al-untouched);padding:8px 10px;text-align:left;vertical-align:top}
+.outcomes-table th{background:var(--al-surface);font-weight:600;color:var(--al-ink)}
+.outcomes-table .ink{color:var(--al-ink)}
+.outcomes-table .fault{font-weight:600}
+.outcomes-table .outcome-sub{display:block;color:var(--al-ink-muted);font-size:12px;margin-top:2px}
+.outcomes-table .outcome-src{display:block;font-size:12px}
+.outcome-missing{margin:6px 0 10px;padding-left:18px;font-size:13px;color:var(--al-ink-muted)}
+.crates-pic .cband rect{fill:var(--al-surface);stroke:var(--al-untouched)}.crates-pic .cband-bg{fill:var(--al-surface);opacity:.92}.crates-pic .cband-lbl{fill:var(--al-ink-muted);font-size:13px;font-weight:600}
+.crates-pic .crate rect{fill:var(--al-canvas);stroke:var(--al-line);stroke-width:1.2}.crates-pic .crate text{fill:var(--al-ink);font-size:14px;text-anchor:middle}
+.crates-pic .crate .csub{fill:var(--al-ink-muted);font-size:12px}.crates-pic .crate.focus rect{stroke:var(--al-focus);stroke-width:2}
+.crates-pic .crate.collapsed rect{fill:var(--al-surface);stroke-dasharray:4 3}.crates-pic .crate.added rect{stroke:var(--al-added);stroke-width:2.5}.crates-pic .crate.removed rect{stroke:var(--al-removed);stroke-width:2.5;stroke-dasharray:6 3}
+.crates-pic .crate.compound rect{fill:var(--al-surface);stroke:var(--al-line);stroke-width:1.4}
+.crates-pic .crate-head{pointer-events:none}.crates-pic .crate-head-bg{fill:var(--al-surface);opacity:.92}.crates-pic .crate-head text{fill:var(--al-ink);font-size:14px;text-anchor:middle}.crates-pic .crate-head .csub{fill:var(--al-ink-muted);font-size:12px}
+.crates-pic .cmod rect{fill:var(--al-canvas);stroke:var(--al-line);stroke-width:1.2}.crates-pic .cmod text{fill:var(--al-ink);font-size:12px;text-anchor:middle}
+.crates-pic .cmod .csub{fill:var(--al-ink-muted);font-size:11px}.crates-pic .cmod.focus rect{stroke:var(--al-focus);stroke-width:2}
+.crates-pic .cmod.added rect{stroke:var(--al-added);stroke-width:2.2}.crates-pic .cmod.modified rect{stroke:var(--al-modified);stroke-width:2.2}.crates-pic .cmod.removed rect{stroke:var(--al-removed);stroke-width:2.2;stroke-dasharray:5 3}
+.crates-pic .cedge .w,.crate-legend .w{fill:none;stroke:var(--al-untouched);stroke-width:1.4}.crates-pic .cedge .hit,.crates-pic .cuse .hit{fill:none;stroke:transparent;stroke-width:12}
+.cedge.added .w{stroke:var(--al-added);stroke-width:3}.cedge.removed .w{stroke:var(--al-removed);stroke-width:3}.cedge.modified .w{stroke:var(--al-modified);stroke-width:3}
+.cedge.dev .w{stroke-dasharray:2 3}.cedge.build .w{stroke-dasharray:10 3 2 3}.cedge.optional .w{stroke-dasharray:7 3}.cedge.mixed .w{stroke-dasharray:5 2 2 2}
+.crates-pic .cuse .w,.crate-legend .cuse-sw{fill:none;stroke:var(--al-line);stroke-width:1.5;stroke-dasharray:3 2}
+.crates-pic .cuse.added .w{stroke:var(--al-added);stroke-width:2.4;stroke-dasharray:none}.crates-pic .cuse.removed .w{stroke:var(--al-removed);stroke-width:2.4;stroke-dasharray:5 3}.crates-pic .cuse.modified .w{stroke:var(--al-modified);stroke-width:2.4;stroke-dasharray:none}
+.crates-pic .sel .w,.crates-pic .cedge:focus-visible .w,.crates-pic .cuse:focus-visible .w{stroke:var(--al-focus)}.crates-pic .crate.sel rect,.crates-pic .crate:focus-visible rect,.crates-pic .cmod.sel rect,.crates-pic .cmod:focus-visible rect{stroke:var(--al-focus);stroke-width:3}
+.crates-pic marker .tip{fill:var(--al-untouched)}.crates-pic marker.use-tip .tip{fill:var(--al-line)}.crates-pic marker.added .tip{fill:var(--al-added)}.crates-pic marker.removed .tip{fill:var(--al-removed)}.crates-pic marker.modified .tip{fill:var(--al-modified)}
+.crates-pic .clabel-bg{fill:var(--al-canvas);opacity:.92}.crates-pic .clabel{fill:var(--al-ink-muted);font-size:11px;text-anchor:middle;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.crates-pic .cedge.added .clabel,.crates-pic .cuse.added .clabel{fill:var(--al-added);font-weight:600}.crates-pic .cedge.modified .clabel,.crates-pic .cuse.modified .clabel{fill:var(--al-modified);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--al-ink-muted)}.chip{border:1px dashed var(--al-line);background:var(--al-surface);border-radius:6px;padding:3px 9px}.chip b{color:var(--al-ink);font-weight:500;margin-right:4px}
+.crate-notes{max-width:80ch;padding-left:18px}
+.frame-section{margin:24px 0}
+.frame-runs{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px;font-size:13px}
+.frame-run{border:1px solid var(--al-untouched);background:var(--al-surface);border-radius:6px;padding:6px 10px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.frame-scroll{overflow-x:auto;max-width:100%}
+.frame-pic{display:block;max-width:100%;height:auto;margin:4px 0 8px}body.open .frame-pic{max-width:none}
+.frame-pic [data-open]{cursor:pointer}.frame-pic [data-open]:focus{outline:none}
+.frame-pic .fstep .frame{fill:var(--al-canvas);stroke:var(--al-line);stroke-width:1.6}
+.frame-pic .fres .frame{fill:var(--al-surface);stroke:var(--al-line);stroke-width:1.4}
+.frame-pic .fres.seeded .frame{stroke-dasharray:4 3}
+.frame-pic .fstep.fault .frame,.frame-pic .fres.fault .frame{stroke:var(--al-fault);stroke-width:2.5}
+.frame-pic .fstep.sel .frame,.frame-pic .fstep:focus-visible .frame,.frame-pic .fres.sel .frame,.frame-pic .fres:focus-visible .frame{stroke:var(--al-focus);stroke-width:3}
+.frame-pic text{fill:var(--al-ink)}
+.frame-pic .t-title{font-size:14px;font-weight:600}.frame-pic .t-sub{font-size:12px;fill:var(--al-ink-muted)}
+.frame-pic .fbadge-r{fill:var(--al-surface);stroke:var(--al-line);stroke-width:1}.frame-pic .fbadge-t{font-size:11px;font-weight:700;fill:var(--al-ink)}
+.frame-pic .fedge .hit{fill:none;stroke:transparent;stroke-width:12}.frame-pic .fedge .w{fill:none;stroke-width:2.2}
+.frame-pic .f-write .w,.frame-legend .f-write .w{stroke:var(--al-cat-1);stroke-width:2.6}.frame-pic marker.f-write .tip,.frame-legend .f-write .tip{fill:var(--al-cat-1)}
+.frame-pic .f-read .w,.frame-legend .f-read .w{stroke:var(--al-cat-2);stroke-width:2}.frame-pic marker.f-read .tip-open,.frame-legend .f-read .tip-open{fill:none;stroke:var(--al-cat-2);stroke-width:1.8}
+.frame-pic .f-upload .w,.frame-legend .f-upload .w{stroke:var(--al-cat-3);stroke-width:2.2;stroke-dasharray:7 3}.frame-pic marker.f-upload .tip,.frame-legend .f-upload .tip{fill:var(--al-cat-3)}
+.frame-pic .fedge.fault .w,.frame-legend .f-fault .w{stroke:var(--al-fault);stroke-width:2.8}.frame-pic marker.f-fault .tip,.frame-legend .f-fault .tip{fill:var(--al-fault)}
+.frame-pic .fedge.sel .w,.frame-pic .fedge:focus-visible .w{stroke:var(--al-focus);stroke-width:3.5}
+.frame-pic .flabel-bg{fill:var(--al-canvas);opacity:.92}.frame-pic .flabel{font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--al-ink-muted);text-anchor:middle}
+.frame-pic .fedge.fault .flabel{fill:var(--al-fault);font-weight:600}
+.frame-hazards{margin:8px 0 0;padding-left:18px;font-size:13px}
+.pill.frame-call-shape{background:var(--al-cat-1)}.pill.frame-measured{background:var(--al-cat-2)}.pill.frame-consistency{background:var(--al-cat-4)}
+.preview-fault-banner{border:2px solid var(--al-fault);background:var(--al-surface);color:var(--al-fault);border-radius:6px;padding:10px 14px;margin:0 0 16px;font-weight:600}
+.pic-omitted{margin:6px 0 14px;font-size:13px}.pic-omitted ul{margin:4px 0 6px;padding-left:18px}
+.pic-authored{margin:4px 0}
+.bundle-items{padding-left:18px;font-size:13px}.bundle-items li{margin:4px 0}.timing-meta .bundle-items{margin:0}
+.type-def{margin:0;padding:8px;background:var(--al-surface);border:1px solid var(--al-untouched);border-radius:4px;max-width:100%;overflow:auto;overflow-x:auto;white-space:pre-wrap}
+.report-footer{margin-top:28px;border-top:1px solid var(--al-untouched);padding-top:10px}
+.report-proof-counts{margin:4px 0 0;padding-left:18px}
+.pic-nav{margin:0 0 8px;font-size:13px}
+.pic-nav a,.zoom-link{color:var(--al-modified);text-decoration:none;font-size:12px}
+.pic-nav a:hover,.zoom-link:hover{text-decoration:underline}
+.pic .zoom-link-t{fill:var(--al-modified);font-size:12px;font-weight:600;cursor:pointer}
+.pic .port-row{cursor:pointer}
+.pic .port-row-bg{fill:transparent;stroke:none}
+.pic .port-row:hover .port-row-bg,.pic .port-row.sel .port-row-bg,.pic .port-row:focus-visible .port-row-bg{fill:var(--al-surface)}
+.pic .port-row:focus-visible .port-row-bg{stroke:var(--al-focus);stroke-width:1.5}
+.pic .port-pin{fill:var(--al-canvas);stroke:var(--al-line);stroke-width:1.8}
+.pic .port-pin.proof-verified{fill:var(--al-added);stroke:var(--al-added)}
+.pic .port-pin.proof-syntactic,.pic .port-pin.proof-authored{fill:var(--al-canvas);stroke:var(--al-line)}
+.pic .port-pin.proof-unchecked{fill:var(--al-surface);stroke:var(--al-caution)}
+.pic .port-pin.proof-fault{fill:var(--al-fault);stroke:var(--al-fault)}
+.pic .port-row-unwired:not(.proof-fault) .port-pin{fill:var(--al-canvas);stroke:var(--al-untouched)}
+.pic .port-row-unwired .t-port-name,.pic .port-row-unwired .t-port-type{fill:var(--al-ink-muted)}
+.pic .port-row-boundary:not(.proof-fault) .port-pin{fill:var(--al-canvas)}
+.pic .t-port-name{font-size:12px;font-weight:600;fill:var(--al-ink)}
+.pic .t-port-type{font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--al-ink-muted)}
+.pic .t-port-type.port-typeref{fill:var(--al-modified);text-decoration:underline;cursor:pointer}
+.pic .t-port-tag{font-size:11px;font-weight:600;fill:var(--al-ink-muted)}
+.pic .pill-r.port-tag{fill:var(--al-surface);stroke:var(--al-line);stroke-width:1}
+.pic .pill-t.port-tag{fill:var(--al-ink-muted);font-weight:600}
+.pic .bundle-rail{fill:none;stroke:var(--al-line);stroke-width:1.6}
+.pic .bundle-wire{fill:none;stroke-width:3.5}
+.pic .bundle:focus-visible .bundle-wire,.pic .bundle.sel .bundle-wire{stroke:var(--al-focus);stroke-width:4.5}
+.pic .proof-verified .w{stroke-dasharray:none}
+.pic .proof-syntactic .w,.pic .bundle.proof-syntactic .bundle-wire,.frame-pic .fedge.frame-call-shape .w{stroke-dasharray:var(--al-dash-inferred)}
+.pic .proof-authored .w,.pic .bundle.proof-authored .bundle-wire,.frame-pic .fedge.proof-authored .w{stroke-dasharray:var(--al-dash-authored)}
+.pic .proof-unchecked .w,.pic .bundle.proof-unchecked .bundle-wire,.frame-pic .fedge.proof-unchecked .w{stroke:var(--al-caution);stroke-dasharray:var(--al-dash-authored)}
+.pic marker.proof-unchecked .tip,.frame-pic marker.proof-unchecked .tip{fill:var(--al-caution);stroke:var(--al-caution)}
+.pic .proof-fault .w,.pic .bundle.proof-fault .bundle-wire,.frame-pic .fedge.proof-fault .w{stroke:var(--al-fault);stroke-width:2.8}
+.pic .bundle.proof-fault .bundle-wire{stroke-width:3.5}
+.pic marker.proof-fault .tip,.frame-pic marker.proof-fault .tip{fill:var(--al-fault);stroke:var(--al-fault)}
+.pic .t-badge.proof-fault,.pic .bundle.proof-fault .t-label{fill:var(--al-fault);font-weight:600}
+.pic .t-badge.proof-unchecked,.pic .bundle.proof-unchecked .t-label{fill:var(--al-caution);font-weight:600}
+.pic .t-badge.proof-syntactic,.pic .t-badge.proof-authored{fill:var(--al-ink-muted)}
+.pic .pill-r.proof-verified{fill:var(--al-surface);stroke:var(--al-added);stroke-width:1}
+.pic .pill-t.proof-verified{fill:var(--al-added)}
+.pic .pill-r.proof-syntactic{fill:var(--al-surface);stroke:var(--al-line);stroke-dasharray:var(--al-dash-inferred);stroke-width:1}
+.pic .pill-t.proof-syntactic{fill:var(--al-ink-muted)}
+.pic .pill-r.proof-authored{fill:var(--al-surface);stroke:var(--al-line);stroke-dasharray:var(--al-dash-authored);stroke-width:1}
+.pic .pill-t.proof-authored{fill:var(--al-ink-muted)}
+.pic .pill-r.proof-unchecked{fill:var(--al-surface);stroke:var(--al-caution);stroke-width:1}
+.pic .pill-t.proof-unchecked{fill:var(--al-caution)}
+.pic .pill-r.proof-fault{fill:var(--al-fault);stroke:var(--al-fault)}
+.pic .pill-t.proof-fault{fill:var(--al-on-badge)}
+.pill.proof-verified{background:var(--al-added)}
+.pill.proof-syntactic{background:var(--al-surface);color:var(--al-ink);border:1px dashed var(--al-line)}
+.pill.proof-authored{background:var(--al-surface);color:var(--al-ink);border:1px dotted var(--al-line)}
+.pill.proof-unchecked{background:var(--al-surface);color:var(--al-caution);border:1px solid var(--al-caution)}
+.pill.proof-fault{background:var(--al-fault)}
+.frame-pic .pill-r{fill:var(--al-surface);stroke:var(--al-line);stroke-width:1}
+.frame-pic .pill-t{font-size:11px;font-weight:700;fill:var(--al-ink)}
+.frame-pic .pill-r.frame-measured{stroke:var(--al-cat-2)}
+.frame-pic .pill-r.proof-fault{fill:var(--al-fault);stroke:var(--al-fault)}
+.frame-pic .pill-t.proof-fault{fill:var(--al-on-badge)}
+.frame-pic .fstep.proof-fault .frame,.frame-pic .fres.proof-fault .frame{stroke:var(--al-fault);stroke-width:2.5}
+.frame-pic .fedge.proof-fault .flabel{fill:var(--al-fault);font-weight:600}</style></head><body><main><h1>Late sections</h1><section class="picture frame-section"><h2>Frame &lt;</h2><p class="hint">c</p><div class="frame-runs"><div class="frame-run"><span><b>gpu-frame</b> <span class="mono">g.json</span></span><span>backend: vulkan&lt;</span><span>scope: <b>partial</b></span><span>revision: <span class="caution">! </span>mismatch (x&lt;)</span><span>scenario: <span class="mono">frames=2 name=a&lt; vsync=false</span></span><span>passCounts: measured · timestamps: unmeasured · resourceAccesses: measured</span><span class="caution">m&lt;</span><span class="hint">unmatched passes: p&lt;, q</span></div><div class="frame-run"><span><b>gpu-frame</b> <span class="mono">none</span></span><span>backend: metal</span><span>scope: <b>full-frame</b></span><span>revision: matched</span><span>scenario: <span class="mono">unspecified</span></span><span>passCounts: unmeasured · timestamps: measured · resourceAccesses: unmeasured</span></div></div><div class="legend frame-legend"><span class="f-write"><svg width="30" height="10" aria-hidden="true"><path class="w" d="M1,5L21,5"/><path class="tip" d="M20,0L30,5L20,10z"/></svg>write</span><span class="f-read"><svg width="30" height="10" aria-hidden="true"><path class="w" d="M1,5L25,5"/><path class="tip-open" d="M19,1L27,5L19,9"/></svg>read</span><span class="f-upload"><svg width="30" height="10" aria-hidden="true"><path class="w" d="M1,5L20,5"/><path class="tip" d="M20,5L25,1L30,5L25,9z"/></svg>upload</span><span class="f-fault"><svg width="30" height="10" aria-hidden="true"><path class="w" d="M1,5L21,5"/><path class="tip" d="M20,0L30,5L20,10z"/></svg>fault</span><span>proof: call-shape · consistency · measured · authored; click any pass, resource or arrow for source</span></div><div class="frame-scroll"><svg class="frame-pic" width="300" height="160" viewBox="0 0 300 160" role="group" aria-label="Frame &lt;"><defs><marker id="frame-tip-write" class="f-write" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="tip" d="M0,0L10,5L0,10z"/></marker><marker id="frame-tip-read" class="f-read" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="tip-open" d="M1,1L9,5L1,9"/></marker><marker id="frame-tip-upload" class="f-upload" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="tip" d="M0,5L5,1L10,5L5,9z"/></marker><marker id="frame-tip-fault" class="f-fault proof-fault" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="tip" d="M0,0L10,5L0,10z"/></marker></defs><g class="frame-row" transform="translate(0,0)"></g></svg></div><ul class="frame-hazards"><li class="fault"><b>[consistency]</b> h&lt;</li></ul></section><section class="picture time-section"><h2>Time &lt;</h2><p class="hint">cap</p><div class="legend"><span><svg class="tlegend-swatch" width="44" height="12" aria-hidden="true"><rect x="1" y="1" width="12" height="10" rx="2" style="fill:var(--al-heat-low);stroke:var(--al-ink)"/><rect x="16" y="1" width="12" height="10" rx="2" style="fill:var(--al-heat-mid);stroke:var(--al-ink)"/><rect x="31" y="1" width="12" height="10" rx="2" style="fill:var(--al-heat-high);stroke:var(--al-ink)"/></svg>shorter → longer measured span</span><span><svg class="tlegend-swatch" width="18" height="12" aria-hidden="true"><defs><pattern id="time-legend-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:var(--al-surface)"/><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--al-line);stroke-width:1.5"/></pattern></defs><rect x="1" y="1" width="16" height="10" rx="2" fill="url(#time-legend-hatch)" style="stroke:var(--al-line)"/></svg>not measured</span><span><span class="caution">!</span> revision or resolution caveat</span><span>⟲ point event; click or press Enter on any bar or header for source &amp; run</span></div><svg class="pic time-pic" width="832" height="416" viewBox="0 0 832 416" role="group" aria-label="Time &lt;"><defs><pattern id="time-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" class="hatch-bg"/><line x1="0" y1="0" x2="0" y2="10" class="hatch-ln"/></pattern></defs><rect class="tgroup" x="12" y="12" width="808" height="168.75" rx="6"/><rect class="tgroup" x="12" y="194.75" width="808" height="168.75" rx="6"/><line class="tgrid" x1="172" y1="61.75000000000001" x2="172" y2="363.5"/><line class="tgrid" x1="493" y1="61.75000000000001" x2="493" y2="363.5"/><line class="tgrid" x1="814" y1="61.75000000000001" x2="814" y2="363.5"/><g class="tlh" data-open="side-base" tabindex="0" role="button" aria-label="base &lt;: show source and run details"><rect class="hd" x="12" y="12" width="808" height="49.75000000000001"/><text class="t-title" x="20" y="34">base &lt; · r1</text><text class="t-ref t-muted" x="20" y="49.900000000000006"><tspan class="caution">! </tspan>source: s.json · rev: mismatch (d)</text></g><line class="tsep" x1="12" y1="61.75000000000001" x2="820" y2="61.75000000000001"/><text class="t-sub" x="20" y="82.75">main</text><text class="t-ref t-muted" x="20" y="98.3"><tspan class="caution">! </tspan>poll 0.1 ms</text><g class="tbar heatHigh" data-open="span-base" tabindex="0" role="button" aria-label="base &lt; main load &lt;: 1.5 ms"><rect class="tbar-r" x="172" y="90.75" width="481.5" height="24" rx="3"/><text class="t-label" x="178" y="106.95">load &lt; · 1.5 ms</text></g><g class="tbar unmeasured" data-open="span2-base" tabindex="0" role="button" aria-label="base &lt; main tiny: 0.003 ms (not measured)"><rect class="tbar-r" x="685.6" y="90.75" width="2" height="24" rx="3"/><line class="tbar-leader" x1="686.6" y1="90.75" x2="686.6" y2="87.75"/><text class="t-label" x="579" y="84.75"><tspan class="caution">! </tspan>tiny · 0.003 ms (not measured)</text></g><g class="tinst" data-open="inst-base" tabindex="0" role="button" aria-label="base &lt; main tick at 0.7 ms"><line class="tinst-ln" x1="396.7" y1="114.75" x2="396.7" y2="120.75"/><circle class="tinst-hit" cx="396.7" cy="125.75" r="8"/><text class="t-label" x="396.7" y="129.95" text-anchor="middle">⟲</text></g><line class="tsep" x1="12" y1="140.75" x2="820" y2="140.75"/><text class="t-sub" x="20" y="161.75">absent</text><g class="tbar missing" data-open="track2-base" tabindex="0" role="button" aria-label="base &lt; absent: not measured"><rect class="tbar-r" x="172" y="148.75" width="642" height="24" rx="3"/><text class="t-label" x="180" y="164.95">not measured</text></g><g class="tlh" data-open="side-head" tabindex="0" role="button" aria-label="head &lt;: show source and run details"><rect class="hd" x="12" y="194.75" width="808" height="49.75"/><text class="t-title" x="20" y="216.75">head &lt; · r1</text><text class="t-ref t-muted" x="20" y="232.65">source: s.json · rev: matched</text></g><line class="tsep" x1="12" y1="244.5" x2="820" y2="244.5"/><text class="t-sub" x="20" y="265.5">main</text><text class="t-ref t-muted" x="20" y="281.05"><tspan class="caution">! </tspan>poll 0.1 ms</text><g class="tbar heatHigh" data-open="span-head" tabindex="0" role="button" aria-label="head &lt; main load &lt;: 1.5 ms"><rect class="tbar-r" x="172" y="273.5" width="481.5" height="24" rx="3"/><text class="t-label" x="178" y="289.7">load &lt; · 1.5 ms</text></g><g class="tbar unmeasured" data-open="span2-head" tabindex="0" role="button" aria-label="head &lt; main tiny: 0.003 ms (not measured)"><rect class="tbar-r" x="685.6" y="273.5" width="2" height="24" rx="3"/><line class="tbar-leader" x1="686.6" y1="273.5" x2="686.6" y2="270.5"/><text class="t-label" x="579" y="267.5"><tspan class="caution">! </tspan>tiny · 0.003 ms (not measured)</text></g><g class="tinst" data-open="inst-head" tabindex="0" role="button" aria-label="head &lt; main tick at 0.7 ms"><line class="tinst-ln" x1="396.7" y1="297.5" x2="396.7" y2="303.5"/><circle class="tinst-hit" cx="396.7" cy="308.5" r="8"/><text class="t-label" x="396.7" y="312.7" text-anchor="middle">⟲</text></g><line class="tsep" x1="12" y1="323.5" x2="820" y2="323.5"/><text class="t-sub" x="20" y="344.5">absent</text><g class="tbar missing" data-open="track2-head" tabindex="0" role="button" aria-label="head &lt; absent: not measured"><rect class="tbar-r" x="172" y="331.5" width="642" height="24" rx="3"/><text class="t-label" x="180" y="347.7">not measured</text></g><line class="taxis" x1="172" y1="371.5" x2="814" y2="371.5"/><line class="taxis" x1="172" y1="371.5" x2="172" y2="376.5"/><text class="t-ref t-muted" x="172" y="389.5">0 ms</text><line class="taxis" x1="493" y1="371.5" x2="493" y2="376.5"/><text class="t-ref t-muted" x="493" y="389.5" text-anchor="middle">1 ms</text><line class="taxis" x1="814" y1="371.5" x2="814" y2="376.5"/><text class="t-ref t-muted" x="814" y="389.5" text-anchor="end">2 ms</text><text class="t-caption t-muted" x="493" y="407.5" text-anchor="middle">ms</text></svg></section><section class="picture crates"><h2>Crates &lt;</h2><p class="lead">c&lt;</p><p class="hint">No Cargo workspace captured at 012345678 (base).</p><div class="legend crate-legend"><span class="cedge added"><svg width="34" height="10" aria-hidden="true"><path class="w" d="M2,5L32,5"/></svg>added</span><span class="cedge removed"><svg width="34" height="10" aria-hidden="true"><path class="w" d="M2,5L32,5"/></svg>removed</span><span class="cedge modified"><svg width="34" height="10" aria-hidden="true"><path class="w" d="M2,5L32,5"/></svg>optional or features changed</span><span class="cedge unchanged"><svg width="34" height="10" aria-hidden="true"><path class="w" d="M2,5L32,5"/></svg>unchanged</span><span class="cedge unchanged dev"><svg width="34" height="10" aria-hidden="true"><path class="w" d="M2,5L32,5"/></svg>dev-dependency (tests only)</span><span class="cedge unchanged build"><svg width="34" height="10" aria-hidden="true"><path class="w" d="M2,5L32,5"/></svg>build-dependency</span><span class="cedge unchanged optional"><svg width="34" height="10" aria-hidden="true"><path class="w" d="M2,5L32,5"/></svg>optional, behind a feature</span><span><svg width="34" height="10" aria-hidden="true"><path class="cuse-sw" d="M2,5L32,5"/></svg>Rust use edge</span><span>labels: platform table and features as written, never evaluated; click an edge or module for source</span></div><svg class="pic crates-pic" width="78" height="190" viewBox="0 0 78 190" role="group" aria-label="Crates &lt;"><defs><marker id="cp-tip-unchanged" class="unchanged" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,0L10,5L0,10z"/></marker><marker id="cp-tip-added" class="added" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,0L10,5L0,10z"/></marker><marker id="cp-tip-removed" class="removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,0L10,5L0,10z"/></marker><marker id="cp-tip-modified" class="modified" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,0L10,5L0,10z"/></marker><marker id="cp-utip-unchanged" class="use-tip unchanged" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,1L9,5L0,9L2.5,5z"/></marker><marker id="cp-utip-added" class="use-tip added" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,1L9,5L0,9L2.5,5z"/></marker><marker id="cp-utip-removed" class="use-tip removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,1L9,5L0,9L2.5,5z"/></marker><marker id="cp-utip-modified" class="use-tip modified" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,1L9,5L0,9L2.5,5z"/></marker></defs><g class="cband"><rect x="8" y="8" width="62" height="174" rx="8"/></g><g class="cedge added dev mixed" data-open="edge" tabindex="0" role="button" aria-label="added: a → b: open its Cargo.toml line"><path class="hit" d="M39,72L39,136"/><path class="w" d="M39,72L39,136" marker-end="url(#cp-tip-added)"/></g><g class="cband-head"><rect class="cband-bg" x="16" y="15" width="45" height="18" rx="3"/><text class="cband-lbl" x="20" y="28">core</text></g><g class="crate" data-open="crate-a" tabindex="0" role="button" aria-label="a: open its Cargo.toml"><rect x="22" y="40" width="34" height="32" rx="6"/><text x="39" y="61">a</text></g><g class="crate added"><rect x="22" y="136" width="34" height="32" rx="6"/><text x="39" y="157">b</text></g></svg><div class="chips"><span>Unchanged, no edge drawn:</span><span class="chip"><b>tools&lt;</b>x, y&lt;</span></div><ul class="crate-notes"><li>path &lt; <span class="hint">(checked at head: a, b)</span></li><li>The a → b edge is used (resolved to <span class="mono">b::x</span>) by <code>use b&lt;</code> at <span class="mono">l.rs:3</span> (head).</li><li>The b → a edge is used by <code>use a</code> at <span class="mono">m.rs:1</span> (base).</li><li>Not drawn between drawn crates: q&lt;.</li><li>4 parsed edges are not drawn; the check proves none of them changed.</li><li>Limit at base and head: macro in <span class="mono">f9.rs</span>: d&lt;9.</li><li><details><summary>7 cfg-gated module declarations not evaluated (explicit limits)</summary><ul><li>Limit at base and head: cfg-module in <span class="mono">f0.rs</span>: d&lt;0.</li><li>Limit at base and head: cfg-module in <span class="mono">f1.rs:1</span>: d&lt;1.</li><li>Limit at base and head: cfg-module in <span class="mono">f2.rs:2</span>: d&lt;2.</li><li>Limit at base and head: cfg-module in <span class="mono">f3.rs:3</span>: d&lt;3.</li><li>Limit at base and head: cfg-module in <span class="mono">f4.rs:4</span>: d&lt;4.</li><li>Limit at base and head: cfg-module in <span class="mono">f5.rs:5</span>: d&lt;5.</li><li>Limit at base and head: cfg-module in <span class="mono">f6.rs:6</span>: d&lt;6.</li></ul></details></li></ul><details class="crates-full"><summary>Full crate graph: 2 crates, 1 edges</summary><svg class="pic crates-pic" width="78" height="190" viewBox="0 0 78 190" role="group" aria-label="Crates &lt;: every crate and edge"><defs><marker id="cf-tip-unchanged" class="unchanged" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,0L10,5L0,10z"/></marker><marker id="cf-tip-added" class="added" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,0L10,5L0,10z"/></marker><marker id="cf-tip-removed" class="removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,0L10,5L0,10z"/></marker><marker id="cf-tip-modified" class="modified" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,0L10,5L0,10z"/></marker><marker id="cf-utip-unchanged" class="use-tip unchanged" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,1L9,5L0,9L2.5,5z"/></marker><marker id="cf-utip-added" class="use-tip added" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,1L9,5L0,9L2.5,5z"/></marker><marker id="cf-utip-removed" class="use-tip removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,1L9,5L0,9L2.5,5z"/></marker><marker id="cf-utip-modified" class="use-tip modified" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0,1L9,5L0,9L2.5,5z"/></marker></defs><g class="cband"><rect x="8" y="8" width="62" height="174" rx="8"/></g><g class="cedge added dev mixed" data-open="edge" tabindex="0" role="button" aria-label="added: a → b: open its Cargo.toml line"><path class="hit" d="M39,72L39,136"/><path class="w" d="M39,72L39,136" marker-end="url(#cf-tip-added)"/></g><g class="cband-head"><rect class="cband-bg" x="16" y="15" width="45" height="18" rx="3"/><text class="cband-lbl" x="20" y="28">core</text></g><g class="crate" data-open="crate-a" tabindex="0" role="button" aria-label="a: open its Cargo.toml"><rect x="22" y="40" width="34" height="32" rx="6"/><text x="39" y="61">a</text></g><g class="crate added"><rect x="22" y="136" width="34" height="32" rx="6"/><text x="39" y="157">b</text></g></svg></details></section>
+<details class="also"><summary>Also changed: 0 files with no element of their own</summary><ul></ul></details>
+<footer class="report-footer"><p class="hint fault">archlens-report check found 1 fault for 012345678..fedcba987:</p><ul class="hint report-proof-counts"><li><b>count scope:</b> drawn picture elements and declared frame accesses in this report; not a source census</li><li><b>arrows (0):</b> drawn arrows across report pictures; 0 verified, 0 syntactic (Rust), 0 syntactic (Python), 0 not checked, 0 authored, 0 fault</li><li><b>ports (0):</b> declared input/output ports on drawn boxes; 0 verified, 0 syntactic (Rust), 0 syntactic (Python), 0 not checked, 0 authored, 0 fault</li><li><b>omitted links between drawn boxes:</b> 0 (resolved link records only)</li><li><b>faults:</b> <span class="fault">1</span> (in this report model)</li></ul></footer></main>
+<aside aria-label="code panel"><button type="button" class="x" aria-label="close">×</button><section class="pn" id="p-timing-2" hidden><span class="pill timing-caution">measured</span><h3>timing-2 a&lt;b&gt;&amp;&quot;c&quot; $&amp; $$ $` $' $1</h3><dl class="timing-meta"><dt>Side</dt><dd>After (head)</dd><dt>Track</dt><dd>main</dd><dt>Duration</dt><dd>0.003 ms (3 µs)</dd><dt>Start</dt><dd>+1.6 ms (raw ts 1610 µs)</dd><dt>Source file</dt><dd><span class="mono">s.json</span></dd><dt>Run</dt><dd>r1</dd><dt>Revision status</dt><dd>matched</dd><dt>Resolution</dt><dd><span class="caution">! </span>0.1 ms (100 µs poller resolution caveat)</dd></dl></section><section class="pn" id="p-timing-3" hidden><span class="pill timing">point event</span><h3>timing-3 a&lt;b&gt;&amp;&quot;c&quot; $&amp; $$ $` $' $1</h3><dl class="timing-meta"><dt>Side</dt><dd>After (head)</dd><dt>Track</dt><dd>main</dd><dt>At</dt><dd>+700 µs</dd><dt>Source file</dt><dd><span class="mono">none</span></dd><dt>Run</dt><dd>not specified</dd><dt>Revision status</dt><dd>matched</dd><dt>Resolution</dt><dd>none recorded (resolutionUs unset)</dd></dl></section><section class="pn" id="p-timing-4" hidden><span class="pill timing">unmeasured interval</span><h3>timing-4 a&lt;b&gt;&amp;&quot;c&quot; $&amp; $$ $` $' $1</h3><dl class="timing-meta"><dt>Side</dt><dd>After (head)</dd><dt>Track</dt><dd>main</dd><dt>Source file</dt><dd><span class="mono">none</span></dd><dt>Run</dt><dd>not specified</dd><dt>Revision status</dt><dd>matched</dd><dt>Resolution</dt><dd>none recorded (resolutionUs unset)</dd></dl></section></aside><script>const open = id => {
+  document.querySelectorAll('.pn').forEach(p => p.hidden = p.id !== 'p-' + id);
+  document.querySelectorAll('[data-open]').forEach(g => g.classList.toggle('sel', g.dataset.open === id));
+  document.body.classList.add('open');
+};
+document.addEventListener('click', ev => {
+  const openLink = ev.target.closest('a[href^="#open="]');
+  if (openLink) {
+    ev.preventDefault();
+    const id = openLink.getAttribute('href')?.slice(6);
+    if (id) {
+      open(id);
+      if (location.hash !== '#open=' + id && history.replaceState) history.replaceState(null, '', '#open=' + id);
+    }
+    return;
+  }
+  if (ev.target.closest('a[href]')) return;
+  const g = ev.target.closest('[data-open]');
+  if (g) open(g.dataset.open);
+  else if (ev.target.closest('.x')) document.body.classList.remove('open');
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') return document.body.classList.remove('open');
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest?.('a[href]')) return;
+  const g = (ev.key === 'Enter' || ev.key === ' ') && ev.target.closest?.('[data-open]');
+  if (g) { ev.preventDefault(); open(g.dataset.open); }
+});
+const syncHash = () => { const m = location.hash.match(/open=([\w-]+)/); if (m) open(m[1]); };
+window.addEventListener('hashchange', syncHash);
+syncHash();</script></body></html>

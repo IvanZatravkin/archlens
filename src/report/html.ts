@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import hljs from 'highlight.js/lib/core';
 import css from 'highlight.js/lib/languages/css';
 import go from 'highlight.js/lib/languages/go';
@@ -18,6 +20,7 @@ import { worstProof } from './contract-proof';
 import { contractCssRules } from './contract-svg';
 import {
     PROOF_DISPLAY,
+    besideLabel,
     feedbackLabel,
     type ArrowEndpointEvidence,
     type ArrowFlowCheck,
@@ -302,6 +305,7 @@ function highlighter(model: ReportModel) {
     };
 }
 
+// @topic svg-diagram-drawing
 export interface ReportPages {
     page: string;
     diffs: string;
@@ -352,13 +356,13 @@ function renderPictureSection(g: PictureGeometry): string {
     return base.replace(/<\/section>$/, `${extra}</section>`);
 }
 
-const legend = (single: boolean) =>
+const legend = (single: boolean, ports: boolean) =>
     `<div class="legend">${KINDS.map(
         (k) =>
             `<span class="${k}"><svg width="30" height="10" aria-hidden="true"><path class="w" d="M1,5L22,5"/><path class="tip" d="${TIP_PATHS[k]}" transform="translate(20 0)"/></svg>${KIND_WORDS[k]}</span>`,
     ).join(
         '',
-    )}<span>${single ? '' : 'badges: added · modified · moved; '}click or press Enter on any box, arrow or lane header for its code</span></div>`;
+    )}<span>${ports ? 'a badge on a port means not checked, authored or fault; no badge means its claim was checked (click for how); ' : ''}${single ? '' : 'badges: added · modified · moved; '}click or press Enter on any box, arrow or lane header for its code</span></div>`;
 
 function timeTextRun(t: TimeTextRun): string {
     const classes = [`t-${t.cls}`];
@@ -527,6 +531,7 @@ async function renderFrameSection(fr: ReportFrame): Promise<string> {
     return `<section class="picture frame-section"><h2>${esc(fr.title)}</h2>${caption}${runs}${FRAME_LEGEND}<div class="frame-scroll">${svg}</div>${hazards}</section>`;
 }
 
+// @topic svg-diagram-drawing
 /** Static report page plus a full-diff page for changed files only. Pure: reads only the model. */
 export async function renderReportPages(model: ReportModel): Promise<ReportPages> {
     const hl = highlighter(model);
@@ -565,7 +570,9 @@ export async function renderReportPages(model: ReportModel): Promise<ReportPages
         const checks: string[] = [];
         if (typeCheck) {
             const tm = PROOF_DISPLAY[typeCheck.proof];
-            checks.push(`type: <span class="pill ${tm.pillClass}">${esc(tm.shortTag)}</span>${esc(typeCheck.detail)}`);
+            checks.push(
+                `type: <span class="pill ${tm.pillClass}">${esc(tm.shortTag)}</span>${esc(besideLabel(typeCheck.proof, typeCheck.detail))}`,
+            );
         }
         if (flowCheck) {
             const fm = PROOF_DISPLAY[flowCheck.proof];
@@ -574,7 +581,7 @@ export async function renderReportPages(model: ReportModel): Promise<ReportPages
                 flowCheck.hostSite ? `at ${esc(flowCheck.hostSite)}` : '',
             ].filter(Boolean);
             checks.push(
-                `flow: <span class="pill ${fm.pillClass}">${esc(fm.shortTag)}</span>${esc(flowCheck.detail)}${extras.length ? ` (${extras.join(', ')})` : ''}`,
+                `flow: <span class="pill ${fm.pillClass}">${esc(fm.shortTag)}</span>${esc(besideLabel(flowCheck.proof, flowCheck.detail))}${extras.length ? ` (${extras.join(', ')})` : ''}`,
             );
         }
         return checks;
@@ -833,7 +840,7 @@ export async function renderReportPages(model: ReportModel): Promise<ReportPages
                         : '';
                     const checks = formatWireChecks(it.typeCheck, it.flowCheck);
                     const checkLine = checks.length ? `<div class="hint">${checks.join(' · ')}</div>` : '';
-                    return `<li><span class="pill ${im.pillClass}">${esc(im.shortTag)}</span><b>${esc(it.arrowTitle)}</b>${ports}${mapping}${conv} — ${esc(it.proofDetail)}${checkLine}</li>`;
+                    return `<li><span class="pill ${im.pillClass}">${esc(im.shortTag)}</span><b>${esc(it.arrowTitle)}</b>${ports}${mapping}${conv} — ${esc(besideLabel(it.proof, it.proofDetail))}${checkLine}</li>`;
                 })
                 .join('');
             return `<section class="pn" id="p-${esc(p.id)}" hidden><span class="pill ${metaInfo.pillClass}">${esc(metaInfo.label)}</span><h3>${esc(p.title)}</h3><p class="hint">${esc(bd.fromTitle)} → ${esc(bd.toTitle)} (${bd.items.length} bundled)</p><ul class="bundle-items">${itemsHtml}</ul>${p.code.map(snippet).join('')}${renderExplore(p)}</section>`;
@@ -868,7 +875,7 @@ export async function renderReportPages(model: ReportModel): Promise<ReportPages
             ? (() => {
                   const ap = p.arrowProof;
                   const rows: Array<[string, string]> = [
-                      ['Arrow proof', `${esc(proofMeta!.label)} (${esc(ap.proofDetail)})`],
+                      ['Arrow proof', `${esc(proofMeta!.label)} (${esc(besideLabel(ap.proof, ap.proofDetail))})`],
                   ];
                   if (ap.fromEndpoint) rows.push(['Producer port', formatEndpoint(ap.fromEndpoint)]);
                   if (ap.toEndpoint) rows.push(['Consumer port', formatEndpoint(ap.toEndpoint)]);
@@ -876,7 +883,7 @@ export async function renderReportPages(model: ReportModel): Promise<ReportPages
                       const em = PROOF_DISPLAY[ap.endpointCheck.proof];
                       rows.push([
                           'Endpoint check',
-                          `<span class="pill ${em.pillClass}">${esc(em.label)}</span>${esc(ap.endpointCheck.detail)} (single-endpoint check only; no two-port type mapping)`,
+                          `<span class="pill ${em.pillClass}">${esc(em.label)}</span>${esc(besideLabel(ap.endpointCheck.proof, ap.endpointCheck.detail))} (single-endpoint check only; no two-port type mapping)`,
                       ]);
                   }
                   if (ap.typeCheck) {
@@ -894,7 +901,7 @@ export async function renderReportPages(model: ReportModel): Promise<ReportPages
                       const conv = tc.convert ? ` · <span class="au">authored</span>convert: ${esc(tc.convert)}` : '';
                       rows.push([
                           'Type mapping',
-                          `${mapping}<span class="pill ${tm.pillClass}">${esc(tm.label)}</span>${esc(tc.detail)}${conv}`,
+                          `${mapping}<span class="pill ${tm.pillClass}">${esc(tm.label)}</span>${esc(besideLabel(tc.proof, tc.detail))}${conv}`,
                       ]);
                   }
                   if (ap.flowCheck) {
@@ -903,14 +910,12 @@ export async function renderReportPages(model: ReportModel): Promise<ReportPages
                       const extras: string[] = [];
                       if (fc.resource) extras.push(`resource: <code>${esc(fc.resource)}</code>`);
                       if (fc.hostSite) extras.push(`host site: <span class="mono">${esc(fc.hostSite)}</span>`);
-                      if (fc.reason) extras.push(`reason: <code>${esc(fc.reason)}</code>`);
                       const extraPart = extras.length ? ` (${extras.join('; ')})` : '';
                       rows.push([
                           'Flow proof',
-                          `<span class="pill ${fm.pillClass}">${esc(fm.label)}</span>${esc(fc.detail)}${extraPart}`,
+                          `<span class="pill ${fm.pillClass}">${esc(fm.label)}</span>${esc(besideLabel(fc.proof, fc.detail))}${extraPart}`,
                       ]);
                   }
-                  if (ap.reason) rows.push(['Reason', esc(ap.reason)]);
                   if (ap.matchedSites !== undefined) {
                       rows.push(['Matched sites', String(ap.matchedSites)]);
                   }
@@ -975,7 +980,7 @@ export async function renderReportPages(model: ReportModel): Promise<ReportPages
         `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${STYLE}</style></head><body>${body}${script ? `<script>${script}</script>` : ''}</body></html>`;
     const page = doc(
         model.title,
-        `<main><h1>${esc(model.title)}</h1>${faultBanner}${model.lead ? `<p class="lead"><span class="au">authored</span>${esc(model.lead)}</p>` : ''}${terms ? `<dl class="terms">${terms}</dl>` : ''}${frameSection}${pictures ? legend(single) + pictures + unpanelledLaneNotes : unpanelledLaneNotes}${timePicture}${outcomesHtml}${cratesHtml}
+        `<main><h1>${esc(model.title)}</h1>${faultBanner}${model.lead ? `<p class="lead"><span class="au">authored</span>${esc(model.lead)}</p>` : ''}${terms ? `<dl class="terms">${terms}</dl>` : ''}${frameSection}${pictures ? legend(single, pictures.includes('class="port-row')) + pictures + unpanelledLaneNotes : unpanelledLaneNotes}${timePicture}${outcomesHtml}${cratesHtml}
 ${single ? '' : `<details class="also"><summary>Also changed: ${model.also.length} files with no element of their own</summary><ul>${also}</ul></details>`}
 ${model.note ? `<p class="hint"><span class="au">authored</span>${esc(model.note)}</p>` : ''}${footerHtml}</main>
 <aside aria-label="code panel"><button type="button" class="x" aria-label="close">×</button>${model.panels.map(panel).join('')}</aside>`,

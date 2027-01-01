@@ -1,3 +1,5 @@
+// @feature standalone-code-atlas
+
 import type { EdgeDelta, NodeDelta, Review, Status } from '../core/model';
 export type Revision = 'base' | 'head' | 'delta';
 export type Direction = 'in' | 'out' | 'both';
@@ -96,12 +98,14 @@ export interface Projection {
     focusEdge?: string;
     key: string;
 }
+// @topic rect-geometry
 export interface Rect {
     x: number;
     y: number;
     width: number;
     height: number;
 }
+// @topic elk-graph-layout
 export interface LayoutResult {
     nodes: Record<string, Rect>;
     edgeLabels?: Record<string, Rect>;

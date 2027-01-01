@@ -1,3 +1,5 @@
+// @feature decision-and-execution-analysis
+
 import { posix } from 'node:path';
 import type { ExecutionContext, RuntimeKind } from './model';
 import {
@@ -18,6 +20,7 @@ import {
 } from './evaluate-call';
 import { emptyValues, mergeValues, type Invocation } from './value-state';
 
+// @topic points-to-execution
 export interface ConstructionEvaluatorDeps extends ExecutionEvaluatorRuntime {
     readonly evaluate: (expression: CompilerNode | undefined, invocation: Invocation, depth?: number) => Set<string>;
 }
@@ -40,25 +43,31 @@ function countPrecedingConstructions(
     const count = (current: CompilerNode) => {
         if (current === node) return;
         if (current !== ownerBody && isFunctionLikeNode(compiler, current)) return;
-        if (compiler.isNewExpression(current) && current.getStart() < node.getStart() && matches(current)) ordinal++;
+        if (
+            compiler.isNewExpression(current) &&
+            current.getStart(current.getSourceFile()) < node.getStart(node.getSourceFile()) &&
+            matches(current)
+        )
+            ordinal++;
         current.forEachChild(count);
     };
     count(ownerBody);
     return ordinal;
 }
 
+// @topic points-to-execution
 export function evaluateConstruction(
     node: NewExpressionNode,
     invocation: Invocation,
     deps: ConstructionEvaluatorDeps,
     depth = 0,
 ): Set<string> {
-    const { compiler, checker, values, procedures, key, relative } = deps;
+    const { compiler, session, values, procedures, key, relative } = deps;
     const astKey = deps.astKey ?? ((n: CompilerNode) => defaultAstKey(n, deps.file));
-    const isGlobal = (e: CompilerNode, name: string) => isGlobalSymbol(compiler, checker, e, name, relative);
+    const isGlobal = (e: CompilerNode, name: string) => isGlobalSymbol(compiler, session, e, name, relative);
     const args = (node.arguments ?? []).map((arg) => deps.evaluate(arg, invocation, depth + 1));
 
-    const isNode = isNodeWorkerApi(compiler, checker, node.expression, 'Worker');
+    const isNode = isNodeWorkerApi(compiler, session, node.expression, 'Worker');
     const browser = isGlobal(node.expression, 'Worker');
     const shared = isGlobal(node.expression, 'SharedWorker');
     if (isNode || browser || shared) {
@@ -96,7 +105,7 @@ export function evaluateConstruction(
         const nameLiteral =
             nameOption &&
             compiler.isPropertyAssignment(nameOption) &&
-            compiler.isStringLiteralLike(nameOption.initializer)
+            compiler.isStringLiteralLikeNode(nameOption.initializer)
                 ? nameOption.initializer.text
                 : undefined;
         const binding =
@@ -141,11 +150,11 @@ export function evaluateConstruction(
         return values.one(workerValue);
     }
 
-    if (isWorkerApi(compiler, checker, node.expression, 'MessageChannel', relative)) {
+    if (isWorkerApi(compiler, session, node.expression, 'MessageChannel', relative)) {
         // A channel site is not identified by absolute byte offset: inserting a
         // comment must not produce a false transport deletion/addition.
         const ordinal = countPrecedingConstructions(compiler, procedures, invocation.procedure, node, (current) =>
-            isWorkerApi(compiler, checker, current.expression, 'MessageChannel', relative),
+            isWorkerApi(compiler, session, current.expression, 'MessageChannel', relative),
         );
         const id = key('channel', invocation.context, invocation.procedure, ordinal);
         const [port1, port2] = deps.pair(id);
@@ -178,15 +187,14 @@ export function evaluateConstruction(
     if (isGlobal(node.expression, 'SharedArrayBuffer'))
         return values.one(values.value(key(invocation.context, astKey(node)), 'shared-buffer'));
 
-    let decl: CompilerNode | undefined = localDeclarationOf(compiler, checker, node.expression);
-    if (!decl || !isClassLikeNode(compiler, decl)) {
-        try {
-            const resolved = checker.getResolvedSignature(node)?.declaration;
-            if (resolved && compiler.isConstructorDeclaration(resolved) && isClassLikeNode(compiler, resolved.parent))
-                decl = resolved.parent;
-        } catch {
-            // Retain the local declaration; unresolved construction remains a gap.
-        }
+    const site = deps.symbolSite?.(node, 'construct');
+    const ambiguous = Boolean(site && !site.target && site.reason);
+    let decl: CompilerNode | undefined = ambiguous ? undefined : localDeclarationOf(session, node.expression);
+    if ((!decl || !isClassLikeNode(compiler, decl)) && !ambiguous) {
+        const signature = session.resolvedSignatures([node])[0];
+        const resolved = signature ? session.signatureDeclarations([signature])[0] : undefined;
+        if (resolved && compiler.isConstructorDeclaration(resolved) && isClassLikeNode(compiler, resolved.parent))
+            decl = resolved.parent;
     }
     const cls = decl && isClassLikeNode(compiler, decl) ? decl : undefined;
     const targets = targetsOfCall(node, deps);
@@ -209,7 +217,7 @@ export function evaluateConstruction(
         deps.invoke(target, args, invocation, node, 'constructor', instance, 'constructor call');
     recordBindings(node, targets, args, invocation, deps);
 
-    if (!targets.length && !cls && node.expression.getText().includes('Worker')) {
+    if (!targets.length && !cls && node.expression.getText(node.expression.getSourceFile()).includes('Worker')) {
         deps.addGap(
             'worker-wrapper-unresolved',
             'Constructor name resembles a worker but is not a supported browser or node:worker_threads binding.',

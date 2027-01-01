@@ -1,101 +1,35 @@
+// @feature workspace-review-viewer
+
 import { element as el, button } from '../atlas-viewer/dom';
 import type { LayoutService } from '../atlas-viewer/layout';
 import type { WorkspaceSelection } from '../workspace/model';
 import type { Inspect } from '../review-viewer/inspection';
 import type { LayoutResult } from '../atlas/model';
 import type { WorkspaceIndex } from '../workspace/index';
-import { structureDelta, type StructureTopology, type StructureLink, type TopologyNode } from '../workspace/guide';
+import { type StructureTopology, type StructureLink, type TopologyNode } from '../workspace/guide';
+import { structureLinkKey as keyOf, structureLayoutInput, structureTopology } from './structure-layout';
+import type { StructureMapTopology } from './structure-layout';
+import { structurePaint } from './structure-paint';
 
-const keyOf = (g: StructureLink) => JSON.stringify([g.source, g.target]);
-const NS = 'http://www.w3.org/2000/svg';
+type StructureMapView = {
+    context: boolean;
+    scope?: string;
+    previousScope?: string;
+    selected?: WorkspaceSelection;
+    neighborhood?: boolean;
+    camera?: { x: number; y: number };
+    image?: boolean;
+    imageNodeLimit?: number;
+};
 
-/** One union graph; each revision keeps its captured membership and physical owners. */
-export function structureMap(
-    index: WorkspaceIndex,
-    before: StructureTopology,
-    after: StructureTopology,
-    view: {
-        context: boolean;
-        scope?: string;
-        previousScope?: string;
-        selected?: WorkspaceSelection;
-        neighborhood?: boolean;
-        camera?: { x: number; y: number };
-        image?: boolean;
-        imageNodeLimit?: number;
-    },
-    width: number,
-    layoutService: LayoutService,
+function appendStructureLegendAndContext(
+    host: HTMLElement,
+    topology: StructureMapTopology,
+    view: StructureMapView,
     select: (g: StructureLink) => void,
-    open: (n: TopologyNode) => void,
     inspectNode: (id: string) => void,
-    inspect: Inspect,
-    saveCamera: (x: number, y: number) => void,
-): HTMLElement {
-    const host = el('section', 'ws-structure-map');
-    host.setAttribute('aria-label', 'Combined structural changes');
-    const nodes = new Map([...before.nodes, ...after.nodes].map((n) => [n.id, n]));
-    const links = new Map<string, StructureLink>();
-    for (const g of [...before.links, ...after.links]) {
-        const key = keyOf(g),
-            previous = links.get(key);
-        links.set(key, { ...g, edgeIds: [...new Set([...(previous?.edgeIds ?? []), ...g.edgeIds])] });
-    }
-    const beforeLinks = new Map(before.links.map((g) => [keyOf(g), g])),
-        afterLinks = new Map(after.links.map((g) => [keyOf(g), g]));
-    const pairDelta = (g: StructureLink) => {
-        const delta = structureDelta(
-            index,
-            beforeLinks.get(keyOf(g))?.edgeIds ?? [],
-            afterLinks.get(keyOf(g))?.edgeIds ?? [],
-        );
-        const { presence, added, removed, retained, modified, changed } = delta;
-        return {
-            presence,
-            changed,
-            style: presence === 'retained' ? (changed ? 'members-changed' : 'unchanged') : presence,
-            text: `Pair ${presence} · members +${added} −${removed} · ${retained} retained (${modified} modified)`,
-        };
-    };
-    const local = (n: TopologyNode) =>
-        view.neighborhood ||
-        (!['package', 'unresolved'].includes(n.kind) &&
-            (view.scope === undefined ||
-                (view.scope
-                    ? n.path === view.scope || n.path.startsWith(view.scope + '/') || n.path === view.previousScope
-                    : n.kind !== 'directory' && !n.path.includes('/'))));
-    const eligible = [...links.values()].filter((g) => view.context || pairDelta(g).changed);
-    const contextLinks = eligible.filter((g) => !local(nodes.get(g.source)!) || !local(nodes.get(g.target)!));
-    const selected = view.selected;
-    const traced = contextLinks.find(
-        (g) => selected?.kind === 'bundle' && g.source === selected.source && g.target === selected.target,
-    );
-    const localNodes = [...nodes.values()].filter((n) => local(n) && (view.context || n.changed));
-    const imageNodes =
-        view.imageNodeLimit === undefined
-            ? localNodes
-            : [...localNodes]
-                  .sort(
-                      (a, b) =>
-                          Number(!after.nodes.some((n) => n.id === b.id)) -
-                              Number(!after.nodes.some((n) => n.id === a.id)) ||
-                          eligible.filter((g) => g.target === b.id).length -
-                              eligible.filter((g) => g.target === a.id).length ||
-                          a.id.localeCompare(b.id),
-                  )
-                  .slice(0, view.imageNodeLimit);
-    const omittedNodes = localNodes.filter((n) => !imageNodes.includes(n));
-    const shown = eligible.filter(
-        (g) =>
-            (!contextLinks.includes(g) || g === traced) &&
-            !omittedNodes.some((n) => n.id === g.source || n.id === g.target),
-    );
-    const visible = new Set(shown.flatMap((g) => [g.source, g.target]));
-    const drawnNodes = [...nodes.values()].filter((n) => imageNodes.includes(n) || visible.has(n.id));
-    const between = shown.filter((g) => g.source !== g.target);
-    const connected = new Set(between.flatMap((g) => [g.source, g.target]));
-    const isolated = drawnNodes.filter((n) => !connected.has(n.id));
-    const graphNodes = drawnNodes.filter((n) => connected.has(n.id));
+): void {
+    const { nodes, contextLinks, traced, pairDelta, local, localNodes, imageNodes, omittedNodes } = topology;
     const legend = el('div', 'ws-diff-legend');
     legend.append(
         el('strong', '', 'Consumer → dependency'),
@@ -150,22 +84,14 @@ export function structureMap(
         for (const id of names) owners.append(button(nodes.get(id)!.label, () => inspectNode(id), 'text-button'));
         host.append(owners);
     }
-    const scroll = el('div', 'ws-area-topology-scroll'),
-        canvas = el('div', 'ws-area-topology-canvas');
-    scroll.setAttribute('aria-label', 'Combined change graph; scroll to explore');
-    scroll.setAttribute('tabindex', '0');
-    scroll.append(canvas);
-    host.append(scroll);
-    const loading = el('p', 'small', 'Routing structural changes…');
-    canvas.append(loading);
-    const revision = el('details', 'ws-comparison-revisions');
-    revision.append(el('summary', '', 'Captured endpoints'));
-    for (const side of ['base', 'head'] as const) {
-        const r = index.data.review[side];
-        revision.append(
-            el('div', 'small filepath', `${side === 'base' ? 'Before' : 'After'}: ${r.revision ?? r.label}`),
-        );
-    }
+}
+
+function appendStructurePairDeltas(
+    host: HTMLElement,
+    combined: StructureMapTopology,
+    select: (g: StructureLink) => void,
+): void {
+    const { nodes, beforeLinks, afterLinks, pairDelta, eligible } = combined;
     const members = el('details', 'ws-pair-deltas');
     members.append(el('summary', '', `Connections (${eligible.length}) · pair presence and member changes`));
     for (const [i, g] of eligible.entries()) {
@@ -207,6 +133,20 @@ export function structureMap(
         ),
     );
     host.append(members);
+}
+
+function appendStructureEvidence(
+    host: HTMLElement,
+    index: WorkspaceIndex,
+    before: StructureTopology,
+    after: StructureTopology,
+    combined: StructureMapTopology,
+    view: StructureMapView,
+    select: (g: StructureLink) => void,
+    inspect: Inspect,
+): void {
+    appendStructurePairDeltas(host, combined, select);
+    const { contextLinks, shown } = combined;
     for (const [side, topology] of [
         ['before', before],
         ['after', after],
@@ -275,6 +215,45 @@ export function structureMap(
         }
         host.append(account);
     }
+}
+
+// @topic viewer-dom-inspection
+/** One union graph; each revision keeps its captured membership and physical owners. */
+export function structureMap(
+    index: WorkspaceIndex,
+    before: StructureTopology,
+    after: StructureTopology,
+    view: StructureMapView,
+    width: number,
+    layoutService: LayoutService,
+    select: (g: StructureLink) => void,
+    open: (n: TopologyNode) => void,
+    inspectNode: (id: string) => void,
+    inspect: Inspect,
+    saveCamera: (x: number, y: number) => void,
+): HTMLElement {
+    const host = el('section', 'ws-structure-map');
+    host.setAttribute('aria-label', 'Combined structural changes');
+    const topology = structureTopology(index, before, after, view);
+    const { drawnNodes, graphNodes } = topology;
+    appendStructureLegendAndContext(host, topology, view, select, inspectNode);
+    const scroll = el('div', 'ws-area-topology-scroll'),
+        canvas = el('div', 'ws-area-topology-canvas');
+    scroll.setAttribute('aria-label', 'Combined change graph; scroll to explore');
+    scroll.setAttribute('tabindex', '0');
+    scroll.append(canvas);
+    host.append(scroll);
+    const loading = el('p', 'small', 'Routing structural changes…');
+    canvas.append(loading);
+    const revision = el('details', 'ws-comparison-revisions');
+    revision.append(el('summary', '', 'Captured endpoints'));
+    for (const side of ['base', 'head'] as const) {
+        const r = index.data.review[side];
+        revision.append(
+            el('div', 'small filepath', `${side === 'base' ? 'Before' : 'After'}: ${r.revision ?? r.label}`),
+        );
+    }
+    appendStructureEvidence(host, index, before, after, topology, view, select, inspect);
     host.append(revision);
     if (!drawnNodes.length) {
         loading.textContent =
@@ -282,323 +261,23 @@ export function structureMap(
         host.dataset.ready = 'true';
         return host;
     }
-    const mobile = width < 760;
-    const fan = Math.max(
-        0,
-        ...graphNodes.map((n) =>
-            Math.max(between.filter((g) => g.source === n.id).length, between.filter((g) => g.target === n.id).length),
-        ),
-    );
-    const vertical = !mobile && fan === graphNodes.length - 1;
-    const fontSize = view.image ? 18 : 11;
-    const measure = document.createElement('canvas').getContext('2d')!;
-    measure.font = `${fontSize}px ui-monospace, monospace`;
-    const routeLabels = between.map((g, i) => {
-        const d = structureDelta(
-            index,
-            beforeLinks.get(keyOf(g))?.edgeIds ?? [],
-            afterLinks.get(keyOf(g))?.edgeIds ?? [],
-        );
-        const labels = [
-            { placement: 'TAIL', text: `R${i + 1}` },
-            { placement: 'HEAD', text: `R${i + 1}` },
-            ...(view.image ? [{ placement: 'CENTER', text: `R${i + 1} +${d.added} −${d.removed}` }] : []),
-        ];
-        return labels.map((label) => ({
-            id: `route-${i}-${label.placement}`,
-            text: label.text,
-            width: Math.ceil(measure.measureText(label.text).width) + 8,
-            height: fontSize + 10,
-            layoutOptions: { 'elk.edgeLabels.placement': label.placement },
-        }));
-    });
-    const input = {
-        id: 'comparison-root',
-        layoutOptions: {
-            'elk.algorithm': 'layered',
-            'elk.randomSeed': '42',
-            'elk.direction': vertical ? 'DOWN' : 'RIGHT',
-            'elk.edgeRouting': 'ORTHOGONAL',
-            'elk.layered.mergeEdges': 'false',
-            'elk.spacing.nodeNode': '24',
-            'elk.spacing.edgeNode': '22',
-            'elk.spacing.edgeEdge': '18',
-            'elk.layered.spacing.edgeEdgeBetweenLayers': '18',
-            'elk.layered.spacing.nodeNodeBetweenLayers': mobile ? '40' : '60',
-            'elk.padding': '[top=12,left=12,bottom=12,right=12]',
-        },
-        children: graphNodes.map((n) => {
-            const ports = between.flatMap((g, i) => [
-                ...(g.source === n.id
-                    ? [
-                          {
-                              id: `source-${i}`,
-                              width: 1,
-                              height: 1,
-                              layoutOptions: { 'elk.port.side': vertical ? 'SOUTH' : 'EAST' },
-                          },
-                      ]
-                    : []),
-                ...(g.target === n.id
-                    ? [
-                          {
-                              id: `target-${i}`,
-                              width: 1,
-                              height: 1,
-                              layoutOptions: { 'elk.port.side': vertical ? 'NORTH' : 'WEST' },
-                          },
-                      ]
-                    : []),
-            ]);
-            return {
-                id: n.id,
-                width: view.image
-                    ? 240
-                    : vertical
-                      ? Math.max(164, ports.length * 19)
-                      : mobile
-                        ? Math.max(104, Math.floor((width - 82) / 2))
-                        : 164,
-                height: view.image
-                    ? Math.max(190, ports.length * 28)
-                    : vertical
-                      ? 100
-                      : Math.max(100, ports.length * 19),
-                layoutOptions: { 'elk.portConstraints': 'FIXED_ORDER' },
-                ports,
-            };
-        }),
-        edges: between.map((g, i) => ({
-            id: `route-${i}`,
-            sources: [`source-${i}`],
-            targets: [`target-${i}`],
-            labels: routeLabels[i],
-        })),
-    };
+    const route = structureLayoutInput(index, topology, view, width);
+    const { input } = route;
     function paint(layout: LayoutResult) {
-        canvas.replaceChildren();
-        canvas.style.width = `${layout.width}px`;
-        canvas.style.height = `${layout.height}px`;
-        const svg = document.createElementNS(NS, 'svg');
-        svg.setAttribute('width', String(layout.width));
-        svg.setAttribute('height', String(layout.height));
-        canvas.append(svg);
-        const wires = new Map<string, SVGElement>();
-        const cards = new Map<string, HTMLElement>();
-        const highlight = (g?: StructureLink) => {
-            for (const [key, wire] of wires) wire.classList.toggle('ws-muted', !!g && key !== keyOf(g));
-            for (const [id, card] of cards)
-                card.classList.toggle('ws-muted', !!g && id !== g.source && id !== g.target);
-        };
-        for (const [i, g] of between.entries()) {
-            const points = layout.edges[`route-${i}`]!;
-            const group = document.createElementNS(NS, 'g');
-            const wire = document.createElementNS(NS, 'path'),
-                hit = document.createElementNS(NS, 'path');
-            const delta = pairDelta(g);
-            const d = points.map((p, j) => `${j ? 'L' : 'M'}${p.x},${p.y}`).join(' ');
-            wire.setAttribute('d', d);
-            wire.setAttribute('class', `ws-area-wire ${delta.style}`);
-            wire.dataset.route = JSON.stringify(points);
-            const end = points.at(-1)!,
-                from = points.at(-2)!;
-            const angle = Math.atan2(end.y - from.y, end.x - from.x),
-                size = 8;
-            const arrow = document.createElementNS(NS, 'path');
-            arrow.setAttribute(
-                'd',
-                `M${end.x - size * Math.cos(angle - 0.5)},${end.y - size * Math.sin(angle - 0.5)} L${end.x},${end.y} L${end.x - size * Math.cos(angle + 0.5)},${end.y - size * Math.sin(angle + 0.5)}`,
-            );
-            arrow.setAttribute('class', `ws-area-wire ${delta.style}`);
-            hit.setAttribute('d', d);
-            hit.setAttribute('class', 'ws-area-wire-hit');
-            hit.setAttribute('tabindex', '0');
-            hit.setAttribute('role', 'button');
-            hit.setAttribute(
-                'aria-label',
-                `${nodes.get(g.source)!.label} → ${nodes.get(g.target)!.label} · ${delta.text}`,
-            );
-            hit.dataset.topologyEdges = JSON.stringify(g.edgeIds);
-            hit.dataset.beforeEdges = JSON.stringify(beforeLinks.get(keyOf(g))?.edgeIds ?? []);
-            hit.dataset.afterEdges = JSON.stringify(afterLinks.get(keyOf(g))?.edgeIds ?? []);
-            hit.dataset.topologySource = g.source;
-            hit.dataset.topologyTarget = g.target;
-            hit.dataset.pairPresence = delta.presence;
-            hit.dataset.contextTrace = String(contextLinks.includes(g));
-            const title = document.createElementNS(NS, 'title');
-            title.textContent = hit.getAttribute('aria-label');
-            hit.append(title);
-            hit.onclick = () => select(g);
-            hit.onkeydown = (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    select(g);
-                }
-            };
-            hit.onmouseenter = hit.onfocus = () => highlight(g);
-            hit.onmouseleave = hit.onblur = () => highlight();
-            group.append(wire, arrow, hit);
-            for (const entry of routeLabels[i]!) {
-                const r = layout.edgeLabels![entry.id]!;
-                const label = document.createElementNS(NS, 'text');
-                label.setAttribute('x', String(r.x + 4));
-                label.setAttribute('y', String(r.y + fontSize + 3));
-                label.setAttribute('class', 'ws-route-label');
-                label.dataset.routeLabelPlacement = entry.layoutOptions['elk.edgeLabels.placement'];
-                label.textContent = entry.text;
-                group.append(label);
-            }
-            svg.append(group);
-            wires.set(keyOf(g), group);
-        }
-        const otherOwners = el('div', 'ws-isolated-owners');
-        for (const n of drawnNodes) {
-            const r = layout.nodes[n.id],
-                old = before.nodes.find((v) => v.id === n.id),
-                next = after.nodes.find((v) => v.id === n.id);
-            const unknown = old?.presenceUnknown || next?.presenceUnknown;
-            const status = unknown
-                ? 'unknown'
-                : !old
-                  ? 'added'
-                  : !next
-                    ? 'removed'
-                    : n.changed
-                      ? 'modified'
-                      : 'unchanged';
-            const card = el('div', `ws-area-topology-node ${status}`);
-            card.dataset.topologyNode = n.id;
-            card.tabIndex = -1;
-            card.dataset.topologyEntities = JSON.stringify({
-                before: old?.entityIds ?? [],
-                after: next?.entityIds ?? [],
-            });
-            if (r)
-                Object.assign(card.style, {
-                    left: `${r.x}px`,
-                    top: `${r.y}px`,
-                    width: `${r.width}px`,
-                    height: `${r.height}px`,
-                });
-            const name = button(n.label, () => open(n), 'ws-area-topology-name');
-            name.setAttribute('aria-label', `Open structure: ${n.label}`);
-            name.title = n.path || n.label;
-            card.append(
-                name,
-                el(
-                    'small',
-                    status,
-                    unknown
-                        ? 'presence unknown'
-                        : status === 'added'
-                          ? '+ added owner'
-                          : status === 'removed'
-                            ? '− removed owner'
-                            : n.changed
-                              ? 'Δ changed'
-                              : 'retained',
-                ),
-            );
-            const own = shown.find((g) => g.source === n.id && g.target === n.id);
-            if (own) {
-                const delta = pairDelta(own);
-                const d = structureDelta(
-                    index,
-                    beforeLinks.get(keyOf(own))?.edgeIds ?? [],
-                    afterLinks.get(keyOf(own))?.edgeIds ?? [],
-                );
-                const b = button('', () => select(own), `ws-area-internal ${delta.style}`);
-                b.append(
-                    el(
-                        'span',
-                        '',
-                        view.image
-                            ? `Internal +${d.added} −${d.removed}`
-                            : `${beforeLinks.get(keyOf(own))?.edgeIds.length ?? 0} → ${afterLinks.get(keyOf(own))?.edgeIds.length ?? 0} internal`,
-                    ),
-                    el('span', '', delta.changed ? 'Δ members' : 'retained'),
-                );
-                b.title = delta.text;
-                b.dataset.topologyInternal = JSON.stringify(own.edgeIds);
-                b.dataset.beforeEdges = JSON.stringify(beforeLinks.get(keyOf(own))?.edgeIds ?? []);
-                b.dataset.afterEdges = JSON.stringify(afterLinks.get(keyOf(own))?.edgeIds ?? []);
-                card.append(b);
-                if (view.image)
-                    card.append(
-                        el(
-                            'span',
-                            'ws-image-card-tags',
-                            `T${d.before.testTagged}→${d.after.testTagged} · U${d.before.untagged}→${d.after.untagged} · ?${d.before.tagUnknown}→${d.after.tagUnknown}`,
-                        ),
-                    );
-            }
-            if (index.nodes.has(n.id)) card.append(button('Inspect', () => inspectNode(n.id), 'ws-area-inspect'));
-            (r ? canvas : otherOwners).append(card);
-            cards.set(n.id, card);
-        }
-        if (isolated.length) {
-            const section = el('section', 'ws-isolated');
-            section.append(
-                el('strong', 'small', `${isolated.length} owners without drawn between-owner connections`),
-                otherOwners,
-            );
-            scroll.after(section);
-        }
-        const navigation = el(
-                'label',
-                'ws-graph-navigate',
-                `Graph: ${graphNodes.length} owners · ${between.length} connections `,
-            ),
-            choose = el('select');
-        choose.setAttribute('aria-label', 'Locate graph owner');
-        const placeholder = el('option', '', 'Locate an owner');
-        placeholder.value = '';
-        choose.append(placeholder);
-        for (const n of graphNodes) {
-            const option = el('option', '', n.label);
-            option.value = n.id;
-            choose.append(option);
-        }
-        choose.value = '';
-        const locate = (id: string) => {
-            const r = layout.nodes[id]!;
-            scroll.scrollTo({
-                left: Math.max(0, r.x + r.width / 2 - scroll.clientWidth / 2),
-                top: Math.max(0, r.y + r.height / 2 - scroll.clientHeight / 2),
-            });
-            scroll.scrollIntoView({ block: 'nearest' });
-            cards.get(id)!.focus({ preventScroll: true });
-        };
-        choose.onchange = () => {
-            if (choose.value) locate(choose.value);
-        };
-        navigation.append(choose);
-        scroll.before(navigation);
-        if (mobile && graphNodes.length) {
-            const overview = document.createElementNS(NS, 'svg');
-            overview.classList.add('ws-graph-overview');
-            overview.setAttribute('viewBox', `0 0 ${layout.width} ${layout.height}`);
-            overview.setAttribute('aria-label', 'Full topology overview; use Locate graph owner to read any owner');
-            for (const wire of svg.querySelectorAll('[data-route]')) overview.append(wire.cloneNode());
-            for (const n of graphNodes) {
-                const r = layout.nodes[n.id]!,
-                    rect = document.createElementNS(NS, 'rect');
-                for (const [key, value] of Object.entries(r)) rect.setAttribute(key, String(value));
-                rect.setAttribute(
-                    'class',
-                    cards.get(n.id)!.className.replace('ws-area-topology-node', 'ws-overview-node'),
-                );
-                const title = document.createElementNS(NS, 'title');
-                title.textContent = n.label;
-                rect.append(title);
-                rect.onclick = () => {
-                    choose.value = n.id;
-                    locate(n.id);
-                };
-                overview.append(rect);
-            }
-            navigation.before(overview);
-        }
+        structurePaint(layout, {
+            canvas,
+            scroll,
+            index,
+            before,
+            after,
+            view,
+            topology,
+            route,
+            select,
+            open,
+            inspectNode,
+            inspect,
+        });
         const stage = host.closest<HTMLElement>('.ws-stage-host');
         if (stage)
             scroll.style.maxHeight = `${Math.max(220, stage.clientHeight - (scroll.getBoundingClientRect().top - stage.getBoundingClientRect().top) - 16)}px`;

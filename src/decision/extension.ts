@@ -1,3 +1,5 @@
+// @feature decision-and-execution-analysis
+
 import {
     engineExtension,
     type EngineExtension,
@@ -27,18 +29,19 @@ type Attrs = NonNullable<Entity['attrs']>;
 type CollectorBase = Pick<EngineExtensionOutput, 'entities' | 'relations'>;
 type ModelRow = FlowFunction | Input | Gate | Operation | CallBinding;
 
+// @topic decision-gate-extraction
 export interface DecisionFacts {
     readonly schemaVersion: 1;
     readonly snapshot: FlowSnapshot;
 }
 
-export const decisionFactsKey = defineFactKey<DecisionFacts>('archlens.decision.v1');
+export const decisionFactsKey = defineFactKey<DecisionFacts>('archlens.decision.v2');
 
 const decisionFacts: FactQuery<DecisionFacts> = {
-    cacheKey: 'archlens.decision.v1',
+    cacheKey: `${decisionFactsKey.id}:ts7`,
     key: decisionFactsKey,
     collect(context: QueryContext): readonly DecisionFacts[] {
-        if (context.typescript === undefined || context.project === undefined) {
+        if (context.typescript === undefined || context.session === undefined) {
             throw new Error('Decision facts require the captured TypeScript collection.');
         }
         return [{ schemaVersion: 1, snapshot: extractDecisions(context) }];
@@ -415,8 +418,9 @@ function normaliseDecision(facts: readonly DecisionFacts[], base: CollectorBase)
     return { entities, families, limitScopes, limits, relations };
 }
 
+// @topic [decision-gate-extraction, query-engine-evaluation]
 export const decisionExtension: EngineExtension = engineExtension(
     decisionFacts,
     normaliseDecision,
-    'archlens.decision.normalizer.v1',
+    'archlens.decision.normalizer.v2',
 );

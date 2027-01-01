@@ -15,8 +15,7 @@ function readFixture(name) {
     return JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8'));
 }
 
-test('connector result and runtime.json manifest validators accept fixtures and enforce check invariants', () => {
-    const manifestFixture = readFixture('runtime-manifest.json');
+function assertRuntimeManifestCases(manifestFixture) {
     const validatedManifest = validateRuntimeManifest(manifestFixture);
     assert.deepEqual(JSON.parse(JSON.stringify(validatedManifest)), manifestFixture);
 
@@ -51,8 +50,9 @@ test('connector result and runtime.json manifest validators accept fixtures and 
         () => validateInputsManifest({ schemaVersion: 1, inputs: [{ kind: 'istanbul-coverage', path: 'c.json' }] }),
         /sha256 must be a nonempty string/,
     );
+}
 
-    const resultFixture = readFixture('connector-result.json');
+function assertAcceptedConnectorResultCases(resultFixture) {
     const validatedResult = validateConnectorResult(resultFixture, validateRuntimeFacts);
     assert.deepEqual(JSON.parse(JSON.stringify(validatedResult)), resultFixture);
 
@@ -100,7 +100,9 @@ test('connector result and runtime.json manifest validators accept fixtures and 
         },
     });
     assert.equal(noContentCheck.checks.content.status, 'not-available');
+}
 
+function assertRejectedConnectorResultCases(resultFixture) {
     assert.throws(
         () =>
             validateConnectorResult({
@@ -156,6 +158,15 @@ test('connector result and runtime.json manifest validators accept fixtures and 
             }),
         /requires kind 'not-available'/,
     );
+}
+
+test('connector result and runtime.json manifest validators accept fixtures and enforce check invariants', () => {
+    const manifestFixture = readFixture('runtime-manifest.json');
+    assertRuntimeManifestCases(manifestFixture);
+
+    const resultFixture = readFixture('connector-result.json');
+    assertAcceptedConnectorResultCases(resultFixture);
+    assertRejectedConnectorResultCases(resultFixture);
 });
 
 test('runtime facts validator accepts fixture and coverage-missing mode and rejects invalid shares or calls', () => {

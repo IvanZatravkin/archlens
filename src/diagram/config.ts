@@ -1,3 +1,5 @@
+// @feature authored-module-diagrams
+
 import { assertPath } from '../core/util';
 import type { DiagramConfig } from './model';
 
@@ -16,6 +18,7 @@ function directory(v: unknown, where: string) {
     if (typeof v !== 'string' || !v.trim()) throw new Error(`${where} must be a repository-relative directory`);
     assertPath(v);
 }
+// @topic schema-validation
 export function validateDiagramConfig(value: unknown): DiagramConfig {
     const v = object(value, 'diagrams');
     keys(v, ['links', 'workerCopies', 'helperFolds'], 'diagrams');

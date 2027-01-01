@@ -4,7 +4,7 @@ const test = require('node:test'),
     os = require('node:os'),
     path = require('node:path'),
     cp = require('node:child_process');
-const { readHistory, parseNameStatus, parseNumstat } = require('../dist/connectors/git-history');
+const { readHistory, parseCommitMetadata, parseNameStatus, parseNumstat } = require('../dist/connectors/git-history');
 const {
     selectedEvents,
     activityForPaths,
@@ -55,6 +55,15 @@ test('numstat and names preserve spaces, tabs and rename paths', () => {
     assert.deepEqual(n.get('a file.ts'), { added: 2, removed: 1 });
     assert.deepEqual(n.get('new\tname.ts'), { added: 0, removed: 0 });
     assert.equal(n.get('img.bin').added, null);
+});
+test('normalizes only Z suffixes in commit dates', () => {
+    for (const [date, expected] of [
+        ['2026-01-01T00:00:00Z', '2026-01-01T00:00:00+00:00'],
+        ['2026-01-01T00:00:00+00:00', '2026-01-01T00:00:00+00:00'],
+        ['2026-01-01T00:00:00+02:00', '2026-01-01T00:00:00+02:00'],
+    ]) {
+        assert.deepEqual(parseCommitMetadata(`${date}\0release Z\0`), [expected, 'release Z']);
+    }
 });
 test('net-equal files still record introduction and removal through real Git history', () => {
     const d = repo();
@@ -265,4 +274,52 @@ test('agent text names capture, window and selection, with one row per ranked pa
     assert.equal(text[5], 'src/gone.ts 1/4 1/7 1.75 0.571 not-analysable,deleted 1');
     assert.equal(text.length, 9);
     assert.equal(text[8], 'omitted: 0 lower-ranked; folded generated 1, test 1, broad 1');
+});
+
+test('reading history starts no program that the analysed repository configures', () => {
+    const d = repo();
+    try {
+        const base = commit(d, { 'a.ts': 'export const a = 0;\n' }, 'base');
+        // One made-up signature of each kind Git verifies, each with its own verifying program.
+        for (const [n, kind] of ['PGP SIGNATURE', 'SSH SIGNATURE', 'SIGNED MESSAGE'].entries()) {
+            commit(d, { 'a.ts': `export const a = ${n + 1};\n` }, kind);
+            const signature = `gpgsig -----BEGIN ${kind}-----\n \n AAAA\n -----END ${kind}-----`;
+            const signed = git(d, 'cat-file', 'commit', 'HEAD').replace('\n\n', `\n${signature}\n\n`);
+            const raw = path.join(d, '.git', 'signed');
+            fs.writeFileSync(raw, `${signed}\n`);
+            git(d, 'update-ref', 'HEAD', git(d, 'hash-object', '-t', 'commit', '-w', raw));
+        }
+        const head = git(d, 'rev-parse', 'HEAD');
+        const ran = path.join(d, '.git', 'ran');
+        // Each reads its input, so that Git, which writes the signed text to it, is not ended by a closed pipe.
+        const program = (name) => {
+            const file = path.join(d, '.git', `run-${name}`);
+            fs.writeFileSync(file, `#!/bin/sh\necho ${name} >> '${ran}'\ncat > /dev/null\n`, { mode: 0o755 });
+            return file;
+        };
+        fs.writeFileSync(path.join(d, '.git', 'signers'), '');
+        for (const [key, value] of [
+            ['log.showSignature', 'true'],
+            ['gpg.program', program('gpg')],
+            ['gpg.ssh.program', program('ssh')],
+            ['gpg.ssh.allowedSignersFile', path.join(d, '.git', 'signers')],
+            ['gpg.x509.program', program('x509')],
+            ['diff.external', program('external-diff')],
+            ['diff.probe.textconv', program('textconv')],
+            ['diff.probe.command', program('diff-command')],
+            ['filter.probe.clean', program('clean')],
+            ['filter.probe.smudge', program('smudge')],
+            ['core.pager', program('pager')],
+        ])
+            git(d, 'config', key, value);
+        fs.writeFileSync(path.join(d, '.git', 'info', 'attributes'), '*.ts diff=probe filter=probe\n');
+        const history = readHistory(d, base, head);
+        assert.deepEqual(
+            history.events.map((event) => event.subject),
+            ['PGP SIGNATURE', 'SSH SIGNATURE', 'SIGNED MESSAGE'],
+        );
+        assert.equal(fs.existsSync(ran) ? fs.readFileSync(ran, 'utf8') : '', '', 'programs that ran');
+    } finally {
+        fs.rmSync(d, { recursive: true, force: true });
+    }
 });

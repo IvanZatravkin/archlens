@@ -1,6 +1,9 @@
+// @feature checked-change-reports
+
 import { diffLines } from '../atlas/source-diff';
 import type { Hunk } from './model';
 
+// @topic line-diffing
 /** Lines as git counts them: a final newline ends the last line rather than starting an empty one. */
 export function sourceLines(text: string | undefined): string[] {
     if (text === undefined || text === '') return [];
@@ -9,6 +12,7 @@ export function sourceLines(text: string | undefined): string[] {
     return lines;
 }
 
+// @topic line-diffing
 /**
  * Zero-context hunks between two captured texts, numbered like `git diff -U0`. Placement comes from
  * `diffLines`' slide rule, not git's, and the diff is minimal where git's can be slightly larger.

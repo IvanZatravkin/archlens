@@ -1,5 +1,8 @@
+// @feature standalone-code-atlas
+
 import type { AtlasIndex } from '../atlas';
 import type { EdgeDelta, Location } from '../core/model';
+// @topic viewer-dom-inspection
 export function element<K extends keyof HTMLElementTagNameMap>(
     tag: K,
     className = '',
@@ -10,15 +13,18 @@ export function element<K extends keyof HTMLElementTagNameMap>(
     if (text !== undefined) n.textContent = text;
     return n;
 }
+// @topic viewer-dom-inspection
 export function button(text: string, action: () => void, className = ''): HTMLButtonElement {
     const b = element('button', className, text);
     b.type = 'button';
     b.addEventListener('click', action);
     return b;
 }
+// @topic viewer-dom-inspection
 export function heading(text: string): HTMLElement {
     return element('h3', 'section-title', text);
 }
+// @topic viewer-dom-inspection
 export const kindLabel = (kind: string): string =>
     ({
         'type-reference': 'type use',
@@ -28,9 +34,11 @@ export const kindLabel = (kind: string): string =>
         jsx: 'JSX use',
         heritage: 'extends / implements',
     })[kind] ?? kind;
+// @topic viewer-dom-inspection
 export function badge(text: string, className = ''): HTMLElement {
     return element('span', 'badge ' + className, text);
 }
+// @topic viewer-dom-inspection
 export function sourceView(
     index: AtlasIndex,
     edge: EdgeDelta,
@@ -99,6 +107,7 @@ export function sourceView(
     );
     return holder;
 }
+// @topic viewer-dom-inspection
 export function declarationView(index: AtlasIndex, id: string, side: 'base' | 'head'): HTMLElement {
     const entity = index.entities.get(id),
         node = side === 'base' ? entity?.node?.before : entity?.node?.after;

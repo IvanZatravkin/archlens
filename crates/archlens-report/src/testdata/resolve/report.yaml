@@ -1,0 +1,42 @@
+format: archlens-report/1
+baseRevision: directory
+headRevision: directory
+fingerprint: c51a380e96c8e755befd9b7e
+title: whole report
+lead: why
+note: ''
+terms: [{ term: span, text: a timed region }, { term: 2, text: two }]
+lanes:
+  - { id: main, label: Main, caption: 'entry — (Anchored, not analysed).', anchor: { at: head, file: main.ts, lines: '1-4' } }
+pictures:
+  - id: p
+    side: head
+    boxes:
+      - { id: a, lane: main, row: 0, title: A, marker: modified, anchors: [{ at: head, file: main.ts, lines: '1-4' }] }
+      - { id: b, lane: main, row: 1, sub: below, anchors: [{ at: head, file: crates/app/src/ui.rs, lines: '3' }], marker: modified }
+    arrows:
+      - { id: w, from: a, to: b, kind: call, marker: modified, label: [calls, on], anchors: [{ at: head, file: main.ts, lines: '2' }] }
+timings:
+  unit: ms
+  tracks:
+    - { id: work, label: Worker, lane: main, thread_name: worker }
+    - { id: none, pid: 7 }
+outcomes: { sources: [gates, test-results], caption: measured }
+crates:
+  title: app and core
+  caption: see crates/app/src/ui.rs:2
+  bands: [{ label: app layer, members: [app] }]
+  crates:
+    - { id: app, focus: true, caption: the app }
+    - { id: core }
+  groups: [{ id: rest, label: 1 other crate, members: [extra] }]
+  edges:
+    - { from: app, to: core, evidence: { file: crates/app/src/ui.rs, line: 2 } }
+    - { from: app, to: rest, platform: 'cfg(target_arch = "wasm32")' }
+  modules:
+    - { id: 'app::ui', focus: true }
+    - { id: 'core::new_api', marker: added, caption: new }
+  uses:
+    - { from: 'app::ui', to: 'core::new_api', marker: added, file: crates/app/src/ui.rs, line: 2 }
+  paths:
+    - { side: head, from: app, to: core, through: [rest], platform: 'cfg(target_arch = "wasm32")', features: ['app/x'], caption: through extra }

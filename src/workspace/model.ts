@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 import type { EdgeKind, Location, NodeDelta, Status } from '../core/model';
 import type { Artifact } from '../review/model';
 

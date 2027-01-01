@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import { Worker } from 'node:worker_threads';
 import path from 'node:path';
 import { Diagram, DiagramEdge, DiagramNode, Review, Status } from './model';
@@ -131,6 +133,7 @@ function prepare(review: Review, level: Diagram['level'], maxNodes: number): Dia
         layout: 'ELK layered, union of base + head; fixed coordinates during review',
     };
 }
+// @topic elk-graph-layout
 export async function layoutReview(review: Review, maxNodes = 140, timeoutMs = 20000): Promise<Diagram[]> {
     if (!Number.isInteger(maxNodes) || maxNodes < 1 || maxNodes > 500) throw new Error('maxNodes must be 1–500');
     const diagrams = (['modules', 'files', 'symbols'] as const).map((level) => prepare(review, level, maxNodes));

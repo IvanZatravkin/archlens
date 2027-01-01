@@ -1,3 +1,5 @@
+// @feature authored-module-diagrams
+
 import { parseDocument } from 'yaml';
 import type { ArrowKind, BoxClaim, LinksFile } from './model';
 
@@ -15,6 +17,7 @@ function strings(value: unknown, where: string, problems: string[]): string[] {
     return [];
 }
 
+// @topic [mermaid-diagram-checking, yaml-parsing]
 /** Links files are authored claims in the analysed repository: anything malformed is reported, never thrown. */
 export function readLinks(text: string): LinksFile {
     const links: LinksFile = { scope: [], boxes: [], arrows: [], problems: [] },

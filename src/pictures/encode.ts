@@ -1,3 +1,5 @@
+// @feature review-picture-generation
+
 import type { EdgeKind } from '../core/model';
 import { partitionDeltaRows } from '../runtime/delta';
 import type {
@@ -33,6 +35,7 @@ export const PICTURE_GATE_BYTES = 25_000;
 export const RUNTIME_TOP_ROUTES = 14;
 export const RUNTIME_TOP_FOLDERS = 14;
 
+// @topic png-canvas-raster
 export function decidePictureMode(compactText: string, mode: GateMode = 'auto', hasPicture = true): GateOutcome {
     if (!hasPicture) return 'text';
     if (mode === 'picture') return 'picture';
@@ -98,6 +101,28 @@ export function unitSites(u: QuietUnitFact): string {
     return sites.map(([f, ln]) => `${f}:${ln}`).join(',');
 }
 
+/** Where each folder pair's changed links are written, in file and line order. */
+function pairSitesOf(facts: LinkChangesFacts): Map<string, Array<{ file: string; line: number; removed: boolean }>> {
+    const byPair = new Map<string, Map<string, { file: string; line: number; removed: boolean }>>();
+    for (const e of facts.edges) {
+        const pk = `${e.srcFolder}\0${e.dstFolder}`;
+        const sites = byPair.get(pk) ?? new Map<string, { file: string; line: number; removed: boolean }>();
+        const key = `${e.file}:${e.line}`;
+        const removed = e.status === 'removed' && (sites.get(key)?.removed ?? true);
+        sites.set(key, { file: e.file, line: e.line, removed });
+        byPair.set(pk, sites);
+    }
+    return new Map(
+        [...byPair].map(([pk, sites]) => [
+            pk,
+            [...sites.values()].sort((a, b) => cmpCi(a.file, b.file) || a.line - b.line),
+        ]),
+    );
+}
+
+const openAt = (site: { file: string; line: number; removed: boolean } | undefined): string =>
+    site ? `${site.file}:${site.line}${site.removed ? '@base' : ''}` : '-';
+
 export function encodeLinkChangesText(facts: LinkChangesFacts): string {
     const kinds = facts.edgeKinds;
     const foldersAlpha = facts.folders.slice().sort((a, b) => cmpCi(a.label, b.label));
@@ -105,9 +130,11 @@ export function encodeLinkChangesText(facts: LinkChangesFacts): string {
     const baseRev = (facts.baseRevision ?? 'base').slice(0, 7);
     const headRev = (facts.headRevision ?? 'head').slice(0, 9);
     const lines = [
-        `# Link-change review (${baseRev} -> ${headRev}, ${facts.commitsCount} commits): ${foldersAlpha.length} depth-${facts.folderDepth} production folders and ${pairsAlpha.length} changed directed folder pairs (${facts.edges.length} symbol/file EdgeDeltas).`,
-        '# Tab-separated rows: `folder\\tFOLDER\\tTIER\\tORDER\\tBASE_FILES\\tHEAD_FILES\\tCHANGED_FILES\\tOUT_ADD\\tOUT_REM\\tOUT_MOD\\tIN_ADD\\tIN_REM\\tIN_MOD\\tADD_RT\\tADD_TY\\tADD_CORAL_RT\\tREM_RT\\tREM_TY\\tCORAL_PAIRS` then `pair\\tSRC\\tDST\\tADDED\\tREMOVED\\tMODIFIED\\tADD_RT\\tADD_TY\\tREM_RT\\tREM_TY\\tMOD_RT\\tMOD_TY\\tCONTRACT_MOD\\tROUTE_MOD\\tUSAGE_MOD\\tBASE_RT\\tHEAD_RT\\tUPWARD\\tNEW_CYCLE\\tCORAL\\tDOMINANT\\tBUCKET\\tBY_KIND`.',
+        `# Link-change review (${baseRev} -> ${headRev}, ${facts.commitsCount} commits): ${foldersAlpha.length}${foldersAlpha.length === facts.totalFolders ? '' : ` of ${facts.totalFolders}`} depth-${facts.folderDepth} production folders and ${pairsAlpha.length} changed directed folder pairs (${facts.edges.length} symbol/file EdgeDeltas).`,
+        '# Tab-separated rows: `folder\\tFOLDER\\tTIER\\tORDER\\tBASE_FILES\\tHEAD_FILES\\tCHANGED_FILES\\tOUT_ADD\\tOUT_REM\\tOUT_MOD\\tIN_ADD\\tIN_REM\\tIN_MOD\\tADD_RT\\tADD_TY\\tADD_CORAL_RT\\tREM_RT\\tREM_TY\\tCORAL_PAIRS` then `pair\\tSRC\\tDST\\tADDED\\tREMOVED\\tMODIFIED\\tADD_RT\\tADD_TY\\tREM_RT\\tREM_TY\\tMOD_RT\\tMOD_TY\\tCONTRACT_MOD\\tROUTE_MOD\\tUSAGE_MOD\\tBASE_RT\\tHEAD_RT\\tUPWARD\\tNEW_CYCLE\\tCORAL\\tDOMINANT\\tBUCKET\\tBY_KIND\\tOPEN`.',
     ];
+    lines[1] += ` OPEN is one place to read ("@base": only in the base revision). Ask further, in the repository: archlens-query --repo . --head ${facts.headRevision ?? 'HEAD'} --query '{"v":1,"steps":[["files","<file>"],["importedBy"]]}'`;
+    const sites = pairSitesOf(facts);
     for (const r of foldersAlpha) {
         lines.push(
             `folder\t${r.label}\t${r.tier}\t${r.order}\t${r.baseFiles}\t${r.headFiles}\t${r.changedFiles}\t${r.outAdded}\t${r.outRemoved}\t${r.outModified}\t${r.inAdded}\t${r.inRemoved}\t${r.inModified}\t${r.addedRuntime}\t${r.addedType}\t${r.addedCoralRuntime}\t${r.removedRuntime}\t${r.removedType}\t${r.coralPairs}`,
@@ -115,7 +142,7 @@ export function encodeLinkChangesText(facts: LinkChangesFacts): string {
     }
     for (const p of pairsAlpha) {
         lines.push(
-            `pair\t${p.src}\t${p.dst}\t${p.added}\t${p.removed}\t${p.modified}\t${p.addedRuntime}\t${p.addedType}\t${p.removedRuntime}\t${p.removedType}\t${p.modifiedRuntime}\t${p.modifiedType}\t${p.contractModified}\t${p.routeModified}\t${p.usageModified}\t${p.baseRuntime}\t${p.headRuntime}\t${Number(p.upward)}\t${Number(p.newCycle)}\t${Number(p.coral)}\t${p.dominant}\t${p.bucket}\t${fmtByKind(p.byKind, kinds)}`,
+            `pair\t${p.src}\t${p.dst}\t${p.added}\t${p.removed}\t${p.modified}\t${p.addedRuntime}\t${p.addedType}\t${p.removedRuntime}\t${p.removedType}\t${p.modifiedRuntime}\t${p.modifiedType}\t${p.contractModified}\t${p.routeModified}\t${p.usageModified}\t${p.baseRuntime}\t${p.headRuntime}\t${Number(p.upward)}\t${Number(p.newCycle)}\t${Number(p.coral)}\t${p.dominant}\t${p.bucket}\t${fmtByKind(p.byKind, kinds)}\t${openAt(sites.get(`${p.src}\0${p.dst}`)?.[0])}`,
         );
     }
     return lines.join('\n') + '\n';
@@ -132,28 +159,15 @@ export function encodeLinkChangesCards(facts: LinkChangesFacts): CardBundle {
         incPairs.get(p.src)?.push({ dir: 'out', partner: p.dst, pair: p });
         incPairs.get(p.dst)?.push({ dir: 'in', partner: p.src, pair: p });
     }
-    const byPairSites = new Map<string, Map<string, [string, number]>>();
-    for (const e of facts.edges) {
-        const pk = `${e.srcFolder}\0${e.dstFolder}`;
-        let st = byPairSites.get(pk);
-        if (!st) {
-            st = new Map();
-            byPairSites.set(pk, st);
-        }
-        st.set(`${e.file}:${e.line}`, [e.file, e.line]);
-    }
+    const sitesByPair = pairSitesOf(facts);
     const pairSites = new Map<string, string>();
-    for (const [pk, st] of byPairSites.entries()) {
-        const top3 = [...st.values()]
-            .sort((a, b) => cmpCi(a[0], b[0]) || a[1] - b[1])
-            .slice(0, 3)
-            .map(([f, ln]) => `${f}:${ln}`)
-            .join(',');
-        pairSites.set(pk, top3);
+    for (const [pk, sites] of sitesByPair) {
+        const top3 = sites.slice(0, 3).map((site) => `${site.file}:${site.line}`);
+        pairSites.set(pk, top3.join(','));
     }
 
     const idxLines = [
-        `# RV1 folder link-change cards (${foldersAlpha.length} folders). Each card: line 1 folder totals, then tab-separated partner rows \`DIR\\tPARTNER\\tDELTA\\tBY_KIND\\tFLAGS\\tSITES\`.`,
+        `# RV1 folder link-change cards (${foldersAlpha.length}${foldersAlpha.length === facts.totalFolders ? '' : ` of ${facts.totalFolders}`} folders). Each card: line 1 folder totals, then tab-separated partner rows \`DIR\\tPARTNER\\tDELTA\\tBY_KIND\\tFLAGS\\tSITES\`.`,
     ];
     const cards: Record<string, string> = {};
     for (const r of foldersAlpha) {

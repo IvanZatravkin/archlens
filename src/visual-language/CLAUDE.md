@@ -11,4 +11,4 @@ Single source of light/dark colour tokens, SVG dash arrays, and CSS variable blo
 - At any depth: viewer folders, `cli`, `server`, `tools/`, `typescript`, or anything that loads `fs`/`child_process` at runtime.
 
 ## Commands
-- `pnpm run build`, then `node --test tests/visual-tokens.test.cjs tests/browser-build.test.cjs tests/pictures.test.cjs tests/quality.test.cjs tests/ruling-contracts.test.cjs`
+- `pnpm run build`, then `node --test tests/visual-tokens.test.cjs tests/browser-build.test.cjs tests/pictures.test.cjs tests/quality.test.cjs`

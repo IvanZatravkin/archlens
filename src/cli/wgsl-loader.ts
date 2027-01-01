@@ -1,3 +1,5 @@
+// @feature rust-and-wgsl-analysis
+
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9,6 +11,7 @@ const req = createRequire(__filename);
 let wgslPromise: Promise<{ readonly parser: WgslParser; readonly parserKey: string }> | undefined;
 let rustParserKeyMemo: string | undefined;
 
+// @topic wgsl-shader-analysis
 /** Loads the bundled Naga IR WGSL parser from `arch-engine/wgsl` and computes its byte-hashed cache key. */
 export async function getWgslParser(): Promise<{ readonly parser: WgslParser; readonly parserKey: string }> {
     if (!wgslPromise) {
@@ -23,6 +26,7 @@ export async function getWgslParser(): Promise<{ readonly parser: WgslParser; re
     return wgslPromise;
 }
 
+// @topic syntax-tree-extraction
 /** Computes the byte-hashed cache key for the Rust parser asset shipped by `arch-engine`. */
 export function getRustParserKey(): string {
     if (!rustParserKeyMemo) {

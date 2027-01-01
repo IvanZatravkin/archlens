@@ -160,6 +160,133 @@ test('runtime scenario comparison preserves distinct Node workload --out paths a
     }
 });
 
+function assertBrowserVersionPolicy(baseDir, headDir, writeManifest, compare) {
+    for (const [baseVersions, headVersions] of [
+        [{ chrome: '131.0' }, undefined],
+        [undefined, { chrome: '131.0' }],
+    ]) {
+        assert.equal(
+            compare(
+                writeManifest(
+                    baseDir,
+                    'base-revision',
+                    'node browser-probe.cjs --out base-results --scenario battle',
+                    baseVersions,
+                ),
+                writeManifest(
+                    headDir,
+                    'head-revision',
+                    'node browser-probe.cjs --out head-results --scenario battle',
+                    headVersions,
+                ),
+            ),
+            'mismatch',
+        );
+        assert.equal(
+            compare(
+                writeManifest(
+                    baseDir,
+                    'base-revision',
+                    'node browser-probe.cjs --repo /repo --out /tmp/out --scenario battle',
+                    baseVersions,
+                ),
+                writeManifest(
+                    headDir,
+                    'head-revision',
+                    'node browser-probe.cjs --repo /repo --out /tmp/out --scenario battle',
+                    headVersions,
+                ),
+            ),
+            'matched',
+        );
+    }
+}
+
+function assertOutputPathIdentity(baseDir, headDir, writeManifest, compare) {
+    assert.equal(
+        compare(
+            writeManifest(baseDir, 'base-revision', `node probe.cjs --out ${baseDir} --scenario battle`),
+            writeManifest(headDir, 'head-revision', `node probe.cjs --out ${headDir} --scenario battle`),
+        ),
+        'matched',
+    );
+
+    for (const flag of ['--out', '--out=']) {
+        const formatOut = (out) =>
+            flag === '--out'
+                ? `node probe.cjs ${flag} ${out} --scenario battle`
+                : `node probe.cjs ${flag}${out} --scenario battle`;
+
+        for (const [baseOut, headOut] of [
+            ['base-results', 'head-results'],
+            [`${baseDir}/first-results`, `${headDir}/second-results`],
+            [`${baseDir}/../base-results`, `${headDir}/../hd-results`],
+        ]) {
+            assert.equal(
+                compare(
+                    writeManifest(baseDir, 'base-revision', formatOut(baseOut)),
+                    writeManifest(headDir, 'head-revision', formatOut(headOut)),
+                ),
+                'mismatch',
+            );
+        }
+    }
+}
+
+function assertSourceRootIdentity(report, baseDir, headDir, writeManifest, compare) {
+    const baseRootManifest = writeManifest(
+        baseDir,
+        'base-revision',
+        'node workload.cjs --repo /repo --out /repo/out-base --scenario battle',
+        undefined,
+        '/repo',
+    );
+    const headRootManifest = writeManifest(
+        headDir,
+        'head-revision',
+        'node workload.cjs --repo /repo --out /repo/out-head --scenario battle',
+        undefined,
+        '/repo',
+    );
+    assert.equal(compare(baseRootManifest, headRootManifest), 'mismatch');
+    assert.equal(
+        buildRuntimeDeltaFromConnectorResults({
+            report,
+            baseRuntime: loadInputsFromManifest(baseRootManifest).runtime,
+            headRuntime: loadInputsFromManifest(headRootManifest).runtime,
+            baseManifestDir: baseDir,
+            headManifestDir: headDir,
+        }).scenario,
+        'mismatch',
+    );
+    assert.equal(
+        buildRuntimeDeltaFromConnectorResults({
+            report,
+            baseRuntime: loadInputsFromManifest(
+                writeManifest(
+                    baseDir,
+                    'base-revision',
+                    'node workload.cjs --repo /repo/base --scenario battle',
+                    undefined,
+                    '/repo/base',
+                ),
+            ).runtime,
+            headRuntime: loadInputsFromManifest(
+                writeManifest(
+                    headDir,
+                    'head-revision',
+                    'node workload.cjs --repo /repo/head --scenario battle',
+                    undefined,
+                    '/repo/head',
+                ),
+            ).runtime,
+            baseManifestDir: baseDir,
+            headManifestDir: headDir,
+        }).scenario,
+        'matched',
+    );
+}
+
 test('runtime manifest join threads chromeVersion for both profiles and preserves workload identity', (t) => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-runtime-scenario-'));
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -255,124 +382,7 @@ test('runtime manifest join threads chromeVersion for both profiles and preserve
         'mismatch',
     );
 
-    for (const [baseVersions, headVersions] of [
-        [{ chrome: '131.0' }, undefined],
-        [undefined, { chrome: '131.0' }],
-    ]) {
-        assert.equal(
-            compare(
-                writeManifest(
-                    baseDir,
-                    'base-revision',
-                    'node browser-probe.cjs --out base-results --scenario battle',
-                    baseVersions,
-                ),
-                writeManifest(
-                    headDir,
-                    'head-revision',
-                    'node browser-probe.cjs --out head-results --scenario battle',
-                    headVersions,
-                ),
-            ),
-            'mismatch',
-        );
-        assert.equal(
-            compare(
-                writeManifest(
-                    baseDir,
-                    'base-revision',
-                    'node browser-probe.cjs --repo /repo --out /tmp/out --scenario battle',
-                    baseVersions,
-                ),
-                writeManifest(
-                    headDir,
-                    'head-revision',
-                    'node browser-probe.cjs --repo /repo --out /tmp/out --scenario battle',
-                    headVersions,
-                ),
-            ),
-            'matched',
-        );
-    }
-
-    assert.equal(
-        compare(
-            writeManifest(baseDir, 'base-revision', `node probe.cjs --out ${baseDir} --scenario battle`),
-            writeManifest(headDir, 'head-revision', `node probe.cjs --out ${headDir} --scenario battle`),
-        ),
-        'matched',
-    );
-
-    for (const flag of ['--out', '--out=']) {
-        const formatOut = (out) =>
-            flag === '--out'
-                ? `node probe.cjs ${flag} ${out} --scenario battle`
-                : `node probe.cjs ${flag}${out} --scenario battle`;
-
-        for (const [baseOut, headOut] of [
-            ['base-results', 'head-results'],
-            [`${baseDir}/first-results`, `${headDir}/second-results`],
-            [`${baseDir}/../base-results`, `${headDir}/../hd-results`],
-        ]) {
-            assert.equal(
-                compare(
-                    writeManifest(baseDir, 'base-revision', formatOut(baseOut)),
-                    writeManifest(headDir, 'head-revision', formatOut(headOut)),
-                ),
-                'mismatch',
-            );
-        }
-    }
-
-    const baseRootManifest = writeManifest(
-        baseDir,
-        'base-revision',
-        'node workload.cjs --repo /repo --out /repo/out-base --scenario battle',
-        undefined,
-        '/repo',
-    );
-    const headRootManifest = writeManifest(
-        headDir,
-        'head-revision',
-        'node workload.cjs --repo /repo --out /repo/out-head --scenario battle',
-        undefined,
-        '/repo',
-    );
-    assert.equal(compare(baseRootManifest, headRootManifest), 'mismatch');
-    assert.equal(
-        buildRuntimeDeltaFromConnectorResults({
-            report,
-            baseRuntime: loadInputsFromManifest(baseRootManifest).runtime,
-            headRuntime: loadInputsFromManifest(headRootManifest).runtime,
-            baseManifestDir: baseDir,
-            headManifestDir: headDir,
-        }).scenario,
-        'mismatch',
-    );
-    assert.equal(
-        buildRuntimeDeltaFromConnectorResults({
-            report,
-            baseRuntime: loadInputsFromManifest(
-                writeManifest(
-                    baseDir,
-                    'base-revision',
-                    'node workload.cjs --repo /repo/base --scenario battle',
-                    undefined,
-                    '/repo/base',
-                ),
-            ).runtime,
-            headRuntime: loadInputsFromManifest(
-                writeManifest(
-                    headDir,
-                    'head-revision',
-                    'node workload.cjs --repo /repo/head --scenario battle',
-                    undefined,
-                    '/repo/head',
-                ),
-            ).runtime,
-            baseManifestDir: baseDir,
-            headManifestDir: headDir,
-        }).scenario,
-        'matched',
-    );
+    assertBrowserVersionPolicy(baseDir, headDir, writeManifest, compare);
+    assertOutputPathIdentity(baseDir, headDir, writeManifest, compare);
+    assertSourceRootIdentity(report, baseDir, headDir, writeManifest, compare);
 });

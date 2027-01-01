@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import {
     PROOF_DISPLAY,
     SYNTACTIC_PROOF_LEVELS,
@@ -90,6 +92,7 @@ function isAuthoredArrowTitle(e: ReportElement): boolean {
     return e.title !== `${e.arrowKind}: ${e.from} → ${e.to}`;
 }
 
+// @topic report-claim-checking
 /** Summarizes exact arrow, port, frame-access, fault, omitted-link, and authored-label counts from `ReportModel`. */
 export function summarizeReportProofs(model: ReportModel): ReportProofSummary {
     const arrows = zeroPortCounts();
@@ -107,16 +110,15 @@ export function summarizeReportProofs(model: ReportModel): ReportProofSummary {
                 arrows[proof] += 1;
                 if (proof === 'fault') faultCount += 1;
                 if (proof === 'not-checked') {
-                    // Port-addressed wires report prose from their structured halves; raw reason codes stay in the
-                    // click panel only. Both halves are collected so neither is masked when both are unchecked.
-                    // Arrows with no structured halves (box-to-box calls) keep their reason code.
+                    // Sentences only; reason codes stay in the machine-readable output. Both halves of a
+                    // port-addressed wire are collected so neither is masked when both are unchecked.
                     const ap = el.arrowProof;
                     const flowDetail = ap?.flowCheck?.proof === 'not-checked' ? ap.flowCheck.detail : undefined;
                     const typeDetail = ap?.typeCheck?.proof === 'not-checked' ? ap.typeCheck.detail : undefined;
                     if (flowDetail) notChecked.add(flowDetail);
                     if (typeDetail) notChecked.add(typeDetail);
                     if (!ap?.typeCheck && !ap?.flowCheck) {
-                        const fallback = ap?.reason ?? ap?.proofDetail;
+                        const fallback = ap?.proofDetail;
                         if (fallback) notChecked.add(fallback);
                     }
                 }
@@ -197,6 +199,7 @@ function formatFrameBreakdown(frameAccesses: Partial<Record<FrameProofLevel, num
         .join(', ');
 }
 
+// @topic report-claim-checking
 /** Renders exact proof-count footer HTML using `PROOF_DISPLAY` labels (no blanket pass claim). */
 export function renderFooterHtml(
     summary: ReportProofSummary,
@@ -241,6 +244,7 @@ export function renderFooterHtml(
     return `<footer class="report-footer"><p class="hint${hasFaults ? ' fault' : ''}">${esc(statusText)}</p><ul class="hint report-proof-counts">${items.join('')}</ul></footer>`;
 }
 
+// @topic report-claim-checking
 /** Renders exact proof-count footer lines for `report.txt`. */
 export function renderFooterText(
     summary: ReportProofSummary,

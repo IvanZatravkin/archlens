@@ -1,0 +1,1852 @@
+{
+ "files": {
+  "src/a.ts": "x",
+  "src/b.ts": "x",
+  "src/c.ts": "x",
+  "src/lib.rs": "x",
+  "notes.txt": "x"
+ },
+ "uncaptured": [
+  {
+   "path": "img.png",
+   "kind": "file",
+   "reason": "not-selected"
+  },
+  {
+   "path": "src/big.ts",
+   "kind": "file",
+   "reason": "too-large"
+  },
+  {
+   "path": "link",
+   "kind": "symlink",
+   "reason": "symlink-not-followed"
+  },
+  {
+   "path": "vendor",
+   "kind": "directory",
+   "reason": "nested-repository"
+  },
+  {
+   "path": "node_modules",
+   "kind": "directory",
+   "reason": "dependency-or-vcs-directory"
+  }
+ ],
+ "outputs": [
+  {
+   "provider": "typescript",
+   "entities": [
+    {
+     "id": "m:src/a.ts",
+     "kind": "module",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 1,
+      "column": 1,
+      "endLine": 1,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "subkind": "source",
+     "name": "a.ts"
+    },
+    {
+     "id": "m:src/b.ts",
+     "kind": "module",
+     "provider": "typescript",
+     "location": {
+      "file": "src/b.ts",
+      "line": 1,
+      "column": 1,
+      "endLine": 1,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "subkind": "source",
+     "name": "b.ts"
+    },
+    {
+     "id": "m:src/c.ts",
+     "kind": "module",
+     "provider": "typescript",
+     "location": {
+      "file": "src/c.ts",
+      "line": 1,
+      "column": 1,
+      "endLine": 1,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "subkind": "source",
+     "name": "c.ts"
+    },
+    {
+     "id": "d:foo",
+     "kind": "declaration",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 3,
+      "column": 1,
+      "endLine": 3,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "name": "foo",
+     "qualifiedName": "foo",
+     "subkind": "function",
+     "exported": true,
+     "attrs": {
+      "complexity": 2,
+      "shape": {
+       "deep": true
+      }
+     }
+    },
+    {
+     "id": "d:local",
+     "kind": "declaration",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 9,
+      "column": 1,
+      "endLine": 9,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "name": "local",
+     "qualifiedName": "local",
+     "subkind": "function",
+     "exported": false
+    },
+    {
+     "id": "d:bar",
+     "kind": "declaration",
+     "provider": "typescript",
+     "location": {
+      "file": "src/b.ts",
+      "line": 2,
+      "column": 1,
+      "endLine": 2,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "name": "bar",
+     "qualifiedName": "bar",
+     "subkind": "function",
+     "exported": true
+    },
+    {
+     "id": "d:C",
+     "kind": "declaration",
+     "provider": "typescript",
+     "location": {
+      "file": "src/c.ts",
+      "line": 2,
+      "column": 1,
+      "endLine": 2,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "name": "C",
+     "qualifiedName": "C",
+     "subkind": "class",
+     "exported": true,
+     "attrs": {
+      "complexity": 7
+     }
+    },
+    {
+     "id": "x:m",
+     "kind": "member",
+     "provider": "typescript",
+     "location": {
+      "file": "src/c.ts",
+      "line": 3,
+      "column": 1,
+      "endLine": 3,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "name": "run",
+     "qualifiedName": "C.run",
+     "subkind": "method"
+    },
+    {
+     "id": "s:call",
+     "kind": "site",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 4,
+      "column": 1,
+      "endLine": 4,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "subkind": "call",
+     "text": "bar()"
+    },
+    {
+     "id": "s:refused",
+     "kind": "site",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 5,
+      "column": 1,
+      "endLine": 5,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "subkind": "call",
+     "text": "obj.bar()"
+    },
+    {
+     "id": "s:import",
+     "kind": "site",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 1,
+      "column": 1,
+      "endLine": 1,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "subkind": "import",
+     "text": "import './b'"
+    },
+    {
+     "id": "p:core",
+     "kind": "package",
+     "provider": "typescript",
+     "location": {
+      "file": "core/Cargo.toml",
+      "line": 1,
+      "column": 1,
+      "endLine": 1,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "subkind": "crate",
+     "name": "core",
+     "attrs": {
+      "directory": "core"
+     }
+    },
+    {
+     "id": "p:util",
+     "kind": "package",
+     "provider": "typescript",
+     "location": {
+      "file": "util/Cargo.toml",
+      "line": 1,
+      "column": 1,
+      "endLine": 1,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "subkind": "crate",
+     "name": "util",
+     "attrs": {
+      "directory": "util"
+     }
+    }
+   ],
+   "relations": [
+    {
+     "kind": "heritage",
+     "from": "d:local",
+     "to": "d:bar",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 9,
+      "column": 1,
+      "endLine": 9,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": true,
+     "attrs": {
+      "heritage": "extends"
+     }
+    },
+    {
+     "kind": "crate-dependency",
+     "from": "p:core",
+     "to": "p:util",
+     "provider": "typescript",
+     "location": {
+      "file": "core/Cargo.toml",
+      "line": 3,
+      "column": 1,
+      "endLine": 3,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": true
+    },
+    {
+     "kind": "contains",
+     "from": "m:src/a.ts",
+     "to": "d:foo",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 3,
+      "column": 1,
+      "endLine": 3,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": true
+    },
+    {
+     "kind": "contains",
+     "from": "m:src/a.ts",
+     "to": "d:local",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 9,
+      "column": 1,
+      "endLine": 9,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": true
+    },
+    {
+     "kind": "contains",
+     "from": "m:src/b.ts",
+     "to": "d:bar",
+     "provider": "typescript",
+     "location": {
+      "file": "src/b.ts",
+      "line": 2,
+      "column": 1,
+      "endLine": 2,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": true
+    },
+    {
+     "kind": "contains",
+     "from": "m:src/c.ts",
+     "to": "d:C",
+     "provider": "typescript",
+     "location": {
+      "file": "src/c.ts",
+      "line": 2,
+      "column": 1,
+      "endLine": 2,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": true
+    },
+    {
+     "kind": "contains",
+     "from": "d:C",
+     "to": "x:m",
+     "provider": "typescript",
+     "location": {
+      "file": "src/c.ts",
+      "line": 3,
+      "column": 1,
+      "endLine": 3,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": true
+    },
+    {
+     "kind": "contains",
+     "from": "d:foo",
+     "to": "s:call",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 4,
+      "column": 1,
+      "endLine": 4,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": true
+    },
+    {
+     "kind": "contains",
+     "from": "d:foo",
+     "to": "s:refused",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 5,
+      "column": 1,
+      "endLine": 5,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": true
+    },
+    {
+     "kind": "contains",
+     "from": "m:src/a.ts",
+     "to": "s:import",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 1,
+      "column": 1,
+      "endLine": 1,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": true
+    },
+    {
+     "kind": "calls",
+     "from": "s:call",
+     "to": "d:bar",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 4,
+      "column": 1,
+      "endLine": 4,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": true,
+     "attrs": {
+      "targetName": "bar",
+      "targetFile": "src/b.ts"
+     }
+    },
+    {
+     "kind": "calls",
+     "from": "d:foo",
+     "to": "d:bar",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 4,
+      "column": 1,
+      "endLine": 4,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": true,
+     "site": "s:call"
+    },
+    {
+     "kind": "calls",
+     "from": "s:refused",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 5,
+      "column": 1,
+      "endLine": 5,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": false,
+     "toText": "obj.bar",
+     "attrs": {
+      "reason": "dynamic",
+      "calleeName": "bar"
+     }
+    },
+    {
+     "kind": "imports",
+     "from": "m:src/a.ts",
+     "to": "m:src/b.ts",
+     "provider": "typescript",
+     "location": {
+      "file": "src/a.ts",
+      "line": 1,
+      "column": 1,
+      "endLine": 1,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": true,
+     "site": "s:import",
+     "attrs": {
+      "typeOnly": false
+     }
+    },
+    {
+     "kind": "imports",
+     "from": "m:src/c.ts",
+     "to": "m:src/a.ts",
+     "provider": "typescript",
+     "location": {
+      "file": "src/c.ts",
+      "line": 1,
+      "column": 1,
+      "endLine": 1,
+      "endColumn": 4
+     },
+     "certainty": "resolved",
+     "resolved": true,
+     "attrs": {
+      "typeOnly": true
+     }
+    }
+   ],
+   "limits": [
+    {
+     "provider": "typescript",
+     "kind": "parse-error",
+     "detail": "broken c",
+     "location": {
+      "file": "src/c.ts",
+      "line": 7
+     }
+    },
+    {
+     "provider": "typescript",
+     "kind": "unresolved-import",
+     "detail": "unresolved import './gone'",
+     "location": {
+      "file": "src/b.ts",
+      "line": 1,
+      "column": 1
+     },
+     "relation": "imports"
+    },
+    {
+     "provider": "typescript",
+     "kind": "not-collected",
+     "detail": "family gap in b",
+     "location": {
+      "file": "src/b.ts",
+      "line": 2
+     }
+    },
+    {
+     "provider": "typescript",
+     "kind": "triple-slash",
+     "detail": "whole provider"
+    },
+    {
+     "provider": "typescript",
+     "kind": "uncaptured",
+     "detail": "import target not captured",
+     "location": {
+      "file": "src/b.ts",
+      "line": 1,
+      "column": 1
+     },
+     "targetFile": "src/big.ts"
+    },
+    {
+     "provider": "typescript",
+     "kind": "not-collected",
+     "detail": "members of C unknown"
+    },
+    {
+     "provider": "typescript",
+     "kind": "not-collected",
+     "detail": "declarations of lib unknown"
+    }
+   ],
+   "limitFamilies": {
+    "2": [
+     "declaration"
+    ]
+   },
+   "limitScopes": {
+    "5": {
+     "families": [
+      "member"
+     ],
+     "subjects": [
+      "d:C"
+     ]
+    },
+    "6": {
+     "families": [
+      "declaration"
+     ],
+     "paths": [
+      "src/lib.rs"
+     ]
+    }
+   },
+   "collected": [
+    "module",
+    "declaration",
+    "member",
+    "site",
+    "site:call",
+    "site:import",
+    "imports",
+    "heritage",
+    "relation:calls",
+    "package",
+    "package:crate",
+    "dependencies"
+   ],
+   "universe": [
+    "src/a.ts",
+    "src/b.ts",
+    "src/big.ts",
+    "src/c.ts"
+   ]
+  }
+ ],
+ "unavailable": {
+  "name": "rust",
+  "reason": "no rust parser"
+ },
+ "storeLimits": [
+  {
+   "provider": "typescript",
+   "kind": "parse-error",
+   "detail": "broken c",
+   "location": {
+    "file": "src/c.ts",
+    "line": 7
+   }
+  },
+  {
+   "provider": "typescript",
+   "kind": "unresolved-import",
+   "detail": "unresolved import './gone'",
+   "location": {
+    "file": "src/b.ts",
+    "line": 1,
+    "column": 1
+   },
+   "relation": "imports"
+  },
+  {
+   "provider": "typescript",
+   "kind": "not-collected",
+   "detail": "family gap in b",
+   "location": {
+    "file": "src/b.ts",
+    "line": 2
+   }
+  },
+  {
+   "provider": "typescript",
+   "kind": "triple-slash",
+   "detail": "whole provider"
+  },
+  {
+   "provider": "typescript",
+   "kind": "uncaptured",
+   "detail": "import target not captured",
+   "location": {
+    "file": "src/b.ts",
+    "line": 1,
+    "column": 1
+   },
+   "targetFile": "src/big.ts"
+  },
+  {
+   "provider": "typescript",
+   "kind": "not-collected",
+   "detail": "members of C unknown"
+  },
+  {
+   "provider": "typescript",
+   "kind": "not-collected",
+   "detail": "declarations of lib unknown"
+  },
+  {
+   "detail": "no rust parser",
+   "kind": "not-collected",
+   "provider": "rust"
+  },
+  {
+   "detail": "src/big.ts was not captured (too-large); its facts are missing",
+   "kind": "uncaptured",
+   "location": {
+    "file": "src/big.ts"
+   },
+   "pathKind": "file"
+  },
+  {
+   "detail": "link was not captured (symlink-not-followed); its facts are missing",
+   "kind": "uncaptured",
+   "location": {
+    "file": "link"
+   },
+   "pathKind": "symlink"
+  },
+  {
+   "detail": "vendor was not captured (nested-repository); its facts are missing",
+   "kind": "uncaptured",
+   "location": {
+    "file": "vendor"
+   },
+   "pathKind": "directory"
+  }
+ ],
+ "cases": [
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations",
+     {
+      "name": "foo"
+     }
+    ]
+   ],
+   "one": "d:foo"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations"
+    ]
+   ],
+   "error": "Expected one result, got 2 after step 2 of 2.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 declarations()   2   src/a.ts:3, src/a.ts:9\n  limit triple-slash (typescript): whole provider\nNarrow with files(...) or qualifiedName."
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/**"
+    ]
+   ],
+   "error": "Cannot certify a single result: rust collects no module facts (step 1, files(\"src/**\")), so an empty answer would not mean none exist; src/big.ts was not captured (too-large); its facts are missing; broken c; no rust parser.\n  1 files(\"src/**\")   3   src/a.ts:1, src/b.ts:1, src/c.ts:1\n  limit not-collected (rust): rust collects no module facts (step 1, files(\"src/**\")), so an empty answer would not mean none exist\n  limit uncaptured (typescript) src/big.ts: src/big.ts was not captured (too-large); its facts are missing\n  limit parse-error (typescript) src/c.ts:7: broken c\n  limit unresolved-import (typescript) src/b.ts:1: unresolved import './gone'\n  limit triple-slash (typescript): whole provider\n  limit not-collected (rust): no rust parser"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations",
+     {
+      "name": "local"
+     }
+    ],
+    [
+     "heritage",
+     "extends"
+    ]
+   ],
+   "one": "d:bar"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations",
+     {
+      "name": "local"
+     }
+    ],
+    [
+     "heritage",
+     "implements"
+    ]
+   ],
+   "error": "Expected one result, got 0: step 3 heritage(\"implements\") found nothing.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 declarations({\"name\":\"local\"})   1   src/a.ts:9\n  3 heritage(\"implements\")   0\n    heritage(\"implements\"): 0 in the 1 declaration selected; none anywhere else either\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "packages",
+     {
+      "kind": "crate",
+      "name": "core"
+     }
+    ],
+    [
+     "dependencies"
+    ]
+   ],
+   "error": "Cannot certify a single result: rust collects no package:crate facts (step 1, packages({\"kind\":\"crate\",\"name\":\"core\"})), so an empty answer would not mean none exist; vendor was not captured (nested-repository); its facts are missing; no rust parser.\n  1 packages({\"kind\":\"crate\",\"name\":\"core\"})   1   core/Cargo.toml:1\n  2 dependencies()   1   util/Cargo.toml:1\n  limit not-collected (rust): rust collects no package:crate facts (step 1, packages({\"kind\":\"crate\",\"name\":\"core\"})), so an empty answer would not mean none exist\n  limit uncaptured (rust) vendor: vendor was not captured (nested-repository); its facts are missing\n  limit triple-slash (typescript): whole provider\n  limit not-collected (rust): no rust parser"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/c.ts"
+    ],
+    [
+     "declarations",
+     {
+      "name": "C"
+     }
+    ],
+    [
+     "members"
+    ]
+   ],
+   "error": "Cannot certify a single result: members of C unknown; broken c.\n  1 files(\"src/c.ts\")   1   src/c.ts:1\n  2 declarations({\"name\":\"C\"})   1   src/c.ts:2\n  3 members()   1   src/c.ts:3\n  limit not-collected (typescript): members of C unknown\n  limit parse-error (typescript) src/c.ts:7: broken c\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations",
+     {
+      "name": "foo"
+     }
+    ],
+    [
+     "members"
+    ]
+   ],
+   "error": "Expected one result, got 0: step 3 members() found nothing.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 declarations({\"name\":\"foo\"})   1   src/a.ts:3\n  3 members()   0\n    members(): 0 in the 1 declaration selected; 1 found elsewhere: src/c.ts:3\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations",
+     {
+      "name": "bar"
+     }
+    ]
+   ],
+   "error": "Expected one result, got 0: step 2 declarations({\"name\":\"bar\"}) found nothing.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 declarations({\"name\":\"bar\"})   0\n    declarations({\"name\":\"bar\"}): 0 in the 1 module selected; 1 found elsewhere: src/b.ts:2\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations",
+     {
+      "name": "zzz"
+     }
+    ],
+    [
+     "container"
+    ]
+   ],
+   "error": "Expected one result, got 0: step 2 declarations({\"name\":\"zzz\"}) found nothing.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 declarations({\"name\":\"zzz\"})   0\n    declarations({\"name\":\"zzz\"}): 0 in the 1 module selected; none anywhere else either\n  3 container()   0\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations",
+     {
+      "kind": "function"
+     }
+    ]
+   ],
+   "error": "Expected one result, got 2 after step 2 of 2.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 declarations({\"kind\":\"function\"})   2   src/a.ts:3, src/a.ts:9\n  limit triple-slash (typescript): whole provider\nNarrow with files(...) or qualifiedName."
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "sites",
+     {
+      "textIncludes": "obj"
+     }
+    ]
+   ],
+   "one": "s:refused"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "sites",
+     {
+      "kind": "import"
+     }
+    ],
+    [
+     "targets"
+    ]
+   ],
+   "error": "Cannot certify a single result: unresolved import './gone'.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 sites({\"kind\":\"import\"})   1   src/a.ts:1\n  3 targets()   1   src/b.ts:1\n  limit dependency-types-off (typescript): installed dependency types are off, so calls into packages stay unresolved\n  limit unresolved-import (typescript) src/b.ts:1: unresolved import './gone'\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/c.ts"
+    ],
+    [
+     "declarations",
+     {
+      "name": "C"
+     }
+    ]
+   ],
+   "error": "Cannot certify a single result: broken c.\n  1 files(\"src/c.ts\")   1   src/c.ts:1\n  2 declarations({\"name\":\"C\"})   1   src/c.ts:2\n  limit parse-error (typescript) src/c.ts:7: broken c\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations",
+     {
+      "exported": false
+     }
+    ]
+   ],
+   "one": "d:local"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations",
+     {
+      "name": "foo"
+     }
+    ],
+    [
+     "sites",
+     {
+      "kind": "call",
+      "text": "bar()"
+     }
+    ]
+   ],
+   "one": "s:call"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "sites",
+     {
+      "target": {
+       "name": "bar"
+      }
+     }
+    ]
+   ],
+   "error": "Cannot certify a single result: typescript collects no relation:constructs facts (step 2, sites({\"target\":{\"name\":\"bar\"}})), so an empty answer would not mean none exist; typescript collects no relation:jsx facts (step 2, sites({\"target\":{\"name\":\"bar\"}})), so an empty answer would not mean none exist; typescript collects no relation:references facts (step 2, sites({\"target\":{\"name\":\"bar\"}})), so an empty answer would not mean none exist; typescript collects no relation:type-references facts (step 2, sites({\"target\":{\"name\":\"bar\"}})), so an empty answer would not mean none exist; typescript refused 1 call site that may reach the target (dynamic 1) at step 2, sites({\"target\":{\"name\":\"bar\"}}): src/a.ts:5:1 obj.bar (dynamic); the count is only a lower bound.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 sites({\"target\":{\"name\":\"bar\"}})   1   src/a.ts:4\n  limit not-collected (typescript): typescript collects no relation:constructs facts (step 2, sites({\"target\":{\"name\":\"bar\"}})), so an empty answer would not mean none exist\n  limit not-collected (typescript): typescript collects no relation:jsx facts (step 2, sites({\"target\":{\"name\":\"bar\"}})), so an empty answer would not mean none exist\n  limit not-collected (typescript): typescript collects no relation:references facts (step 2, sites({\"target\":{\"name\":\"bar\"}})), so an empty answer would not mean none exist\n  limit not-collected (typescript): typescript collects no relation:type-references facts (step 2, sites({\"target\":{\"name\":\"bar\"}})), so an empty answer would not mean none exist\n  limit dependency-types-off (typescript): installed dependency types are off, so calls into packages stay unresolved\n  limit unresolved-call (typescript) src/a.ts:5: typescript refused 1 call site that may reach the target (dynamic 1) at step 2, sites({\"target\":{\"name\":\"bar\"}}): src/a.ts:5:1 obj.bar (dynamic); the count is only a lower bound\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations",
+     {
+      "name": "foo"
+     }
+    ],
+    [
+     "targets",
+     {
+      "kind": "calls"
+     }
+    ]
+   ],
+   "one": "d:bar"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/b.ts"
+    ],
+    [
+     "declarations"
+    ],
+    [
+     "sources",
+     {
+      "kind": "calls"
+     }
+    ]
+   ],
+   "error": "Cannot certify a single result: family gap in b; src/big.ts was not captured (too-large); its facts are missing; vendor was not captured (nested-repository); its facts are missing; typescript refused 1 call site that may reach the target (dynamic 1) at step 3, sources({\"kind\":\"calls\"}): src/a.ts:5:1 obj.bar (dynamic); the count is only a lower bound; broken c; unresolved import './gone'.\n  1 files(\"src/b.ts\")   1   src/b.ts:1\n  2 declarations()   1   src/b.ts:2\n  3 sources({\"kind\":\"calls\"})   2   src/a.ts:3, src/a.ts:4\n  limit not-collected (typescript) src/b.ts:2: family gap in b\n  limit dependency-types-off (typescript): installed dependency types are off, so calls into packages stay unresolved\n  limit uncaptured (typescript) src/big.ts: src/big.ts was not captured (too-large); its facts are missing\n  limit uncaptured (typescript) vendor: vendor was not captured (nested-repository); its facts are missing\n  limit unresolved-call (typescript) src/a.ts:5: typescript refused 1 call site that may reach the target (dynamic 1) at step 3, sources({\"kind\":\"calls\"}): src/a.ts:5:1 obj.bar (dynamic); the count is only a lower bound\n  limit parse-error (typescript) src/c.ts:7: broken c\n  limit unresolved-import (typescript) src/b.ts:1: unresolved import './gone'\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "imports"
+    ]
+   ],
+   "error": "Cannot certify a single result: unresolved import './gone'.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 imports()   1   src/b.ts:1\n  limit unresolved-import (typescript) src/b.ts:1: unresolved import './gone'\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/b.ts"
+    ],
+    [
+     "imports"
+    ]
+   ],
+   "error": "Cannot certify a single result: import target not captured; unresolved import './gone'.\n  1 files(\"src/b.ts\")   1   src/b.ts:1\n  2 imports()   0\n    imports(): 0 in the 1 module selected; 2 found elsewhere: src/a.ts:1, src/b.ts:1\n  limit uncaptured (typescript) src/b.ts:1: import target not captured\n  limit unresolved-import (typescript) src/b.ts:1: unresolved import './gone'\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "importedBy",
+     {
+      "typeOnly": true
+     }
+    ]
+   ],
+   "error": "Cannot certify a single result: src/big.ts was not captured (too-large); its facts are missing; vendor was not captured (nested-repository); its facts are missing; broken c; unresolved import './gone'.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 importedBy({\"typeOnly\":true})   1   src/c.ts:1\n  limit uncaptured (typescript) src/big.ts: src/big.ts was not captured (too-large); its facts are missing\n  limit uncaptured (typescript) vendor: vendor was not captured (nested-repository); its facts are missing\n  limit parse-error (typescript) src/c.ts:7: broken c\n  limit unresolved-import (typescript) src/b.ts:1: unresolved import './gone'\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/c.ts"
+    ],
+    [
+     "reachable"
+    ]
+   ],
+   "error": "Cannot certify a single result: import target not captured; broken c; unresolved import './gone'.\n  1 files(\"src/c.ts\")   1   src/c.ts:1\n  2 reachable()   2   src/a.ts:1, src/b.ts:1\n  limit uncaptured (typescript) src/b.ts:1: import target not captured\n  limit parse-error (typescript) src/c.ts:7: broken c\n  limit unresolved-import (typescript) src/b.ts:1: unresolved import './gone'\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations",
+     {
+      "name": "foo"
+     }
+    ],
+    [
+     "container"
+    ]
+   ],
+   "one": "m:src/a.ts"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations"
+    ],
+    [
+     "where",
+     {
+      "attrs": {
+       "shape": 1
+      }
+     }
+    ]
+   ],
+   "error": "Attribute \"shape\" is non-scalar and cannot be filtered with where()."
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations"
+    ],
+    [
+     "where",
+     {
+      "attrs": {
+       "complexity": 2
+      }
+     }
+    ]
+   ],
+   "one": "d:foo"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations"
+    ],
+    [
+     "where",
+     {
+      "attrs": {
+       "literalValue": "x"
+      }
+     }
+    ]
+   ],
+   "error": "Cannot certify a single result: typescript collects no style:literal-value facts (step 3, where({\"attrs\":{\"literalValue\":\"x\"}})), so an empty answer would not mean none exist.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 declarations()   2   src/a.ts:3, src/a.ts:9\n  3 where({\"attrs\":{\"literalValue\":\"x\"}})   0\n    where({\"attrs\":{\"literalValue\":\"x\"}}): 0 in the 2 declarations selected; none anywhere else either\n  limit not-collected (typescript): typescript collects no style:literal-value facts (step 3, where({\"attrs\":{\"literalValue\":\"x\"}})), so an empty answer would not mean none exist\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations"
+    ],
+    [
+     "orderBy",
+     {
+      "attr": "complexity",
+      "direction": "desc"
+     }
+    ],
+    [
+     "limit",
+     1
+    ]
+   ],
+   "error": "Cannot certify a single result: Cannot rank d:local: complexity is unknown or not finite..\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 declarations()   2   src/a.ts:3, src/a.ts:9\n  3 orderBy({\"attr\":\"complexity\",\"direction\":\"desc\"})   1   src/a.ts:3\n  4 limit(1)   1   src/a.ts:3\n  limit not-collected (typescript) src/a.ts:1: Cannot rank d:local: complexity is unknown or not finite.\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations"
+    ],
+    [
+     "provider",
+     "rust"
+    ]
+   ],
+   "error": "Expected one result, got 0: step 3 provider(\"rust\") found nothing.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 declarations()   2   src/a.ts:3, src/a.ts:9\n  3 provider(\"rust\")   0\n    provider(\"rust\"): 0 in the 2 declarations selected; none anywhere else either"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations",
+     {
+      "name": "foo"
+     }
+    ],
+    [
+     "provider",
+     "typescript"
+    ]
+   ],
+   "one": "d:foo"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "extensions"
+    ]
+   ],
+   "error": "Cannot certify a single result: typescript collects no extension facts (step 2, extensions()), so an empty answer would not mean none exist.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 extensions()   0\n    extensions(): 0 in the 1 module selected; none anywhere else either\n  limit not-collected (typescript): typescript collects no extension facts (step 2, extensions()), so an empty answer would not mean none exist\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "declarations"
+    ],
+    [
+     "join",
+     "declaration"
+    ]
+   ],
+   "error": "Cannot certify a single result: Evidence row d:foo has no valid joinKey.; Evidence row d:local has no valid joinKey..\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 declarations()   2   src/a.ts:3, src/a.ts:9\n  3 join(\"declaration\")   0\n    join(\"declaration\"): 0 in the 2 declarations selected; none anywhere else either\n  limit not-collected (typescript) src/a.ts:1: Evidence row d:foo has no valid joinKey.\n  limit not-collected (typescript) src/a.ts:1: Evidence row d:local has no valid joinKey.\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "**/*.rs"
+    ]
+   ],
+   "error": "Cannot certify a single result: rust collects no module facts (step 1, files(\"**/*.rs\")), so an empty answer would not mean none exist; vendor was not captured (nested-repository); its facts are missing; vendor was not captured (nested-repository); its facts are missing; no rust parser.\n  1 files(\"**/*.rs\")   0\n  limit not-collected (rust): rust collects no module facts (step 1, files(\"**/*.rs\")), so an empty answer would not mean none exist\n  limit uncaptured (typescript) vendor: vendor was not captured (nested-repository); its facts are missing\n  limit uncaptured (rust) vendor: vendor was not captured (nested-repository); its facts are missing\n  limit triple-slash (typescript): whole provider\n  limit not-collected (rust): no rust parser"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/*.TS"
+    ]
+   ],
+   "error": "Expected one result, got 0: step 1 files(\"src/*.TS\") found nothing.\n  1 files(\"src/*.TS\")   0"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/big.ts"
+    ]
+   ],
+   "error": "Cannot certify a single result: src/big.ts was not captured (too-large); its facts are missing.\n  1 files(\"src/big.ts\")   0\n  limit uncaptured (typescript) src/big.ts: src/big.ts was not captured (too-large); its facts are missing\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     [
+      "src/a.ts",
+      "src/lib.rs"
+     ]
+    ]
+   ],
+   "error": "Cannot certify a single result: rust collects no module facts (step 1, files([\"src/a.ts\",\"src/lib.rs\"])), so an empty answer would not mean none exist; no rust parser.\n  1 files([\"src/a.ts\",\"src/lib.rs\"])   1   src/a.ts:1\n  limit not-collected (rust): rust collects no module facts (step 1, files([\"src/a.ts\",\"src/lib.rs\"])), so an empty answer would not mean none exist\n  limit triple-slash (typescript): whole provider\n  limit not-collected (rust): no rust parser"
+  },
+  {
+   "query": [
+    [
+     "files",
+     {
+      "crate": "core"
+     }
+    ]
+   ],
+   "error": "Cannot certify a single result: rust collects no crates facts (step 1, files({\"crate\":\"core\"})), so an empty answer would not mean none exist; vendor was not captured (nested-repository); its facts are missing; no rust parser.\n  1 files({\"crate\":\"core\"})   0\n  limit not-collected (rust): rust collects no crates facts (step 1, files({\"crate\":\"core\"})), so an empty answer would not mean none exist\n  limit uncaptured (rust) vendor: vendor was not captured (nested-repository); its facts are missing\n  limit not-collected (rust): no rust parser"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/{a,b}.ts"
+    ],
+    [
+     "declarations",
+     {
+      "kind": "class"
+     }
+    ]
+   ],
+   "error": "Cannot certify a single result: family gap in b.\n  1 files(\"src/{a,b}.ts\")   2   src/a.ts:1, src/b.ts:1\n  2 declarations({\"kind\":\"class\"})   0\n    declarations({\"kind\":\"class\"}): 0 in the 2 modules selected; 1 found elsewhere: src/c.ts:2\n  limit not-collected (typescript) src/b.ts:2: family gap in b\n  limit unresolved-import (typescript) src/b.ts:1: unresolved import './gone'\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/{a"
+    ]
+   ],
+   "error": "Invalid source glob: src/{a"
+  },
+  {
+   "query": [
+    [
+     "declarations",
+     {
+      "qualifiedName": "C"
+     }
+    ],
+    [
+     "members",
+     {
+      "name": "run"
+     }
+    ]
+   ],
+   "error": "Cannot certify a single result: rust collects no declaration facts (step 1, declarations({\"qualifiedName\":\"C\"})), so an empty answer would not mean none exist; src/big.ts was not captured (too-large); its facts are missing; vendor was not captured (nested-repository); its facts are missing; vendor was not captured (nested-repository); its facts are missing; family gap in b; declarations of lib unknown; members of C unknown; broken c; no rust parser.\n  1 declarations({\"qualifiedName\":\"C\"})   1   src/c.ts:2\n  2 members({\"name\":\"run\"})   1   src/c.ts:3\n  limit not-collected (rust): rust collects no declaration facts (step 1, declarations({\"qualifiedName\":\"C\"})), so an empty answer would not mean none exist\n  limit uncaptured (typescript) src/big.ts: src/big.ts was not captured (too-large); its facts are missing\n  limit uncaptured (typescript) vendor: vendor was not captured (nested-repository); its facts are missing\n  limit uncaptured (rust) vendor: vendor was not captured (nested-repository); its facts are missing\n  limit not-collected (typescript) src/b.ts:2: family gap in b\n  limit not-collected (typescript): declarations of lib unknown\n  limit not-collected (typescript): members of C unknown\n  limit parse-error (typescript) src/c.ts:7: broken c\n  limit triple-slash (typescript): whole provider\n  limit not-collected (rust): no rust parser"
+  },
+  {
+   "query": [
+    [
+     "repositoryFiles",
+     "**/*.png"
+    ]
+   ],
+   "error": "Cannot certify a single result: no rust parser.\n  1 repositoryFiles(\"**/*.png\")   1   img.png:1\n  limit triple-slash (typescript): whole provider\n  limit not-collected (rust): no rust parser"
+  },
+  {
+   "query": [
+    [
+     "repositoryFiles",
+     "link"
+    ]
+   ],
+   "error": "Cannot certify a single result: link was not captured (symlink-not-followed); its facts are missing; no rust parser.\n  1 repositoryFiles(\"link\")   0\n  limit uncaptured link: link was not captured (symlink-not-followed); its facts are missing\n  limit triple-slash (typescript): whole provider\n  limit not-collected (rust): no rust parser"
+  },
+  {
+   "query": [
+    [
+     "packages",
+     {
+      "kind": "external"
+     }
+    ]
+   ],
+   "error": "Cannot certify a single result: typescript collects no package:external facts (step 1, packages({\"kind\":\"external\"})), so an empty answer would not mean none exist; rust collects no package:external facts (step 1, packages({\"kind\":\"external\"})), so an empty answer would not mean none exist; src/big.ts was not captured (too-large); its facts are missing; vendor was not captured (nested-repository); its facts are missing; vendor was not captured (nested-repository); its facts are missing; no rust parser.\n  1 packages({\"kind\":\"external\"})   0\n  limit not-collected (typescript): typescript collects no package:external facts (step 1, packages({\"kind\":\"external\"})), so an empty answer would not mean none exist\n  limit not-collected (rust): rust collects no package:external facts (step 1, packages({\"kind\":\"external\"})), so an empty answer would not mean none exist\n  limit uncaptured (typescript) src/big.ts: src/big.ts was not captured (too-large); its facts are missing\n  limit uncaptured (typescript) vendor: vendor was not captured (nested-repository); its facts are missing\n  limit uncaptured (rust) vendor: vendor was not captured (nested-repository); its facts are missing\n  limit triple-slash (typescript): whole provider\n  limit not-collected (rust): no rust parser"
+  },
+  {
+   "query": [
+    [
+     "files",
+     "src/a.ts"
+    ],
+    [
+     "dependencies"
+    ]
+   ],
+   "error": "Expected one result, got 0: step 2 dependencies() found nothing.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 dependencies()   0\n    dependencies(): 0 in the 1 module selected; none anywhere else either\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": {
+    "v": 1,
+    "steps": [
+     [
+      "files",
+      "src/a.ts"
+     ],
+     [
+      "members"
+     ]
+    ]
+   },
+   "error": "Expected one result, got 0: step 2 members() found nothing.\n  1 files(\"src/a.ts\")   1   src/a.ts:1\n  2 members()   0\n    members(): 0 in the 1 module selected; 1 found elsewhere: src/c.ts:3\n  limit triple-slash (typescript): whole provider"
+  },
+  {
+   "query": "[[\"files\",\"src/a.ts\"]]",
+   "one": "m:src/a.ts"
+  },
+  {
+   "query": {
+    "v": 2,
+    "steps": [
+     [
+      "files",
+      "a"
+     ]
+    ]
+   },
+   "error": "A query is {\"v\":1,\"steps\":[…]} with at least one step."
+  },
+  {
+   "query": [],
+   "error": "A query is {\"v\":1,\"steps\":[…]} with at least one step."
+  },
+  {
+   "query": [
+    [
+     "files",
+     5
+    ]
+   ],
+   "error": "Step 1 (files): bad argument 5."
+  },
+  {
+   "query": [
+    [
+     "files",
+     "a",
+     "b"
+    ]
+   ],
+   "error": "Step 1 must be [name] or [name, argument]."
+  },
+  {
+   "query": [
+    [
+     "bogus"
+    ]
+   ],
+   "error": "Step 1: unknown step \"bogus\"."
+  },
+  {
+   "query": [
+    [
+     "imports"
+    ]
+   ],
+   "error": "Step 1 (imports) works on a result set, so it cannot open a query."
+  },
+  {
+   "query": [
+    [
+     "files",
+     "a"
+    ],
+    [
+     "repositoryFiles"
+    ]
+   ],
+   "error": "Step 2 (repositoryFiles) can only open a query."
+  },
+  {
+   "query": [
+    [
+     "files",
+     "a"
+    ],
+    [
+     "where",
+     {}
+    ]
+   ],
+   "error": "Step 2 (where): bad argument {}."
+  },
+  {
+   "query": [
+    [
+     "files",
+     "a"
+    ],
+    [
+     "heritage"
+    ]
+   ],
+   "error": "Step 2 (heritage) needs an argument."
+  },
+  {
+   "query": [
+    [
+     "files",
+     "a"
+    ],
+    [
+     "targets",
+     {
+      "kind": "x"
+     }
+    ]
+   ],
+   "error": "Step 2 (targets): bad argument {\"kind\":\"x\"}."
+  },
+  {
+   "query": [
+    [
+     "files",
+     "a"
+    ],
+    [
+     "targets",
+     {
+      "kind": "calls",
+      "role": "r"
+     }
+    ]
+   ],
+   "error": "Step 2 (targets): role requires a nonempty extension-link role."
+  },
+  {
+   "query": [
+    [
+     "files",
+     "a"
+    ],
+    [
+     "limit",
+     -1
+    ]
+   ],
+   "error": "Step 2 (limit): bad argument -1."
+  },
+  {
+   "query": [
+    [
+     "files",
+     "a"
+    ],
+    [
+     "container",
+     {}
+    ]
+   ],
+   "error": "Step 2 (container): bad argument {}."
+  },
+  {
+   "query": [
+    [
+     "files",
+     null
+    ]
+   ],
+   "error": "Step 1 (files): bad argument null."
+  }
+ ],
+ "all": [
+  {
+   "file": "src/a.ts",
+   "select": "modules",
+   "items": [
+    "m:src/a.ts"
+   ],
+   "limits": [
+    {
+     "provider": "typescript",
+     "kind": "triple-slash",
+     "detail": "whole provider"
+    }
+   ]
+  },
+  {
+   "file": "src/a.ts",
+   "select": "declarations",
+   "items": [
+    "d:foo",
+    "d:local"
+   ],
+   "limits": [
+    {
+     "provider": "typescript",
+     "kind": "triple-slash",
+     "detail": "whole provider"
+    }
+   ]
+  },
+  {
+   "file": "src/a.ts",
+   "select": "members",
+   "items": [],
+   "limits": [
+    {
+     "provider": "typescript",
+     "kind": "triple-slash",
+     "detail": "whole provider"
+    }
+   ]
+  },
+  {
+   "file": "src/b.ts",
+   "select": "modules",
+   "items": [
+    "m:src/b.ts"
+   ],
+   "limits": [
+    {
+     "provider": "typescript",
+     "kind": "unresolved-import",
+     "detail": "unresolved import './gone'",
+     "location": {
+      "file": "src/b.ts",
+      "line": 1,
+      "column": 1
+     },
+     "relation": "imports"
+    },
+    {
+     "provider": "typescript",
+     "kind": "triple-slash",
+     "detail": "whole provider"
+    }
+   ]
+  },
+  {
+   "file": "src/b.ts",
+   "select": "declarations",
+   "items": [
+    "d:bar"
+   ],
+   "limits": [
+    {
+     "provider": "typescript",
+     "kind": "not-collected",
+     "detail": "family gap in b",
+     "location": {
+      "file": "src/b.ts",
+      "line": 2
+     }
+    },
+    {
+     "provider": "typescript",
+     "kind": "unresolved-import",
+     "detail": "unresolved import './gone'",
+     "location": {
+      "file": "src/b.ts",
+      "line": 1,
+      "column": 1
+     },
+     "relation": "imports"
+    },
+    {
+     "provider": "typescript",
+     "kind": "triple-slash",
+     "detail": "whole provider"
+    }
+   ]
+  },
+  {
+   "file": "src/b.ts",
+   "select": "members",
+   "items": [],
+   "limits": [
+    {
+     "provider": "typescript",
+     "kind": "unresolved-import",
+     "detail": "unresolved import './gone'",
+     "location": {
+      "file": "src/b.ts",
+      "line": 1,
+      "column": 1
+     },
+     "relation": "imports"
+    },
+    {
+     "provider": "typescript",
+     "kind": "triple-slash",
+     "detail": "whole provider"
+    }
+   ]
+  },
+  {
+   "file": "src/c.ts",
+   "select": "modules",
+   "items": [
+    "m:src/c.ts"
+   ],
+   "limits": [
+    {
+     "provider": "typescript",
+     "kind": "parse-error",
+     "detail": "broken c",
+     "location": {
+      "file": "src/c.ts",
+      "line": 7
+     }
+    },
+    {
+     "provider": "typescript",
+     "kind": "triple-slash",
+     "detail": "whole provider"
+    }
+   ]
+  },
+  {
+   "file": "src/c.ts",
+   "select": "declarations",
+   "items": [
+    "d:C"
+   ],
+   "limits": [
+    {
+     "provider": "typescript",
+     "kind": "parse-error",
+     "detail": "broken c",
+     "location": {
+      "file": "src/c.ts",
+      "line": 7
+     }
+    },
+    {
+     "provider": "typescript",
+     "kind": "triple-slash",
+     "detail": "whole provider"
+    }
+   ]
+  },
+  {
+   "file": "src/c.ts",
+   "select": "members",
+   "items": [
+    "x:m"
+   ],
+   "limits": [
+    {
+     "provider": "typescript",
+     "kind": "parse-error",
+     "detail": "broken c",
+     "location": {
+      "file": "src/c.ts",
+      "line": 7
+     }
+    },
+    {
+     "provider": "typescript",
+     "kind": "triple-slash",
+     "detail": "whole provider"
+    }
+   ]
+  },
+  {
+   "file": "src/big.ts",
+   "select": "modules",
+   "items": [],
+   "limits": [
+    {
+     "detail": "src/big.ts was not captured (too-large); its facts are missing",
+     "kind": "uncaptured",
+     "location": {
+      "file": "src/big.ts"
+     },
+     "pathKind": "file",
+     "provider": "typescript"
+    },
+    {
+     "provider": "typescript",
+     "kind": "triple-slash",
+     "detail": "whole provider"
+    }
+   ]
+  },
+  {
+   "file": "src/big.ts",
+   "select": "declarations",
+   "items": [],
+   "limits": [
+    {
+     "detail": "src/big.ts was not captured (too-large); its facts are missing",
+     "kind": "uncaptured",
+     "location": {
+      "file": "src/big.ts"
+     },
+     "pathKind": "file",
+     "provider": "typescript"
+    },
+    {
+     "provider": "typescript",
+     "kind": "triple-slash",
+     "detail": "whole provider"
+    }
+   ]
+  },
+  {
+   "file": "src/big.ts",
+   "select": "members",
+   "items": [],
+   "limits": [
+    {
+     "detail": "src/big.ts was not captured (too-large); its facts are missing",
+     "kind": "uncaptured",
+     "location": {
+      "file": "src/big.ts"
+     },
+     "pathKind": "file",
+     "provider": "typescript"
+    },
+    {
+     "provider": "typescript",
+     "kind": "triple-slash",
+     "detail": "whole provider"
+    }
+   ]
+  },
+  {
+   "file": "src/lib.rs",
+   "select": "modules",
+   "items": [],
+   "limits": [
+    {
+     "detail": "rust collects no module facts (step 1, files(\"src/lib.rs\")), so an empty answer would not mean none exist",
+     "kind": "not-collected",
+     "provider": "rust"
+    },
+    {
+     "detail": "no rust parser",
+     "kind": "not-collected",
+     "provider": "rust"
+    }
+   ]
+  },
+  {
+   "file": "src/lib.rs",
+   "select": "declarations",
+   "items": [],
+   "limits": [
+    {
+     "detail": "rust collects no module facts (step 1, files(\"src/lib.rs\")), so an empty answer would not mean none exist",
+     "kind": "not-collected",
+     "provider": "rust"
+    },
+    {
+     "detail": "rust collects no declaration facts (step 2, declarations()), so an empty answer would not mean none exist",
+     "kind": "not-collected",
+     "provider": "rust"
+    },
+    {
+     "detail": "no rust parser",
+     "kind": "not-collected",
+     "provider": "rust"
+    }
+   ]
+  },
+  {
+   "file": "src/lib.rs",
+   "select": "members",
+   "items": [],
+   "limits": [
+    {
+     "detail": "rust collects no module facts (step 1, files(\"src/lib.rs\")), so an empty answer would not mean none exist",
+     "kind": "not-collected",
+     "provider": "rust"
+    },
+    {
+     "detail": "rust collects no member facts (step 2, members()), so an empty answer would not mean none exist",
+     "kind": "not-collected",
+     "provider": "rust"
+    },
+    {
+     "detail": "no rust parser",
+     "kind": "not-collected",
+     "provider": "rust"
+    }
+   ]
+  }
+ ]
+}

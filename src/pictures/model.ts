@@ -1,3 +1,5 @@
+// @feature review-picture-generation
+
 import type { EdgeKind, Status } from '../core/model';
 
 export type PictureViewId = 'link-changes' | 'quiet-changes' | 'coverage' | 'co-change';
@@ -101,6 +103,8 @@ export interface LinkChangesFacts {
     headRevision?: string;
     commitsCount: number;
     folderDepth: number;
+    /** Production folders before filtering to those with link changes; `folders` lists only the filtered set unless all were requested. */
+    totalFolders: number;
     captureAudit: CaptureAudit;
     edgeKinds: EdgeKind[];
     steps: { bucket: 'a' | 'b' | 'c' | 'd'; min: number }[];
@@ -242,17 +246,20 @@ export interface CoverageFacts {
     files: CoverageFileFact[];
 }
 
+// @topic cochange-statistics
 export interface CoChangeCluster {
     start: number;
     end: number;
     folders: string[];
 }
 
+// @topic cochange-statistics
 export interface CoChangeFolderFact {
     label: string;
     activeCommits: number;
 }
 
+// @topic cochange-statistics
 export interface CoChangePairFact {
     a: string;
     b: string;
@@ -261,6 +268,7 @@ export interface CoChangePairFact {
     coral: boolean;
 }
 
+// @topic cochange-statistics
 export interface CoChangeFacts {
     view: 'V1';
     baseRevision?: string;
@@ -276,6 +284,7 @@ export interface CoChangeFacts {
     pairs: CoChangePairFact[];
 }
 
+// @topic picture-verification
 export interface SidecarText {
     text: string;
     role: string;
@@ -286,6 +295,7 @@ export interface SidecarText {
     box: [number, number, number, number];
 }
 
+// @topic picture-verification
 export interface SidecarMark {
     kind: string;
     track?: string;
@@ -297,6 +307,7 @@ export interface SidecarMark {
     stroke: string;
 }
 
+// @topic picture-verification
 export interface SidecarTrack {
     key: string;
     label: string;
@@ -308,6 +319,7 @@ export interface SidecarTrack {
     scale: 'sqrt' | 'linear';
 }
 
+// @topic [png-canvas-raster, picture-verification]
 export interface PictureSidecar {
     width: number;
     height: number;
@@ -327,9 +339,11 @@ export interface PictureSidecar {
     labelledTiles?: string[];
 }
 
+// @topic [png-canvas-raster, picture-verification]
 export type PictureRenderResult = { svg: string; sidecar: PictureSidecar };
 export type CardBundle = { index: string; cards: Record<string, string> };
 
+// @topic schema-validation
 /** Serializable view registry metadata; a view may provide text and cards only with no picture. */
 export interface ViewRegistryDescriptor {
     schemaVersion: 1;

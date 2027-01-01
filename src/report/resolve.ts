@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import type { ConnectorResult, RevisionCheck, TraceSpansFacts, TraceTrackId } from '../connectors/model';
 import { asMeasuredList, type FlowSide, type ReviewViewsData } from '../review/model';
 import {
@@ -17,6 +19,7 @@ import { changedLines, lineLimit, reportFacts, type ReportFacts } from './facts'
 import {
     NOT_ANALYSED,
     syntacticLanguageOf,
+    type ArrowProofModel,
     type CodeRow,
     type CodeSnippet,
     type ExploreItem,
@@ -48,6 +51,21 @@ import {
     type SyntacticLanguage,
     type TimingUnit,
 } from './model';
+
+/** The page writes `not checked` beside each unchecked detail, so the detail does not say it again. */
+function withoutRepeatedLabel(proof: ArrowProofModel): ArrowProofModel {
+    const unlabelled = <T extends { proof: string }>(part: T, key: keyof T & string): T =>
+        part.proof === 'not-checked'
+            ? { ...part, [key]: String(part[key]).replace(/(^|[:;] )not checked: /g, '$1') }
+            : part;
+    const { typeCheck, flowCheck, endpointCheck } = proof;
+    return {
+        ...unlabelled(proof, 'proofDetail'),
+        ...(typeCheck ? { typeCheck: unlabelled(typeCheck, 'detail') } : {}),
+        ...(flowCheck ? { flowCheck: unlabelled(flowCheck, 'detail') } : {}),
+        ...(endpointCheck ? { endpointCheck: unlabelled(endpointCheck, 'detail') } : {}),
+    };
+}
 
 const EXPLORE_MAX_PROCEDURE = 60;
 /** The phrase with its surrounding separators and optional brackets, in any case. */
@@ -88,6 +106,7 @@ function countStrictArrows(state: CheckState): StrictArrowCounts {
     return { verified, syntactic };
 }
 
+// @topic report-claim-checking
 /** Checks a report against a review bundle and, when nothing fails (or `previewOnFault` previews faults), resolves it into the presenters' model. */
 export function resolveReport(
     input: ReportDocument,
@@ -283,7 +302,7 @@ export function resolveReport(
             const toEndpoint = toBox && toPort ? { boxId: toBox.id, boxTitle: toBox.title, port: toPort } : undefined;
             const stateProof = kind === 'arrow' ? picInfo?.arrowProofs.get(el) : undefined;
             const arrowProof = stateProof && {
-                ...stateProof,
+                ...withoutRepeatedLabel(stateProof),
                 ...(fromEndpoint ? { fromEndpoint } : {}),
                 ...(toEndpoint ? { toEndpoint } : {}),
             };

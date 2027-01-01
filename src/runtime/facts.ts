@@ -1,3 +1,5 @@
+// @feature runtime-profile-attribution
+
 import type { EdgeKind } from '../core/model';
 import type { ReviewViewsData } from '../review/model';
 import type {
@@ -61,6 +63,7 @@ function basenameOf(p: string): string {
     return idx >= 0 ? p.slice(idx + 1) : p;
 }
 
+// @topic source-map-runtime
 /**
  * Default folder grouping for standalone `src/runtime` calls: strips a leading `src/` segment
  * and retains up to `depth` directory segments (or `(root)` for top-level files).
@@ -72,6 +75,7 @@ export function defaultRuntimeFolderOf(file: string, depth = DEFAULT_FOLDER_DEPT
     return dirs.length > 0 ? dirs.join('/') : '(root)';
 }
 
+// @topic source-map-runtime
 /**
  * Extracts captured production files, non-type links, file hashes, and source texts
  * for either the `'head'` (default) or `'base'` revision of a `ReviewViewsData` report
@@ -143,6 +147,7 @@ export function buildRuntimeGraphContext(
     };
 }
 
+// @topic source-map-runtime
 export function matchScriptUrl<T extends RuntimeBundleSpec>(url: string, bundles: readonly T[]): T | undefined {
     const clean = stripUrlQueryAndHash(url);
     if (!clean || isBuiltinUrl(clean)) return undefined;
@@ -189,11 +194,13 @@ export function matchScriptUrl<T extends RuntimeBundleSpec>(url: string, bundles
     return baseMatches.length === 1 ? baseMatches[0] : undefined;
 }
 
+// @topic source-map-runtime
 export type SourceResolution =
     | { kind: 'captured'; file: string }
     | { kind: 'ambiguous'; rawSource: string }
     | { kind: 'external' };
 
+// @topic source-map-runtime
 /**
  * Resolves a source-map `originalSource` path against `capturedFiles`, stripping `sourceRoot`
  * when present, filtering third-party/bundler paths, and dropping ambiguous suffix matches.
@@ -326,6 +333,7 @@ function resolveFrame(
     return { kind: 'captured', file: res.file, line };
 }
 
+// @topic source-map-runtime
 export function analyzeRuntimeProfile(input: RuntimeAnalyzeInput): RuntimeFacts {
     const folderDepth = input.folderDepth ?? DEFAULT_FOLDER_DEPTH;
     const folderOf = input.graph.folderOf ?? ((file: string) => defaultRuntimeFolderOf(file, folderDepth));

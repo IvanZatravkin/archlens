@@ -255,7 +255,7 @@ test('FIXED_POS module contract ports, tags, and displayType lay out with zero t
                 { x: pr.nameText.x, y: pr.nameText.y - 12, w: pr.nameText.w, h: 14 },
                 ...(pr.typeText ? [{ x: pr.typeText.x, y: pr.typeText.y - 11, w: pr.typeText.w, h: 13 }] : []),
                 ...(pr.toTagText ? [{ x: pr.toTagText.x, y: pr.toTagText.y - 11, w: pr.toTagText.w, h: 13 }] : []),
-                pr.proofPill,
+                ...(pr.proofPill ? [pr.proofPill] : []),
             ];
             for (let i = 0; i < rowItems.length; i++) {
                 assert.ok(within(b.frame, rowItems[i]), `item ${i} in port ${pr.port.id} stays inside box`);
@@ -1178,14 +1178,14 @@ test('wrap breaks snake_case and camelCase identifiers on natural boundaries wit
     assert.ok(fallback.every((line) => line.length >= 3));
 
     for (const width of [140, 180, 210, 230, 250, 260, 280]) {
-        const lines = wrap('StageRenderer::forward_input()', 'title', width);
+        const lines = wrap('SceneRenderer::forward_input()', 'title', width);
         assert.ok(
             lines.every((line) => !/^[\s()[\],;.:]+$/.test(line)),
             `width=${width} emitted punctuation-only orphan line: ${JSON.stringify(lines)}`,
         );
-        assert.equal(lines.join(''), 'StageRenderer::forward_input()');
+        assert.equal(lines.join(''), 'SceneRenderer::forward_input()');
     }
-    assert.deepEqual(wrap('StageRenderer::forward_input()', 'title', 255), ['StageRenderer::forward_', 'input()']);
+    assert.deepEqual(wrap('SceneRenderer::forward_input()', 'title', 255), ['SceneRenderer::forward_', 'input()']);
     for (const sample of ['foo(a, )', 'foo []', 'foo::bar();']) {
         const lines = wrap(sample, 'title', 95);
         assert.ok(
@@ -1698,26 +1698,26 @@ test('WGSL/Rust/TS signatures strip callable prefixes, elide lifetimes/param nam
                     {
                         id: 'wgsl',
                         kind: 'box',
-                        title: 'battle_hud.wgsl',
+                        title: 'panel_overlay.wgsl',
                         lane: 'b',
                         row: 0,
                         refs: [],
                         panelId: 'p-wgsl',
                         outputs: [
                             {
-                                id: 'vs_hud',
+                                id: 'vs_panel',
                                 direction: 'output',
-                                name: 'vs_hud',
-                                displayType: '@vertex fn vs_hud(v: VsIn) -> VsOut',
+                                name: 'vs_panel',
+                                displayType: '@vertex fn vs_panel(v: VsIn) -> VsOut',
                                 proof: 'ir-wgsl',
                                 proofDetail: 'naga',
                                 panelId: 'p-vs',
                             },
                             {
-                                id: 'fs_hud',
+                                id: 'fs_panel',
                                 direction: 'output',
-                                name: 'fs_hud',
-                                displayType: 'fn fs_hud(v: VsOut) -> @location(0) vec4<f32>',
+                                name: 'fs_panel',
+                                displayType: 'fn fs_panel(v: VsOut) -> @location(0) vec4<f32>',
                                 proof: 'ir-wgsl',
                                 proofDetail: 'naga',
                                 panelId: 'p-fs',
@@ -1727,7 +1727,7 @@ test('WGSL/Rust/TS signatures strip callable prefixes, elide lifetimes/param nam
                     {
                         id: 'rust',
                         kind: 'box',
-                        title: 'battle_hud_world.rs',
+                        title: 'panel_overlay_world.rs',
                         lane: 'c',
                         row: 0,
                         refs: [],
@@ -1765,8 +1765,8 @@ test('WGSL/Rust/TS signatures strip callable prefixes, elide lifetimes/param nam
                             {
                                 id: 'unit_ret',
                                 direction: 'output',
-                                name: 'reset_hud',
-                                displayType: 'pub fn reset_hud(&mut self, id: u32) -> ()',
+                                name: 'reset_panel',
+                                displayType: 'pub fn reset_panel(&mut self, id: u32) -> ()',
                                 proof: 'syntactic-rust',
                                 proofDetail: 'rust',
                                 panelId: 'p-unit',
@@ -1785,9 +1785,9 @@ test('WGSL/Rust/TS signatures strip callable prefixes, elide lifetimes/param nam
     const portById = (boxId, portId) =>
         g.boxes.find((b) => b.element.id === boxId).ports.find((p) => p.port.id === portId);
 
-    assert.equal(portById('wgsl', 'vs_hud').typeText.text, '(VsIn) → VsOut');
-    assert.equal(portById('wgsl', 'fs_hud').typeText.text, '(VsOut) → vec4<f32>');
-    assert.equal(portById('wgsl', 'fs_hud').twoLine, undefined);
+    assert.equal(portById('wgsl', 'vs_panel').typeText.text, '(VsIn) → VsOut');
+    assert.equal(portById('wgsl', 'fs_panel').typeText.text, '(VsOut) → vec4<f32>');
+    assert.equal(portById('wgsl', 'fs_panel').twoLine, undefined);
 
     assert.equal(portById('rust', 'col_route_simple').typeText.text, '(&RenderView) → ColumnRoute');
     assert.equal(portById('rust', 'col_route_lt').typeText.text, '(&RenderView, Vec2) → Option<ColumnRoute>');
@@ -2444,7 +2444,7 @@ test('wire mapping labels strip redundant name/ prefix and parenthesize internal
         typeCheck: {
             proof: 'ir-wgsl',
             detail: 'ok',
-            outType: 'encode_warp / (Screen) -> vec4<f32>',
+            outType: 'encode_bend / (Screen) -> vec4<f32>',
             inType: '(Screen) -> vec4<f32>',
         },
     };
@@ -2453,7 +2453,7 @@ test('wire mapping labels strip redundant name/ prefix and parenthesize internal
     const a1 = g.wires.find((w) => w.element.id === 'a1');
     const texts = a1.lines.map((l) => l.text);
     assert.equal(
-        texts.some((t) => t.includes('encode_warp /')),
+        texts.some((t) => t.includes('encode_bend /')),
         false,
     );
     assert.deepEqual(
@@ -2502,12 +2502,12 @@ test('stacked cross-lane port wiring compacts every lane top to its header and s
     const model = {
         lanes: [
             { id: 'vfx', label: 'VFX & Frame Prep', caption: 'game-render', panelId: 'l-vfx' },
-            { id: 'shaders', label: 'WGSL Shaders', caption: 'distortion & post', panelId: 'l-shaders' },
-            { id: 'backend', label: 'GPU Backend', caption: 'engine-2d', panelId: 'l-backend' },
+            { id: 'shaders', label: 'WGSL Shaders', caption: 'ripple & post', panelId: 'l-shaders' },
+            { id: 'backend', label: 'GPU Backend', caption: 'renderer', panelId: 'l-backend' },
         ],
         pictures: [
             {
-                id: 'pipeline-compact',
+                id: 'game-compact',
                 side: 'head',
                 title: 'Compacted three-lane GPU pipeline',
                 bundle: false,
@@ -2524,11 +2524,11 @@ test('stacked cross-lane port wiring compacts every lane top to its header and s
                     ),
                     box(
                         'fx',
-                        'DistortionFx',
+                        'RippleFx',
                         'vfx',
                         1,
                         'added',
-                        'distortion.rs:123',
+                        'ripple.rs:123',
                         [port('fx-in', 'input', 'draw', 'syntactic-rust')],
                         [
                             port(
@@ -2542,19 +2542,19 @@ test('stacked cross-lane port wiring compacts every lane top to its header and s
                     ),
                     box(
                         'dist-wgsl',
-                        'distortion.wgsl',
+                        'ripple.wgsl',
                         'shaders',
                         0,
                         'added',
-                        'distortion.wgsl:97',
+                        'ripple.wgsl:97',
                         [
                             port('frame', 'input', 'frame', 'ir-wgsl', 'FrameUniforms'),
                             port('mat', 'input', 'material', 'ir-wgsl', 'Material'),
                             port('t0', 'input', 'mat_tex0', 'ir-wgsl', 'texture_2d<f32>'),
                         ],
                         [
-                            port('vs', 'output', 'vs_emitter', 'ir-wgsl', 'EmitterVertex'),
-                            port('fs', 'output', 'fs_emitter', 'ir-wgsl', '(EmitterVertex) -> vec4<f32>'),
+                            port('vs', 'output', 'vs_sprite', 'ir-wgsl', 'SpriteVertex'),
+                            port('fs', 'output', 'fs_sprite', 'ir-wgsl', '(SpriteVertex) -> vec4<f32>'),
                         ],
                     ),
                     box(
@@ -2570,7 +2570,7 @@ test('stacked cross-lane port wiring compacts every lane top to its header and s
                             }),
                             port('bloom', 'input', 'bloom', 'ir-wgsl', 'texture_2d<f32>'),
                         ],
-                        [port('fsw', 'output', 'fs_warp', 'ir-wgsl', '(Screen) -> vec4<f32>')],
+                        [port('fsw', 'output', 'fs_bend', 'ir-wgsl', '(Screen) -> vec4<f32>')],
                     ),
                     box(
                         'backend',
@@ -2579,12 +2579,12 @@ test('stacked cross-lane port wiring compacts every lane top to its header and s
                         0,
                         'modified',
                         'gpu.rs:2421',
-                        [port('warp-in', 'input', 'encode_warp', 'syntactic-rust')],
+                        [port('warp-in', 'input', 'encode_bend', 'syntactic-rust')],
                         [port('hdr', 'output', 'encode_hdr_post', 'syntactic-rust', '(&mut CommandEncoder, bool)')],
                     ),
                     arrow(
                         'c1',
-                        'distortion.draw',
+                        'ripple.draw',
                         'battle',
                         'fx',
                         'draw',
@@ -2600,13 +2600,13 @@ test('stacked cross-lane port wiring compacts every lane top to its header and s
                         proof: 'syntactic-rust',
                         proofDetail: 'ok',
                     }),
-                    arrow('g2', 'encode_warp', 'post-wgsl', 'backend', 'fsw', 'warp-in', {
+                    arrow('g2', 'encode_bend', 'post-wgsl', 'backend', 'fsw', 'warp-in', {
                         proof: 'not-checked',
                         proofDetail: 'cross-lang',
                         typeCheck: {
                             proof: 'not-checked',
                             detail: 'cross-lang',
-                            outType: 'encode_warp / (Screen) -> vec4<f32>',
+                            outType: 'encode_bend / (Screen) -> vec4<f32>',
                             inType: '(&mut CommandEncoder, TextureId)',
                         },
                     }),

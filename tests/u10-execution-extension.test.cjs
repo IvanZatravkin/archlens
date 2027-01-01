@@ -55,7 +55,7 @@ test('registers an empty execution snapshot under the raw key and advertises eve
     };
     const { output, read } = normalise(emptySnapshot);
 
-    assert.deepEqual(read, ['archlens.execution.v1']);
+    assert.deepEqual(read, ['archlens.execution.v2']);
     assert.deepEqual(output.entities, []);
     assert.deepEqual(output.relations, []);
     assert.deepEqual(output.limits, []);
@@ -502,6 +502,8 @@ test('scopes boundedness and missing evidence limits to real subjects and paths 
 test('collects custom execution snapshot and fails closed when captured TypeScript context is absent', () => {
     const ext = executionEngineExtension({ files: { 'a.ts': '' } }, (context, snap) => {
         assert.ok(context.typescript);
+        assert.equal(context.typescript.session, context.session);
+        assert.equal('project' in context, false);
         return {
             contexts: [],
             procedures: Object.keys(snap.files).map((file) => ({
@@ -522,7 +524,8 @@ test('collects custom execution snapshot and fails closed when captured TypeScri
         };
     });
 
-    const facts = ext.query.collect({ typescript: {}, project: {} });
+    const session = {};
+    const facts = ext.query.collect({ typescript: { session }, session });
     assert.equal(facts.length, 1);
     assert.equal(facts[0].schemaVersion, 1);
     assert.equal(facts[0].snapshot.procedures[0].id, 'a.ts#file');

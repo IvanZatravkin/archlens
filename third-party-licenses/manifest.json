@@ -1,0 +1,247 @@
+{
+    "entries": [
+        {
+            "name": "tree-sitter",
+            "version": "0.25.10",
+            "commit": "da6fe9beb4f7f67beb75914ca8e0d48ae48d6406",
+            "files": [
+                {
+                    "name": "LICENSE",
+                    "path": "tree-sitter-0.25.10/LICENSE",
+                    "source": "https://raw.githubusercontent.com/tree-sitter/tree-sitter/da6fe9beb4f7f67beb75914ca8e0d48ae48d6406/LICENSE",
+                    "sha256": "5f9cf9fb6acb1972b35ae29119ce563bb60ec097656bc4b69b9bac2d04c7a147"
+                }
+            ]
+        },
+        {
+            "name": "tree-sitter-ruby",
+            "version": "0.23.1",
+            "commit": "71bd32fb7607035768799732addba884a37a6210",
+            "files": [
+                {
+                    "name": "LICENSE",
+                    "path": "tree-sitter-ruby-0.23.1/LICENSE",
+                    "source": "https://raw.githubusercontent.com/tree-sitter/tree-sitter-ruby/71bd32fb7607035768799732addba884a37a6210/LICENSE",
+                    "sha256": "ee006f02a3d856df282e409be2a86e24a65bb573a98b9c28343771141351bb6b"
+                }
+            ]
+        },
+        {
+            "name": "wesl",
+            "version": "0.6.0",
+            "commit": "3ab716c0910e77f30c20415c9263cfaf6994f777",
+            "files": [
+                {
+                    "name": "LICENSE-APACHE",
+                    "path": "wesl-rs-3ab716c0/LICENSE-APACHE",
+                    "source": "https://raw.githubusercontent.com/webgpu-tools/wesl-rs/3ab716c0910e77f30c20415c9263cfaf6994f777/LICENSE-APACHE",
+                    "sha256": "59899c6091b540582ed617e8eeaac4919dc985ccfc35459ee9752b699be5205b"
+                },
+                {
+                    "name": "LICENSE-MIT",
+                    "path": "wesl-rs-3ab716c0/LICENSE-MIT",
+                    "source": "https://raw.githubusercontent.com/webgpu-tools/wesl-rs/3ab716c0910e77f30c20415c9263cfaf6994f777/LICENSE-MIT",
+                    "sha256": "1847e0e0698142ed4347c1441a9fa81c8fbddd44b1d8bbcd5e3647f991759d7f"
+                }
+            ]
+        },
+        {
+            "name": "wesl-core",
+            "version": "0.1.0",
+            "commit": "3840691945a378d433c7d8653da9cf03e5ff8a81",
+            "files": [
+                {
+                    "name": "LICENSE-APACHE",
+                    "path": "wesl-rs-38406919/LICENSE-APACHE",
+                    "source": "https://raw.githubusercontent.com/webgpu-tools/wesl-rs/3840691945a378d433c7d8653da9cf03e5ff8a81/LICENSE-APACHE",
+                    "sha256": "59899c6091b540582ed617e8eeaac4919dc985ccfc35459ee9752b699be5205b"
+                },
+                {
+                    "name": "LICENSE-MIT",
+                    "path": "wesl-rs-38406919/LICENSE-MIT",
+                    "source": "https://raw.githubusercontent.com/webgpu-tools/wesl-rs/3840691945a378d433c7d8653da9cf03e5ff8a81/LICENSE-MIT",
+                    "sha256": "1847e0e0698142ed4347c1441a9fa81c8fbddd44b1d8bbcd5e3647f991759d7f"
+                }
+            ]
+        },
+        {
+            "name": "wesl-macros",
+            "version": "0.6.0",
+            "commit": "3ab716c0910e77f30c20415c9263cfaf6994f777",
+            "files": [
+                {
+                    "name": "LICENSE-APACHE",
+                    "path": "wesl-rs-3ab716c0/LICENSE-APACHE",
+                    "source": "https://raw.githubusercontent.com/webgpu-tools/wesl-rs/3ab716c0910e77f30c20415c9263cfaf6994f777/LICENSE-APACHE",
+                    "sha256": "59899c6091b540582ed617e8eeaac4919dc985ccfc35459ee9752b699be5205b"
+                },
+                {
+                    "name": "LICENSE-MIT",
+                    "path": "wesl-rs-3ab716c0/LICENSE-MIT",
+                    "source": "https://raw.githubusercontent.com/webgpu-tools/wesl-rs/3ab716c0910e77f30c20415c9263cfaf6994f777/LICENSE-MIT",
+                    "sha256": "1847e0e0698142ed4347c1441a9fa81c8fbddd44b1d8bbcd5e3647f991759d7f"
+                }
+            ]
+        },
+        {
+            "name": "wgsl-parse",
+            "version": "0.6.0",
+            "commit": "3ab716c0910e77f30c20415c9263cfaf6994f777",
+            "files": [
+                {
+                    "name": "LICENSE-APACHE",
+                    "path": "wesl-rs-3ab716c0/LICENSE-APACHE",
+                    "source": "https://raw.githubusercontent.com/webgpu-tools/wesl-rs/3ab716c0910e77f30c20415c9263cfaf6994f777/LICENSE-APACHE",
+                    "sha256": "59899c6091b540582ed617e8eeaac4919dc985ccfc35459ee9752b699be5205b"
+                },
+                {
+                    "name": "LICENSE-MIT",
+                    "path": "wesl-rs-3ab716c0/LICENSE-MIT",
+                    "source": "https://raw.githubusercontent.com/webgpu-tools/wesl-rs/3ab716c0910e77f30c20415c9263cfaf6994f777/LICENSE-MIT",
+                    "sha256": "1847e0e0698142ed4347c1441a9fa81c8fbddd44b1d8bbcd5e3647f991759d7f"
+                }
+            ]
+        },
+        {
+            "name": "wgsl-types",
+            "version": "0.6.0",
+            "commit": "3ab716c0910e77f30c20415c9263cfaf6994f777",
+            "files": [
+                {
+                    "name": "LICENSE-APACHE",
+                    "path": "wesl-rs-3ab716c0/LICENSE-APACHE",
+                    "source": "https://raw.githubusercontent.com/webgpu-tools/wesl-rs/3ab716c0910e77f30c20415c9263cfaf6994f777/LICENSE-APACHE",
+                    "sha256": "59899c6091b540582ed617e8eeaac4919dc985ccfc35459ee9752b699be5205b"
+                },
+                {
+                    "name": "LICENSE-MIT",
+                    "path": "wesl-rs-3ab716c0/LICENSE-MIT",
+                    "source": "https://raw.githubusercontent.com/webgpu-tools/wesl-rs/3ab716c0910e77f30c20415c9263cfaf6994f777/LICENSE-MIT",
+                    "sha256": "1847e0e0698142ed4347c1441a9fa81c8fbddd44b1d8bbcd5e3647f991759d7f"
+                }
+            ]
+        },
+        {
+            "name": "unsafe-libyaml",
+            "version": "0.2.11",
+            "commit": "2c891fc7a770e8ba2fec34fc6b545c672beb37e6",
+            "additional": true,
+            "upstreamRepo": "https://github.com/yaml/libyaml",
+            "files": [
+                {
+                    "name": "libyaml-License",
+                    "path": "libyaml-2c891fc7/License",
+                    "source": "https://raw.githubusercontent.com/yaml/libyaml/2c891fc7a770e8ba2fec34fc6b545c672beb37e6/License",
+                    "sha256": "c40112449f254b9753045925248313e9270efa36d226b22d82d4cc6c43c57f29"
+                }
+            ]
+        },
+        {
+            "name": "rquickjs-core",
+            "version": "0.15.0",
+            "commit": "65683b3eb73a1818287357ddf2c3fddd23d281d4",
+            "files": [
+                {
+                    "name": "LICENSE",
+                    "path": "rquickjs-core-0.15.0/LICENSE",
+                    "source": "https://raw.githubusercontent.com/DelSkayn/rquickjs/65683b3eb73a1818287357ddf2c3fddd23d281d4/LICENSE",
+                    "sha256": "976ad3d07927343ab99b31510625acba89eac8e0e517c712925620ddeda91b70"
+                }
+            ]
+        }
+    ],
+    "ported": [
+        {
+            "name": "minimatch",
+            "version": "10.2.6",
+            "license": "BlueOak-1.0.0",
+            "source": "https://github.com/isaacs/minimatch",
+            "rustPath": "crates/archlens-core/src/glob_set/{mod,class,extglob}.rs",
+            "files": [
+                {
+                    "name": "LICENSE.md",
+                    "path": "ported/minimatch-10.2.6-LICENSE.md",
+                    "sha256": "2c7c5d22ed5a8ee968c64757710979afcd77438c48b4a265b94e615babd8a901"
+                }
+            ]
+        },
+        {
+            "name": "brace-expansion",
+            "version": "5.0.12",
+            "license": "MIT",
+            "source": "https://github.com/juliangruber/brace-expansion",
+            "rustPath": "crates/archlens-core/src/glob_set/braces.rs",
+            "files": [
+                {
+                    "name": "LICENSE",
+                    "path": "ported/brace-expansion-5.0.12-LICENSE",
+                    "sha256": "9c63a23124d68cd30cd316a94a1a0bca34f032786df6df69fc4b5f136bac8d2e"
+                }
+            ]
+        },
+        {
+            "name": "balanced-match",
+            "version": "4.0.4",
+            "license": "MIT",
+            "source": "https://github.com/juliangruber/balanced-match",
+            "rustPath": "crates/archlens-core/src/glob_set/braces.rs",
+            "files": [
+                {
+                    "name": "LICENSE.md",
+                    "path": "ported/balanced-match-4.0.4-LICENSE.md",
+                    "sha256": "d408f38ffa3355c5faec517153295338892eb0f1ea43f57874bb23c6075979b5"
+                }
+            ]
+        },
+        {
+            "name": "yaml",
+            "version": "2.9.1",
+            "license": "ISC",
+            "source": "https://github.com/eemeli/yaml",
+            "rustPath": "crates/archlens-core/src/yaml.rs, crates/archlens-engine/src/graph/yaml.rs",
+            "files": [
+                {
+                    "name": "LICENSE",
+                    "path": "ported/yaml-2.9.1-LICENSE",
+                    "sha256": "5bba27375d93e9119f76c1015f7672cf9ad5f70952296e0842fb2243d6376869"
+                }
+            ]
+        },
+        {
+            "name": "highlight.js",
+            "version": "11.10.0",
+            "license": "BSD-3-Clause",
+            "source": "https://github.com/highlightjs/highlight.js",
+            "rustPath": "crates/archlens-report/src/highlight/{engine,grammar,pattern}.rs, grammars.json",
+            "files": [
+                {
+                    "name": "LICENSE",
+                    "path": "ported/highlight.js-11.10.0-LICENSE",
+                    "sha256": "6c081431591d9df696c82dc598fe1423765b8a299b200ed00b281afd0f64c490"
+                }
+            ]
+        }
+    ],
+    "stdExtra": [
+        {
+            "name": "addr2line",
+            "version": "0.27.1",
+            "license": "Apache-2.0 OR MIT",
+            "source": "https://github.com/gimli-rs/addr2line",
+            "files": [
+                {
+                    "name": "LICENSE-APACHE",
+                    "path": "std/addr2line-0.27.1/LICENSE-APACHE",
+                    "source": "https://raw.githubusercontent.com/gimli-rs/addr2line/v0.27.1/LICENSE-APACHE",
+                    "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+                },
+                {
+                    "name": "LICENSE-MIT",
+                    "path": "std/addr2line-0.27.1/LICENSE-MIT",
+                    "source": "https://raw.githubusercontent.com/gimli-rs/addr2line/v0.27.1/LICENSE-MIT",
+                    "sha256": "e99d88d232bf57d70f0fb87f6b496d44b6653f99f8a63d250a54c61ea4bcde40"
+                }
+            ]
+        }
+    ]
+}

@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import {
     asObject,
     assertAllowedKeys,
@@ -124,6 +126,7 @@ function validateMissingInput(value: unknown, where: string): MissingInputReport
     return obj as unknown as MissingInputReport;
 }
 
+// @topic schema-validation
 export function validateConnectorChecks(value: unknown, where = 'checks'): ConnectorChecks {
     const obj = asObject(value, where);
     assertAllowedKeys(obj, ['revision', 'content', 'presence', 'schema', 'inputs', 'missingInputs'], where);
@@ -140,6 +143,7 @@ export function validateConnectorChecks(value: unknown, where = 'checks'): Conne
     return obj as unknown as ConnectorChecks;
 }
 
+// @topic schema-validation
 export function validateConnectorResult<F = unknown>(
     value: unknown,
     validateFacts?: (facts: unknown) => F,
@@ -165,6 +169,7 @@ function validateRuntimeBundle(value: unknown, where: string): RuntimeBundleEntr
     return obj as unknown as RuntimeBundleEntry;
 }
 
+// @topic schema-validation
 export function validateRuntimeManifest(value: unknown): RuntimeManifest {
     const obj = asObject(value, 'runtimeManifest');
     assertAllowedKeys(
@@ -265,6 +270,82 @@ function assertSuiteIdsPerBucket(entries: InputsManifestEntry[]): void {
     }
 }
 
+function normalizeManifestPath(value: string): string {
+    const normalized = value.replace(/\\/g, '/').replace(/^\.\//, '');
+    return normalized.replace(/\/+/g, '/');
+}
+
+const RUNTIME_MANIFEST_KINDS = new Set(['runtime', 'runtime-manifest']);
+const FLAT_RUNTIME_KINDS = new Set(['cpuprofile', 'v8-coverage', 'bundle', 'source-map']);
+const COVERAGE_SINGLETON_KINDS = new Set(['istanbul-coverage', 'coverage']);
+
+/** Rejects competing singleton entries (including aliases and mixed flat/nested runtime packaging) before dispatch. */
+function assertSingletonGroups(entries: InputsManifestEntry[]): void {
+    let runtimeManifestPath: string | undefined;
+    let firstFlatRuntimePath: string | undefined;
+    let cpuProfilePath: string | undefined;
+    let v8CoveragePath: string | undefined;
+    const bundlePaths = new Set<string>();
+    const sourceMapPaths = new Set<string>();
+    let coveragePath: string | undefined;
+    let traceSpansPath: string | undefined;
+
+    for (const entry of entries) {
+        if (RUNTIME_MANIFEST_KINDS.has(entry.kind)) {
+            if (runtimeManifestPath !== undefined) {
+                throw new Error(`Duplicate runtime input: ${entry.path} (already specified ${runtimeManifestPath})`);
+            }
+            if (firstFlatRuntimePath !== undefined) {
+                throw new Error(
+                    `Duplicate runtime input: ${entry.path} cannot be combined with ${firstFlatRuntimePath}`,
+                );
+            }
+            runtimeManifestPath = entry.path;
+        } else if (FLAT_RUNTIME_KINDS.has(entry.kind)) {
+            if (runtimeManifestPath !== undefined) {
+                throw new Error(
+                    `Duplicate runtime input: ${entry.path} cannot be combined with ${runtimeManifestPath}`,
+                );
+            }
+            firstFlatRuntimePath ??= entry.path;
+            if (entry.kind === 'cpuprofile') {
+                if (cpuProfilePath !== undefined) {
+                    throw new Error(`Duplicate runtime input: ${entry.path} (already specified ${cpuProfilePath})`);
+                }
+                cpuProfilePath = entry.path;
+            } else if (entry.kind === 'v8-coverage') {
+                if (v8CoveragePath !== undefined) {
+                    throw new Error(`Duplicate runtime input: ${entry.path} (already specified ${v8CoveragePath})`);
+                }
+                v8CoveragePath = entry.path;
+            } else if (entry.kind === 'bundle') {
+                const norm = normalizeManifestPath(entry.path);
+                if (bundlePaths.has(norm)) {
+                    throw new Error(`Duplicate runtime input: ${entry.path} (duplicate bundle path)`);
+                }
+                bundlePaths.add(norm);
+            } else if (entry.kind === 'source-map') {
+                const norm = normalizeManifestPath(entry.path);
+                if (sourceMapPaths.has(norm)) {
+                    throw new Error(`Duplicate runtime input: ${entry.path} (duplicate source-map path)`);
+                }
+                sourceMapPaths.add(norm);
+            }
+        } else if (COVERAGE_SINGLETON_KINDS.has(entry.kind)) {
+            if (coveragePath !== undefined) {
+                throw new Error(`Duplicate istanbul-coverage input: ${entry.path} (already specified ${coveragePath})`);
+            }
+            coveragePath = entry.path;
+        } else if (entry.kind === 'trace-events') {
+            if (traceSpansPath !== undefined) {
+                throw new Error(`Duplicate trace-spans input: ${entry.path} (already specified ${traceSpansPath})`);
+            }
+            traceSpansPath = entry.path;
+        }
+    }
+}
+
+// @topic schema-validation
 export function validateInputsManifest(value: unknown): InputsManifest {
     const obj = asObject(value, 'inputsManifest');
     assertAllowedKeys(
@@ -276,6 +357,7 @@ export function validateInputsManifest(value: unknown): InputsManifest {
     assertOptionalString(obj.revision, 'inputsManifest.revision');
     if (!Array.isArray(obj.inputs)) throw new Error('inputsManifest.inputs must be an array');
     for (const [i, entry] of obj.inputs.entries()) validateInputsManifestEntry(entry, `inputsManifest.inputs[${i}]`);
+    assertSingletonGroups(obj.inputs as InputsManifestEntry[]);
     assertSuiteIdsPerBucket(obj.inputs as InputsManifestEntry[]);
     assertOptionalString(obj.command, 'inputsManifest.command');
     assertOptionalStringRecord(obj.toolVersions, 'inputsManifest.toolVersions');

@@ -3,6 +3,7 @@ import { mergeBase, renamedPaths } from '../core/snapshots';
 import type { RepositorySnapshot } from '../review/model';
 import { readReviewGit } from '../review/snapshot';
 
+// @topic git-revision-capture
 /** Captures base and head from Git objects; without a base, both sides are the head. */
 export function captureGitRevisions(
     repo: string,

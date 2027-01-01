@@ -1,7 +1,10 @@
+// @feature local-source-review
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { git, resolveRevision } from '../core/snapshots';
+import { isSecretEnvFile } from '../core/env-file';
 import { assertPath, pathSelected, slash } from '../core/util';
 import type { Config } from '../core/model';
 import type { Entry, RepositorySnapshot } from './model';
@@ -18,11 +21,12 @@ function decode(buffer: Buffer): string | undefined {
 function classify(file: string, mode: string, size: number, config: Config): Entry['availability'] {
     if (mode === '160000') return 'submodule';
     if (mode === '120000') return 'symlink';
-    if (!pathSelected(file, config)) return 'excluded';
+    if (!pathSelected(file, config) || isSecretEnvFile(file)) return 'excluded';
     if (obviousBinary.test(file)) return 'binary';
     if (size > (config.maxFileBytes ?? 2 * 1024 * 1024)) return 'oversize';
     return 'embedded';
 }
+// @topic git-revision-capture
 /** Full tracked inventory, bounded inert UTF-8 text, immutable Git objects. */
 export function readReviewGit(repo: string, ref: string, config: Config = {}): RepositorySnapshot {
     const revision = resolveRevision(repo, ref);
@@ -78,6 +82,7 @@ export function readReviewGit(repo: string, ref: string, config: Config = {}): R
             'All tracked paths inventoried; bounded UTF-8 text embedded. Binary, excluded, oversized, symlink and submodule entries remain visible. No target code executed.',
     };
 }
+// @topic git-revision-capture
 /** Fixture/working tree mode; never follows symlinks and never claims Git completeness. */
 export function readReviewDirectory(root: string, label: string, config: Config = {}): RepositorySnapshot {
     root = path.resolve(root);
@@ -104,7 +109,9 @@ export function readReviewDirectory(root: string, label: string, config: Config 
                 size: stat.size,
                 availability,
             };
-            if (availability === 'embedded' || availability === 'binary') {
+            // A `.env` file is hashed, never kept: without an id its change would not show.
+            const secret = availability === 'excluded' && isSecretEnvFile(file);
+            if (availability === 'embedded' || availability === 'binary' || secret) {
                 if (stat.size <= (config.maxFileBytes ?? 2 * 1024 * 1024)) {
                     const raw = fs.readFileSync(abs);
                     e.oid = createHash('sha256').update(raw).digest('hex');

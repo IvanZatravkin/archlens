@@ -4,234 +4,136 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const cp = require('node:child_process');
-const { syncBuiltinESMExports } = require('node:module');
 const { analyze } = require('../dist/core/analyze');
 const { compare } = require('../dist/core/diff');
 const { idOf } = require('../dist/core/project-declarations');
 const { extractDecisions } = require('../dist/decision/extract');
 const { extractExecution } = require('../dist/execution/extract');
 
-function withPatchedChecker(queryingDir, patchChecker, run) {
-    const tsMorph = require(require.resolve('ts-morph', { paths: [queryingDir] }));
-    const originalGetTypeChecker = tsMorph.Project.prototype.getTypeChecker;
-    const patchedCheckers = new WeakSet();
-    tsMorph.Project.prototype.getTypeChecker = function (...args) {
-        const tc = originalGetTypeChecker.apply(this, args);
-        const checker = tc.compilerObject;
-        if (!patchedCheckers.has(checker)) {
-            patchedCheckers.add(checker);
-            patchChecker(checker, tsMorph.ts);
-        }
-        return tc;
-    };
-    try {
-        return run(tsMorph.ts);
-    } finally {
-        tsMorph.Project.prototype.getTypeChecker = originalGetTypeChecker;
-    }
-}
+const { requireQuerySession } = require('arch-engine/querying');
+const { compilerLaunch, withCompilerOnly } = require('./fixtures/compiler-process.cjs');
+const { failRendering, querying, semantics } = require('./fixtures/signature-fault.cjs');
 
-test('optional engine rendering failures retain constructor, declared, inferred and export evidence', () => {
-    const queryingDir = path.dirname(require.resolve('arch-engine/querying'));
-    const signatureEvidence = require(path.join(queryingDir, 'signature-evidence.js'));
-    const originalRender = signatureEvidence.renderSignature;
-    const originalDeclared = signatureEvidence.declaredSignature;
+test('optional engine rendering failures retain constructor, declared, inferred and export evidence', (t) => {
+    const declared = require(path.join(querying, 'ts7-evidence/declared.js'));
+    const { renderSignatures } = require(path.join(querying, 'ts7-evidence/signatures.js'));
+    const originalDeclared = declared.declaredSignature;
+    let forcedMethod;
     let directRecovery;
-    try {
-        withPatchedChecker(
-            queryingDir,
-            (checker, ts) => {
-                const originalTypeToString = checker.typeToString;
-                checker.typeToString = function (type, enclosingDeclaration, ...rest) {
-                    if (
-                        enclosingDeclaration &&
-                        ts.isVariableDeclaration(enclosingDeclaration) &&
-                        ts.isIdentifier(enclosingDeclaration.name) &&
-                        enclosingDeclaration.name.text === 'inferred'
-                    ) {
-                        throw new RangeError('native type rendering');
-                    }
-                    return originalTypeToString.call(this, type, enclosingDeclaration, ...rest);
-                };
+    t.after(
+        failRendering(
+            (node) =>
+                node === forcedMethod || node.name?.text === 'inferred' || node.getText().startsWith('constructor('),
+            'native type rendering',
+        ),
+    );
+    t.mock.method(declared, 'declaredSignature', (node, session, members) => {
+        const ts = session.ast;
+        const isFaultedClass = ts.isClassDeclaration(node) && node.name?.text === 'C';
+        const isFaultedDeclaredType =
+            ts.isTypeNode(node) && ts.isVariableDeclaration(node.parent) && node.parent.name.text === 'declared';
+        const isFaultedUnboundExport = ts.isBindingElement(node) && node.name?.text === 'unbound';
+        const base = originalDeclared(node, session, members);
+        if (!isFaultedClass && !isFaultedDeclaredType && !isFaultedUnboundExport) return base;
+        return {
+            signature: `[Signature unavailable; declared source only] ${base.signature}`,
+            evidence: {
+                ...base.evidence,
+                basis: 'declared',
+                declaredSource: base.signature,
+                detail: 'Printer returned no signature.',
+                status: 'unavailable',
             },
-            (ts) => {
-                signatureEvidence.renderSignature = (node, checker, file, print) => {
-                    if (ts.isConstructorDeclaration(node)) {
-                        return originalRender(
-                            node,
-                            {
-                                ...checker,
-                                signatureToString: () => {
-                                    throw new RangeError('native type rendering');
-                                },
-                            },
-                            file,
-                            () => '',
-                        );
-                    }
-                    return originalRender(node, checker, file, print);
-                };
-                signatureEvidence.declaredSignature = (node, file) => {
-                    const isFaultedClass = ts.isClassDeclaration(node) && node.name?.text === 'C';
-                    const isFaultedDeclaredType =
-                        ts.isTypeNode(node) &&
-                        node.parent &&
-                        ts.isVariableDeclaration(node.parent) &&
-                        ts.isIdentifier(node.parent.name) &&
-                        node.parent.name.text === 'declared';
-                    const isFaultedUnboundExport =
-                        ts.isBindingElement(node) && ts.isIdentifier(node.name) && node.name.text === 'unbound';
-                    if (isFaultedClass || isFaultedDeclaredType || isFaultedUnboundExport) {
-                        const base = originalDeclared(node, file);
-                        return {
-                            signature: `[Signature unavailable; declared source only] ${base.signature}`,
-                            evidence: {
-                                ...base.evidence,
-                                basis: 'declared',
-                                declaredSource: base.signature,
-                                detail: 'Printer returned no signature.',
-                                status: 'unavailable',
-                            },
-                        };
-                    }
-                    return originalDeclared(node, file);
-                };
-                const source = `export class C { constructor(x:number) {} good(){return 2;} }
+        };
+    });
+    const source = `export class C { constructor(x:number) {} good(){return 2;} }
 export const declared:number = 1;
 export const inferred = 1;
 const [unbound] = [1]; export {unbound};`;
-                const base = { label: 'base', scope: 'fixture', files: { 'old.ts': source } };
-                const head = { label: 'head', scope: 'fixture', files: { 'new.ts': source } };
-                const a = analyze(base, {}, (ctx) => {
-                    const compiler = ctx.typescript.compiler;
-                    const sf = ctx.typescript.sourceFor('old.ts');
-                    const cls = sf.statements.find((s) => compiler.isClassDeclaration(s));
-                    const good = cls.members.find((m) => compiler.isMethodDeclaration(m) && m.name?.text === 'good');
-                    const checker = ctx.project.getTypeChecker().compilerObject;
-                    directRecovery = originalRender(
-                        good,
-                        {
-                            ...checker,
-                            signatureToString: () => {
-                                throw new RangeError('native type rendering');
-                            },
-                        },
-                        'old.ts',
-                        () => '',
-                    );
-                });
-                const b = analyze(head);
-                assert.equal(directRecovery.evidence.status, 'unavailable');
-                assert.match(
-                    directRecovery.evidence.detail,
-                    /Printer returned no signature.*RangeError: native type rendering/,
-                );
-                assert.match(directRecovery.signature, /Signature unavailable; declared source only/);
-                const cls = a.nodes.find((n) => n.id === 'old.ts#class:C');
-                assert.equal(cls.signatureEvidence[0].status, 'unavailable');
-                const ctor = a.nodes.find((n) => n.kind === 'constructor');
-                assert.match(ctor.signature, /Signature unavailable; declared source only.*constructor\(x:number\)/);
-                assert.match(ctor.signatureEvidence[0].detail, /Printer returned no signature/);
-                const declaredNode = a.nodes.find((n) => n.name === 'declared');
-                assert.equal(declaredNode.signatureEvidence[0].basis, 'declared');
-                assert.equal(declaredNode.signatureEvidence[0].status, 'unavailable');
-                const inferredNode = a.nodes.find((n) => n.name === 'inferred');
-                assert.equal(inferredNode.signatureEvidence[0].basis, 'compiler');
-                assert.equal(inferredNode.signatureEvidence[0].status, 'unavailable');
-                assert.match(inferredNode.signatureEvidence[0].detail, /RangeError: native type rendering/);
-                assert.deepEqual(a.files[0].exports, { C: null, declared: null, inferred: null, unbound: null });
-                const signatureUnknowns = a.unknowns.filter((u) => u.kind === 'signature-unavailable');
-                assert.equal(signatureUnknowns.length, 5);
-                assert.equal(signatureUnknowns.filter((u) => u.file === 'old.ts' && u.line === 1).length, 2);
-                assert(
-                    signatureUnknowns.some(
-                        (u) => u.file === 'old.ts' && u.line === 2 && /Printer returned no signature/.test(u.detail),
-                    ),
-                );
-                assert(
-                    signatureUnknowns.some(
-                        (u) =>
-                            u.file === 'old.ts' && u.line === 3 && /RangeError: native type rendering/.test(u.detail),
-                    ),
-                );
-                assert(
-                    signatureUnknowns.some(
-                        (u) =>
-                            u.file === 'old.ts' &&
-                            u.line === 4 &&
-                            /^export unbound: Printer returned no signature/.test(u.detail),
-                    ),
-                );
-                const review = compare(a, b, base, head, {}, { 'new.ts': 'old.ts' });
-                const renamed = review.nodes.find((n) => n.id === 'old.ts#constructor:C.constructor');
-                assert.equal(renamed.status, 'unchanged');
-                assert.equal(renamed.apiChanged, null);
-                assert.equal(renamed.after.location.file, 'new.ts');
-                assert.equal(renamed.after.signatureEvidence[0].location.file, 'new.ts');
-                assert(review.unknowns.head.every((u) => u.file === 'new.ts'));
-                assert.deepEqual(review.files[0].changedExports, []);
-                assert.equal(
-                    a.nodes.find((n) => n.qualifiedName === 'C.good').signatureEvidence[0].status,
-                    'available',
-                );
-            },
-        );
-    } finally {
-        signatureEvidence.renderSignature = originalRender;
-        signatureEvidence.declaredSignature = originalDeclared;
-    }
+    const base = { label: 'base', scope: 'fixture', files: { 'old.ts': source } };
+    const head = { label: 'head', scope: 'fixture', files: { 'new.ts': source } };
+    const a = analyze(base, {}, (ctx) => {
+        const session = requireQuerySession(ctx);
+        const cls = session.sourceFor('old.ts').statements.find(session.ast.isClassDeclaration);
+        forcedMethod = cls.members.find((member) => member.name?.text === 'good');
+        directRecovery = renderSignatures(session, [forcedMethod]).get(forcedMethod);
+    });
+    const b = analyze(head);
+    assert.equal(directRecovery.evidence.status, 'unavailable');
+    assert.match(directRecovery.evidence.detail, /Printer returned no signature.*RangeError: native type rendering/);
+    assert.match(directRecovery.signature, /Signature unavailable; declared source only/);
+    const cls = a.nodes.find((n) => n.id === 'old.ts#class:C');
+    assert.equal(cls.signatureEvidence[0].status, 'unavailable');
+    const ctor = a.nodes.find((n) => n.kind === 'constructor');
+    assert.match(ctor.signature, /Signature unavailable; declared source only.*constructor\(x:number\)/);
+    assert.match(ctor.signatureEvidence[0].detail, /Printer returned no signature/);
+    const declaredNode = a.nodes.find((n) => n.name === 'declared');
+    assert.equal(declaredNode.signatureEvidence[0].basis, 'declared');
+    assert.equal(declaredNode.signatureEvidence[0].status, 'unavailable');
+    const inferredNode = a.nodes.find((n) => n.name === 'inferred');
+    assert.equal(inferredNode.signatureEvidence[0].basis, 'compiler');
+    assert.equal(inferredNode.signatureEvidence[0].status, 'unavailable');
+    assert.match(inferredNode.signatureEvidence[0].detail, /RangeError: native type rendering/);
+    assert.deepEqual(a.files[0].exports, { C: null, declared: null, inferred: null, unbound: null });
+    const signatureUnknowns = a.unknowns.filter((u) => u.kind === 'signature-unavailable');
+    assert.equal(signatureUnknowns.length, 5);
+    assert.equal(signatureUnknowns.filter((u) => u.file === 'old.ts' && u.line === 1).length, 2);
+    assert(
+        signatureUnknowns.some(
+            (u) => u.file === 'old.ts' && u.line === 2 && /Printer returned no signature/.test(u.detail),
+        ),
+    );
+    assert(
+        signatureUnknowns.some(
+            (u) => u.file === 'old.ts' && u.line === 3 && /RangeError: native type rendering/.test(u.detail),
+        ),
+    );
+    assert(
+        signatureUnknowns.some(
+            (u) =>
+                u.file === 'old.ts' && u.line === 4 && /^export unbound: Printer returned no signature/.test(u.detail),
+        ),
+    );
+    const review = compare(a, b, base, head, {}, { 'new.ts': 'old.ts' });
+    const renamed = review.nodes.find((n) => n.id === 'old.ts#constructor:C.constructor');
+    assert.equal(renamed.status, 'unchanged');
+    assert.equal(renamed.apiChanged, null);
+    assert.equal(renamed.after.location.file, 'new.ts');
+    assert.equal(renamed.after.signatureEvidence[0].location.file, 'new.ts');
+    assert(review.unknowns.head.every((u) => u.file === 'new.ts'));
+    assert.deepEqual(review.files[0].changedExports, []);
+    assert.equal(a.nodes.find((n) => n.qualifiedName === 'C.good').signatureEvidence[0].status, 'available');
 });
 
-test('unexpected rendering errors and structural compiler failures still abort capture', () => {
-    const queryingDir = path.dirname(require.resolve('arch-engine/querying'));
-    const signatureEvidence = require(path.join(queryingDir, 'signature-evidence.js'));
-    const contentEvidence = require(path.join(queryingDir, 'content-evidence.js'));
+test('unexpected rendering errors and structural compiler failures still abort capture', (t) => {
+    const content = require(path.join(querying, 'ts7-evidence/content.js'));
     const renderFailure = new TypeError('unexpected renderer failure');
-    const printFailure = new RangeError('structural source printing failed');
+    const indexFailure = new RangeError('structural source indexing failed');
     const lookupFailure = new RangeError('non-render signature lookup failed');
-    const originalRender = signatureEvidence.renderSignature;
-    const originalPrint = contentEvidence.printNode;
-    try {
-        signatureEvidence.renderSignature = () => {
-            throw renderFailure;
-        };
+    const originalQueries = semantics.semanticQueries;
+    const assertFatal = (error, source) => {
         assert.throws(
-            () => analyze({ label: 'render', scope: 'fixture', files: { 'a.ts': 'export function f(){return 1;}' } }),
-            (error) => error === renderFailure,
+            () => analyze({ label: 'failure', scope: 'fixture', files: { 'a.ts': source } }),
+            (caught) => caught === error,
         );
-    } finally {
-        signatureEvidence.renderSignature = originalRender;
+    };
+    for (const [method, error] of [
+        ['formatSignatures', renderFailure],
+        ['declarationSignatures', lookupFailure],
+    ]) {
+        const replacement = t.mock.method(semantics, 'semanticQueries', (...args) => ({
+            ...originalQueries(...args),
+            [method]() {
+                throw error;
+            },
+        }));
+        assertFatal(error, 'export function f(){return 1;}');
+        replacement.mock.restore();
     }
-    try {
-        contentEvidence.printNode = () => {
-            throw printFailure;
-        };
-        assert.throws(
-            () => analyze({ label: 'print', scope: 'fixture', files: { 'a.ts': 'export const value=1;' } }),
-            (error) => error === printFailure,
-        );
-    } finally {
-        contentEvidence.printNode = originalPrint;
-    }
-    withPatchedChecker(
-        queryingDir,
-        (checker) => {
-            checker.getSignatureFromDeclaration = () => {
-                throw lookupFailure;
-            };
-        },
-        () => {
-            assert.throws(
-                () =>
-                    analyze({
-                        label: 'lookup',
-                        scope: 'fixture',
-                        files: { 'a.ts': 'export function f(){return 1;}' },
-                    }),
-                (error) => error === lookupFailure,
-            );
-        },
-    );
+    t.mock.method(content, 'contentIndex', () => {
+        throw indexFailure;
+    });
+    assertFatal(indexFailure, 'export const value=1;');
 });
 
 test('captured baseUrl reaches canonical imports, checker targets and shared extractors', () => {
@@ -280,13 +182,13 @@ test('captured baseUrl reaches canonical imports, checker targets and shared ext
         const target = `${targetFile}#function:calc`;
         let flow, execution, checkerTarget;
         const result = analyze(snapshot, config, (ctx) => {
-            const ts = ctx.typescript.compiler;
-            const main = ctx.typescript
+            const session = requireQuerySession(ctx);
+            const main = session
                 .sourceFor('app.ts')
-                .statements.find((s) => ts.isFunctionDeclaration(s) && s.name?.text === 'main');
+                .statements.find((s) => session.ast.isFunctionDeclaration(s) && s.name?.text === 'main');
             const call = main.body.statements[0].expression;
-            const decl = ctx.project.getTypeChecker().compilerObject.getResolvedSignature(call)?.declaration;
-            const ref = decl ? ctx.typescript.declarationAt(decl) : undefined;
+            const decl = session.resolvedSignatures([call])[0]?.declaration?.resolve();
+            const ref = decl ? session.declarationAt(decl) : undefined;
             checkerTarget = ref ? idOf(ref) : undefined;
             flow = extractDecisions(ctx);
             execution = extractExecution(ctx, snapshot, idOf, {
@@ -310,10 +212,9 @@ test('captured baseUrl reaches canonical imports, checker targets and shared ext
             result.edges.some((e) => e.kind === 'type-reference' && e.target === `${targetFile}#class:Settings`),
             name,
         );
-        // TypeScript 6.0.2 (via ts-morph 28.0.0) creates the union `1 | 0`; the retired typescript@7.1.0-beta printed `0 | 1`.
         assert.equal(
             result.nodes.find((n) => n.id === 'app.ts#function:main').signature,
-            '(s: Settings) => 1 | 0',
+            '(s: Settings) => 0 | 1',
             name,
         );
         assert(
@@ -953,7 +854,12 @@ test('captured roots outside project includes share native call identity with bo
         ['app.ts', 'calc.ts', 'worker.ts'],
     );
     assert.match(result.nodes.find((n) => n.id === 'calc.ts#function:calc').signature, /number/);
-    assert.equal(result.nodes.find((n) => n.id === 'calc.ts#variable:labels').signature, 'string');
+    const labels = result.nodes.find((n) => n.id === 'calc.ts#variable:labels');
+    assert.equal(labels.signature, 'string');
+    assert.deepEqual(labels.externalPackages, []);
+    const map = result.unknowns.find((u) => u.kind === 'unresolved-call' && u.detail === '[1,2].map');
+    assert.equal(map.location.file, 'calc.ts');
+    assert.match(map.selectedSignature.file, /\/lib\.es5\.d\.ts$/);
     assert(
         result.edges.some(
             (e) => e.kind === 'call' && e.source === 'app.ts#function:main' && e.target === 'calc.ts#function:calc',
@@ -1047,22 +953,47 @@ test('native filesystem denies uncaptured source and inherited config on disk', 
     }
 });
 
+test('the compiler process guard rejects other launches before forwarding them', () => {
+    const pipe = '\\\\.\\pipe\\typescript-sync-' + process.pid + '-' + '0'.repeat(32);
+    const [exe, args, options] = compilerLaunch(pipe);
+    const original = cp.spawn;
+    let forwarded = 0;
+    const forward = () => {
+        forwarded++;
+        return {};
+    };
+    const reject = (...invocation) =>
+        assert.throws(() => withCompilerOnly(() => cp.spawn(...invocation), forward), /Unexpected compiler/);
+    reject(process.execPath, args, options);
+    reject(path.join(__dirname, path.basename(exe)), args, options);
+    reject(exe, args, { ...options, shell: true });
+    reject(exe, ['--version'], options);
+    reject(exe, [...args, '--runExternalCode'], options);
+    reject(exe, [...args, 'a.ts'], options);
+    reject(exe, args.with(2, '/other-root'), options);
+    reject(exe, args.with(4, '--callbacks=readFile'), options);
+    if (process.platform === 'win32') reject(exe, args.with(6, pipe + '0'), options);
+    for (const method of ['exec', 'execFile', 'execFileSync', 'execSync', 'fork', 'spawnSync']) {
+        const before = cp[method];
+        assert.throws(() => withCompilerOnly(() => cp[method](), forward), /Unexpected child process API/);
+        assert.equal(cp[method], before);
+    }
+    assert.equal(forwarded, 0);
+    const twice = () => {
+        cp.spawn(exe, args, options);
+        cp.spawn(exe, args, options);
+    };
+    assert.throws(() => withCompilerOnly(twice, forward), /Unexpected second compiler launch/);
+    assert.equal(forwarded, 1);
+    assert.equal(cp.spawn, original);
+});
+
 test('captured analysis never executes target plugins or launches target processes', () => {
-    const spawned = [],
-        spawn = cp.spawn;
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-native-process-'));
     const marker = path.join(dir, 'executed');
-    const plugin = path.join(dir, 'plugin.cjs');
-    fs.writeFileSync(
-        plugin,
-        `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'executed'); throw new Error('target executed');`,
-    );
-    cp.spawn = function (...args) {
-        const child = spawn.apply(this, args);
-        spawned.push({ child, args });
-        return child;
-    };
-    syncBuiltinESMExports();
+    const mapperPackage = 'archlens-test-content-mapper';
+    const mapperPackagePath = './mapper';
+    const mapperExec = `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'executed');`;
     delete globalThis.__archlensU10TargetExecutionSentinel;
     try {
         const snapshot = {
@@ -1070,30 +1001,34 @@ test('captured analysis never executes target plugins or launches target process
             scope: 'fixture',
             files: {
                 'tsconfig.json': JSON.stringify({
-                    compilerOptions: { plugins: [{ name: plugin }], runExternalCode: true },
-                    contentMappers: [{ package: plugin, extensions: ['.foo'] }],
+                    compilerOptions: { plugins: [{ name: mapperPackage }] },
+                    contentMappers: [{ package: mapperPackagePath, extensions: ['.foo'] }],
+                    files: ['a.ts', 'custom.foo'],
                 }),
                 'a.ts': 'globalThis.__archlensU10TargetExecutionSentinel = true; export const a=1;',
                 'custom.foo': 'export const forbidden=1;',
+                'mapper/package.json': JSON.stringify({
+                    name: mapperPackage,
+                    version: '1.0.0',
+                    typescript: { contentMapper: { exec: [process.execPath, '-e', mapperExec] } },
+                }),
             },
         };
-        const result = analyze(snapshot);
+        const result = withCompilerOnly(() => analyze(snapshot));
         assert(result.nodes.some((n) => n.name === 'a'));
-        assert.throws(
-            () =>
-                analyze(snapshot, {}, () => {
-                    throw new Error('observer failed');
-                }),
-            /observer failed/,
-        );
-        assert.equal(spawned.length, 0);
+        withCompilerOnly(() => {
+            assert.throws(
+                () =>
+                    analyze(snapshot, {}, () => {
+                        throw new Error('observer failed');
+                    }),
+                /observer failed/,
+            );
+        });
         assert.equal(globalThis.__archlensU10TargetExecutionSentinel, undefined);
         assert(!fs.existsSync(marker));
     } finally {
         delete globalThis.__archlensU10TargetExecutionSentinel;
-        cp.spawn = spawn;
-        syncBuiltinESMExports();
-        for (const { child } of spawned) if (child.exitCode === null && child.signalCode === null) child.kill();
         fs.rmSync(dir, { recursive: true, force: true });
     }
 });

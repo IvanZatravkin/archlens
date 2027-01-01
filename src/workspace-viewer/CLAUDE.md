@@ -14,4 +14,4 @@ Browser components for the coordinated workspace inside `review-viewer`: hierarc
 - At any depth: Node built-ins, `tools/`, `typescript`. The browser build accepts no external package except `diff`.
 
 ## Commands
-- `pnpm run build`, then `node --test tests/workspace.test.cjs tests/runtime.test.cjs tests/quality.test.cjs`
+- `pnpm run build`, then `node --test tests/workspace.test.cjs tests/quality.test.cjs`

@@ -1,0 +1,39 @@
+{
+  "history": [
+    {"file":"src/hot.ts","line":1,"name":"hot.ts","churn":3},
+    {"file":"src/calm.ts","line":1,"name":"calm.ts","churn":1},
+    {"file":"src/reused.txt","line":1,"name":"reused.txt","churn":1}
+  ],
+  "historyLimits": [
+    {"provider":"git-history","detail":"Churn for src/image.bin is unknown because Git line counts are missing or binary."}
+  ],
+  "cliHistory": [
+    {"file":"src/hot.ts","line":1,"name":"hot.ts","churn":3},
+    {"file":"src/calm.ts","line":1,"name":"calm.ts","churn":1},
+    {"file":"src/reused.txt","line":1,"name":"reused.txt","churn":1}
+  ],
+  "subtreeHistory": [
+    {"file":"hot.ts","line":1,"name":"hot.ts","churn":3},
+    {"file":"calm.ts","line":1,"name":"calm.ts","churn":1},
+    {"file":"reused.txt","line":1,"name":"reused.txt","churn":1}
+  ],
+  "profile": [
+    {"file":"src/hot.ts","line":1,"name":"drawFrame","selfUs":40,"totalUs":40},
+    {"file":"src/calm.ts","line":1,"name":"idleFrame","selfUs":10,"totalUs":10},
+    {"file":"src/hot.ts","line":3,"name":"renderFrame","selfUs":0,"totalUs":40}
+  ],
+  "profileLimits": [
+    {"kind":"not-collected","file":"src/hot.ts"}
+  ],
+  "callers": [
+    {"file":"src/distractor.ts","line":2},
+    {"file":"src/hot.ts","line":3}
+  ],
+  "missingHistory": [
+    {"provider":"git-history","kind":"not-collected"}
+  ],
+  "missingProfile": [
+    {"provider":"cpu-profile","kind":"not-collected"}
+  ],
+  "cliInspectHasSelection": true
+}

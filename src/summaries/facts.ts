@@ -1,3 +1,5 @@
+// @feature folder-summary-trees
+
 import { posix } from 'node:path';
 import type { Analysis, Edge, FileInfo, Location, SourceNode } from '../core/model';
 import { isConfig, isDeclaration, isSource } from '../core/util';
@@ -38,6 +40,7 @@ function normalizePath(file: string): string {
     return file.replace(/\\/g, '/').replace(/^\.\//, '');
 }
 
+// @topic source-classification
 export function isExcludedSectionPath(filePath: string): boolean {
     const dirSegments = normalizePath(filePath).split('/').slice(0, -1);
     return dirSegments.some((seg) => EXCLUDED_SECTION_SEGMENT_RE.test(seg));
@@ -48,6 +51,7 @@ function pkgRootOf(filePath: string, roots: readonly string[]): string {
     return roots.find((r) => norm === r || norm.startsWith(r + '/')) ?? '';
 }
 
+// @topic path-safety-normalization
 export function physicalDirOf(file: string, roots: readonly string[], depth = DEFAULT_SUMMARY_DEPTH): string {
     const norm = normalizePath(file);
     const pkgRoot = pkgRootOf(norm, roots);
@@ -62,6 +66,7 @@ export function physicalDirOf(file: string, roots: readonly string[], depth = DE
     return parts.length ? parts.join('/') : '.';
 }
 
+// @topic path-safety-normalization
 export function shortPathInDir(filePath: string, physDir: string): string {
     const norm = normalizePath(filePath);
     if (physDir === '.') return norm;
@@ -147,6 +152,7 @@ function parseBlockComment(body: string): { kind: 'directive' | 'empty' | 'role'
     return cleanCommentLines(lines);
 }
 
+// @topic summary-tree-encoding
 /** Extract a file's short role from its leading module comment, or a sole export's doc comment, without executing code. */
 export function extractFileRole(sourceText: string | undefined, soleExportLine?: number): string | undefined {
     if (!sourceText) return undefined;
@@ -233,6 +239,7 @@ export function extractFileRole(sourceText: string | undefined, soleExportLine?:
     return undefined;
 }
 
+// @topic summary-tree-encoding
 export function fromAnalysis(
     analysis: Analysis,
     files: Record<string, string>,
@@ -264,6 +271,7 @@ export function fromAnalysis(
     };
 }
 
+// @topic summary-tree-encoding
 export function fromReview(
     data: ReviewViewsData,
     opts: {
@@ -741,6 +749,7 @@ interface SymbolReuseRecord {
     sites: Location[];
 }
 
+// @topic summary-tree-encoding
 export function buildSummariesFacts(input: SummariesInput): SummariesFacts {
     const roots = [...input.moduleRoots].filter(Boolean).sort((a, b) => b.length - a.length || cmpCi(a, b));
     const depth = input.depth;

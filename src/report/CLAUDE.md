@@ -12,7 +12,7 @@ Checks `*.report.yaml` claims against captured code and renders HTML/SVG/text. A
 
 ## Entry points
 
-- `src/cli/report.ts` (`archlens-report` bin) imports `engine-anchor`, `facts`, `file`, `html`, `model`, `resolve`, `text`; `scripts/build-report-fixture.cjs` calls `dist/report`.
+- `src/cli/report-ts.ts` (behind the `report.ts` shim, `archlens-report` bin) imports `engine-anchor`, `facts`, `file`, `html`, `model`, `resolve`, `text`.
 
 ## Must not import
 

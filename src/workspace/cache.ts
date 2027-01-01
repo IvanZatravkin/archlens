@@ -1,28 +1,26 @@
+// @feature workspace-review-viewer
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { compilerIdentity } from '../core/engine-contract';
+import { cacheContentIdentity } from '../core/cache-identity';
 import { analyze } from '../core/analyze';
 import type { Analysis, Config, Snapshot } from '../core/model';
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+// @topic disk-cache-envelope
 /** Full snapshot/options cache: more conservative than AST-local caching, but cross-file safe. */
 export function analysisCache(directory: string, config: Config = {}) {
-    fs.mkdirSync(directory, { recursive: true });
-    const core = path.resolve(__dirname, '../core');
-    const implementation = fs
-        .readdirSync(core)
-        .filter((p) => p.endsWith('.js'))
-        .sort()
-        .map((p) => fs.readFileSync(path.join(core, p), 'utf8'))
-        .join('\0');
     const stats = { hits: 0, misses: 0, invalid: 0 };
     return {
         stats,
         analyze(snapshot: Snapshot): Analysis {
-            const version = hash(
-                `workspace-cache/3\0${compilerIdentity()}\0${implementation}\0${JSON.stringify(config)}`,
-            );
+            const identity = cacheContentIdentity();
+            if (!identity) {
+                stats.misses++;
+                return analyze(snapshot, config);
+            }
+            const version = hash(`workspace-cache/5\0${identity}\0${JSON.stringify(config)}`);
             const key = hash(
                 version +
                     '\0' +
@@ -56,6 +54,7 @@ export function analysisCache(directory: string, config: Config = {}) {
             stats.misses++;
             const result = analyze(snapshot, config);
             const bytes = gzipSync(JSON.stringify({ key, digest: hash(JSON.stringify(result)), analysis: result }));
+            fs.mkdirSync(directory, { recursive: true });
             const temp = path.join(directory, randomUUID() + '.tmp');
             try {
                 fs.writeFileSync(temp, bytes, { flag: 'wx', mode: 0o600 });

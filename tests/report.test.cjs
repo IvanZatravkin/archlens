@@ -67,6 +67,9 @@ test('a report bound to other revisions or another fingerprint is rejected', () 
         assert.equal(r.model, undefined);
         assert.match(fails(r)[0], /but the review is/);
     }
+    const missingFingerprint = resolveReport(parseReportFile(yaml.replace(/^fingerprint:.*\n/m, '')), data);
+    assert.equal(missingFingerprint.ok, false);
+    assert.match(fails(missingFingerprint)[0], /missing fingerprint.*line 3 of facts output/);
 });
 
 test('hunks are numbered like git diff -U0 and slid to where git places them', () => {
@@ -2387,6 +2390,8 @@ test('the inputs manifest rejects suite ids that are duplicated, mixed within a 
 const textLangBase = {
     'app.py': 'def run(x):\n    return x\n',
     'main.go': 'package main\n\nfunc Run() int {\n\treturn 1\n}\n',
+    'worker.rb': 'def run\n  1\nend\n',
+    'query.sql': 'select 1;\n',
     'Svc.java': 'class Svc {\n    int run() {\n        return 1;\n    }\n}\n',
     'ci.yaml': 'build:\n  script: make\n',
 };
@@ -2394,6 +2399,8 @@ const textLangHead = {
     ...textLangBase,
     'app.py': 'def run(x):\n    return x + 1\n\n\ndef extra():\n    return 0\n',
     'main.go': 'package main\n\nfunc Run() int {\n\treturn 2\n}\n',
+    'worker.rb': 'def run\n  2\nend\n',
+    'query.sql': 'select 2;\n',
     'Svc.java': 'class Svc {\n    int run() {\n        return 2;\n    }\n}\n',
     'ci.yaml': 'build:\n  script: make\n\nintegration:\n  script: make it\n',
     'new.py': 'def fresh():\n    return 1\n',
@@ -2404,7 +2411,7 @@ baseRevision: directory
 headRevision: directory
 fingerprint: ${textLangData.review.fingerprint}
 title: Text languages
-lead: Four languages.
+lead: Six languages.
 lanes:
   - { id: svc, label: Service, caption: authored, anchor: { at: head, file: main.go, lines: "3", quote: "func Run" } }
 pictures:
@@ -2458,11 +2465,48 @@ test('in a Python file, an unchanged line cannot be modified and new lines of an
 });
 
 test('facts print changed line ranges per file, and name authored lanes when no code file exists', () => {
-    const text = renderFactsText(reportFacts(textLangData));
+    const text = renderFactsText(
+        reportFacts({
+            ...textLangData,
+            artifacts: [...textLangData.artifacts, { path: 'binary.py', status: 'added', category: 'binary' }],
+        }),
+    );
+    assert.match(text, / {2}binary \(1\)\n {4}A binary\.py /);
     assert.match(text, /M ci\.yaml .*\n {6}head lines 3-5\n/);
     assert.match(text, /M app\.py .*\n {6}head lines 2-6\n {6}base lines 2\n/);
+    for (const [category, support] of [
+        ['python', 'Python: call arrows are checked syntactically'],
+        ['go', 'Go: symbol anchors are name-only; call arrows are not checked'],
+        ['ruby', 'Ruby: symbol anchors are name-only; call arrows are not checked'],
+        ['java', 'Java: symbol and call facts are not collected'],
+        ['sql', 'SQL: symbol and call facts are not collected'],
+    ]) {
+        assert.match(text, new RegExp(`  ${category} \\(`));
+        assert.equal(text.split(support).length - 1, 1);
+    }
     assert.match(text, /no TypeScript or JavaScript at head: lanes are authored lanes/);
     assert.equal(text.includes('no entry point found'), false);
+});
+
+test('facts only hints at nested tsconfigs for changed TypeScript files outside the root project', () => {
+    const makeData = (include) => {
+        const before = {
+            'tsconfig.json': JSON.stringify({ include }),
+            'src/main.ts': 'export const root = 1;\n',
+            'packages/app/tsconfig.json': '{}',
+            'packages/app/src/app.ts': 'export const app = "before";\n',
+        };
+        const after = { ...before, 'packages/app/src/app.ts': 'export const app = "after";\n' };
+        return buildViews(snapshotFromText(before, 'Before'), snapshotFromText(after, 'After'), {});
+    };
+    const outside = renderFactsText(reportFacts(makeData(['src/**/*'])));
+    const inside = renderFactsText(reportFacts(makeData(['**/*.ts'])));
+
+    assert.match(
+        outside,
+        /outside root tsconfig\.json project selection; relevant nested tsconfig\(s\): packages\/app\/tsconfig\.json/,
+    );
+    assert.doesNotMatch(inside, /relevant nested tsconfig/);
 });
 
 test('Python, Go and Java file diffs get highlight.js keyword tokens', async () => {

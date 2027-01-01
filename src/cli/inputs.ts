@@ -11,6 +11,7 @@ import type { LinksSource } from '../diagram/model';
 import type { ReviewBundleInputs } from '../review/assemble';
 import type { RuntimeAttachInputs } from '../runtime/join';
 
+// @topic external-input-connectors
 export interface LoadBundleInputsOptions {
     inputsPath?: string;
     inputsBasePath?: string;
@@ -23,6 +24,7 @@ export interface LoadBundleInputsOptions {
     headRevision?: string;
 }
 
+// @topic external-input-connectors
 export interface LoadedCliBundleInputs {
     links: LinksSource[];
     runtime?: RuntimeAttachInputs;
@@ -35,6 +37,7 @@ function loadAndCheck(manifestPath: string, context: CaptureContext): LoadedInpu
     return loaded;
 }
 
+// @topic external-input-connectors
 /** Emits one stderr warning per accepted `git-history` entry in a loaded manifest bundle. */
 export function warnAcceptedHistories(loaded: LoadedInputsBundle | undefined): void {
     for (const result of loaded?.results ?? []) {
@@ -66,6 +69,7 @@ function sideValue<F>(
     return base || head ? { ...(base ? { base } : {}), ...(head ? { head } : {}) } : undefined;
 }
 
+// @topic external-input-connectors
 /** Loads `--inputs` (head) and `--inputs-base` (base) manifests for `archlens-review` and `archlens-report`. */
 export function loadCliBundleInputs(opts: LoadBundleInputsOptions): LoadedCliBundleInputs {
     if (opts.requireInputsForBase && opts.inputsBasePath && !opts.inputsPath) {

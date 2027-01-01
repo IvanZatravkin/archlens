@@ -1,10 +1,12 @@
+// @feature local-source-review
+
 import {
     buildConnectorResult,
     buildContentCheck,
     byteSizeOfRaw,
     capturedLineCountFor,
     capturedPathSet,
-    checkRevision,
+    compareRevisions,
     DEFAULT_MAX_INPUT_BYTES,
     makeFailedConnectorResult,
     normalizeSlash,
@@ -27,6 +29,7 @@ import type { V8ScriptCoverage } from './runtime';
 
 export type { TestCaseFact, TestFramework, TestResultsFacts, TestStatus, TestSuiteFact };
 
+// @topic external-input-connectors
 export interface TestResultsRawInput {
     raw: string | Buffer;
     sourcePath?: string;
@@ -407,6 +410,7 @@ function checkTestResultsContent(
     });
 }
 
+// @topic external-input-connectors
 export function parseTestResults(
     input: TestResultsRawInput | string | Buffer,
     context?: CaptureContext,
@@ -525,9 +529,14 @@ export function parseTestResults(
         });
     }
 
-    const actualRevision = normalized.revision ?? (typeof obj.revision === 'string' ? obj.revision : undefined);
+    const docRevision = typeof obj.revision === 'string' ? obj.revision : undefined;
     const checks: ConnectorChecks = {
-        revision: checkRevision(context?.headRevision, actualRevision, context?.revisionSide),
+        revision: compareRevisions({
+            expectedRevision: context?.headRevision,
+            declaredRevision: normalized.revision,
+            embeddedRevision: docRevision,
+            expectedSide: context?.revisionSide,
+        }),
         content: checkTestResultsContent(extracted.suites, testToFiles, context),
         presence: 'present',
         schema: 'accepted',

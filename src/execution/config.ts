@@ -1,3 +1,5 @@
+// @feature decision-and-execution-analysis
+
 import { assertPath } from '../core/util';
 import type { ExecutionConfig } from './model';
 const kinds = ['browser-main', 'node-main', 'dedicated-worker', 'shared-worker', 'node-worker', 'unknown'];
@@ -12,6 +14,7 @@ function string(v: unknown, where: string) {
     if (typeof v !== 'string' || !v.trim() || v.length > 500)
         throw new Error(`${where} must be a nonempty string (at most 500 characters)`);
 }
+// @topic schema-validation
 export function validateExecutionConfig(value: unknown): ExecutionConfig {
     const v = object(value, 'execution');
     keys(v, ['entries', 'discoverHtml', 'callbacks', 'callbackPresets', 'maxContexts', 'maxPasses'], 'execution');

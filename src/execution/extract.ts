@@ -1,13 +1,22 @@
+// @feature decision-and-execution-analysis
+
 /**
  * Bounded, monotone source analysis. Does not execute, import or fetch target code.
  * Procedures, module initialization and callbacks are deliberately separate.
  * Points-to sets are context-qualified; effects are possible source paths, not traces.
  */
-import type { CompilerNode, QueryContext } from 'arch-engine/querying';
+import { requireQuerySession } from 'arch-engine/querying';
+import type { NativeCompilerNode as CompilerNode, QueryContext } from '../core/engine-contract';
 import type { Location, Snapshot } from '../core/model';
 import { hash } from '../core/util';
-import { createCompilerIndex, defaultIdOf, executionKey, type ExecutionIdOf } from './compiler-index';
-import { createExecutionEvaluators, type BoundEvaluatorRuntime } from './evaluate-expression';
+import {
+    createCompilerIndex,
+    defaultIdOf,
+    executionKey,
+    type ExecutionCompiler,
+    type ExecutionIdOf,
+} from './compiler-index';
+import { createExecutionEvaluators, unwrapExpression, type BoundEvaluatorRuntime } from './evaluate-expression';
 import { htmlModuleScripts } from './html';
 import { clonePayload, deliverMessages, type DeliveryState } from './message-delivery';
 import { MessageState } from './message-state';
@@ -28,22 +37,21 @@ import { walkStatement, type StatementWalker } from './walk-statements';
 
 export type { ExecutionIdOf } from './compiler-index';
 
+// @topic points-to-execution
 export function extractExecution(
     context: QueryContext,
     snapshot: Pick<Snapshot, 'files'>,
     idOf: ExecutionIdOf = defaultIdOf,
     opts: ExecutionConfig = {},
+    compilerOverride?: ExecutionCompiler,
 ): ExecutionSnapshot {
     const collection = context.typescript;
-    if (!context.project || !collection) {
+    if (!collection || !context.session || collection.session !== context.session) {
         throw new Error('Execution collection requires the TypeScript provider context.');
     }
-    const compiler = collection.compiler;
-    if (!compiler) {
-        throw new Error('Execution collection requires the Engine compiler API.');
-    }
-    const checker = context.project.getTypeChecker().compilerObject;
-    const index = createCompilerIndex(collection, checker, idOf);
+    const session = requireQuerySession(context);
+    const compiler = compilerOverride ?? session.ast;
+    const index = createCompilerIndex(collection, session, idOf, compiler);
 
     const contexts = new Map<string, ExecutionContext>();
     const reaches = new Map<string, Reachability>();
@@ -300,6 +308,7 @@ export function extractExecution(
     const runtime: BoundEvaluatorRuntime = {
         declarationAt: (node) => index.collection.declarationAt(node),
         relative: (fileName) => index.collection.relative(fileName),
+        symbolSite: index.symbolSite,
         values: valueState,
         contexts,
         procedures: index.procedures,
@@ -361,7 +370,7 @@ export function extractExecution(
         moduleTarget: (specifier) => (compiler.isExpression(specifier) ? index.moduleTarget(specifier) : undefined),
     };
 
-    const evaluators = createExecutionEvaluators(compiler, checker, idOf, runtime);
+    const evaluators = createExecutionEvaluators(compiler, session, idOf, runtime);
 
     const statementWalker: StatementWalker = {
         values: valueState,
@@ -483,11 +492,161 @@ export function extractExecution(
             );
         }
 
+        const primedProcedures = new Set<string>();
+        const visitBindingNodes = (name: CompilerNode, out: Set<CompilerNode>): void => {
+            if (compiler.isIdentifier(name)) out.add(name);
+            else if (compiler.isObjectBindingPattern(name) || compiler.isArrayBindingPattern(name)) {
+                for (const el of name.elements)
+                    if (compiler.isBindingElement(el) && el.name) visitBindingNodes(el.name, out);
+            }
+        };
+        const primeProcedures = (procedureIds: readonly string[]): void => {
+            const symNodes = new Set<CompilerNode>();
+            const shortNodes = new Set<CompilerNode>();
+            const callNodes = new Set<CompilerNode>();
+            const importSpecs: CompilerNode[] = [];
+            const seen = new Set<CompilerNode>();
+            const visitExpr = (raw: CompilerNode | undefined): void => {
+                if (!raw || seen.has(raw)) return;
+                seen.add(raw);
+                const n = unwrapExpression(compiler, raw);
+                seen.add(n);
+                if (compiler.isArrowFunction(n) || compiler.isFunctionExpression(n)) {
+                    if (!index.procedureAt.has(n)) symNodes.add(n);
+                } else if (compiler.isIdentifier(n)) symNodes.add(n);
+                else if (compiler.isPropertyAccessExpression(n)) {
+                    visitExpr(n.expression);
+                    symNodes.add(n.name);
+                    symNodes.add(n);
+                } else if (compiler.isElementAccessExpression(n)) {
+                    visitExpr(n.expression);
+                    visitExpr(n.argumentExpression);
+                    symNodes.add(n);
+                } else if (compiler.isObjectLiteralExpression(n)) {
+                    for (const p of n.properties) {
+                        if (compiler.isPropertyAssignment(p)) visitExpr(p.initializer);
+                        else if (compiler.isShorthandPropertyAssignment(p)) {
+                            shortNodes.add(p);
+                            if (compiler.isIdentifier(p.name)) symNodes.add(p.name);
+                        } else if (compiler.isSpreadAssignment(p)) visitExpr(p.expression);
+                    }
+                } else if (compiler.isCallExpression(n) || compiler.isNewExpression(n)) {
+                    callNodes.add(n);
+                    const spec =
+                        compiler.isCallExpression(n) &&
+                        unwrapExpression(compiler, n.expression).kind === compiler.SyntaxKind.ImportKeyword
+                            ? n.arguments[0]
+                            : undefined;
+                    if (spec && compiler.isStringLiteralLikeNode(spec)) importSpecs.push(spec);
+                    visitExpr(n.expression);
+                    for (const arg of n.arguments ?? []) visitExpr(arg);
+                } else if (compiler.isJsxOpeningElement(n) || compiler.isJsxSelfClosingElement(n)) {
+                    for (const p of n.attributes.properties) {
+                        if (compiler.isJsxSpreadAttribute(p)) visitExpr(p.expression);
+                        else if (compiler.isJsxAttribute(p) && p.initializer) visitExpr(p.initializer);
+                    }
+                    if (!(compiler.isIdentifier(n.tagName) && /^[a-z]/.test(n.tagName.text))) symNodes.add(n.tagName);
+                } else {
+                    n.forEachChild((c) => {
+                        if (
+                            compiler.isExpression(c) ||
+                            compiler.isJsxOpeningElement(c) ||
+                            compiler.isJsxSelfClosingElement(c)
+                        )
+                            visitExpr(c);
+                    });
+                }
+            };
+            const visitStmt = (n: CompilerNode): void => {
+                if (compiler.isFunctionLike(n)) return;
+                if (compiler.isClassLikeDeclaration(n)) {
+                    for (const m of n.members) {
+                        if (
+                            compiler.isPropertyDeclaration(m) &&
+                            m.initializer &&
+                            m.modifiers?.some((mod) => mod.kind === compiler.SyntaxKind.StaticKeyword)
+                        )
+                            visitExpr(m.initializer);
+                        else if (compiler.isClassStaticBlockDeclaration(m)) visitStmt(m.body);
+                    }
+                } else if (compiler.isVariableDeclaration(n)) {
+                    visitBindingNodes(n.name, symNodes);
+                    visitExpr(n.initializer);
+                } else if (compiler.isReturnStatement(n) || compiler.isThrowStatement(n)) visitExpr(n.expression);
+                else if (compiler.isIfStatement(n)) {
+                    visitExpr(n.expression);
+                    const cond = unwrapExpression(compiler, n.expression);
+                    if (cond.kind !== compiler.SyntaxKind.FalseKeyword) visitStmt(n.thenStatement);
+                    if (cond.kind !== compiler.SyntaxKind.TrueKeyword && n.elseStatement) visitStmt(n.elseStatement);
+                } else if (compiler.isExpression(n)) visitExpr(n);
+                else n.forEachChild(visitStmt);
+            };
+            for (const procId of procedureIds) {
+                const proc = index.procedureEntries.get(procId);
+                if (!proc) continue;
+                if (proc.classNode) {
+                    for (const m of proc.classNode.members)
+                        if (
+                            compiler.isPropertyDeclaration(m) &&
+                            m.initializer &&
+                            !m.modifiers?.some((mod) => mod.kind === compiler.SyntaxKind.StaticKeyword)
+                        )
+                            visitExpr(m.initializer);
+                } else {
+                    for (const p of proc.fn?.parameters ?? []) {
+                        visitBindingNodes(p.name, symNodes);
+                        visitExpr(p.initializer);
+                    }
+                    if (proc.fn && compiler.isExpression(proc.body)) visitExpr(proc.body);
+                    else visitStmt(proc.body);
+                }
+            }
+            const rawSyms = symNodes.size ? session.symbols([...symNodes]) : [];
+            const shortSyms = shortNodes.size ? session.shorthands([...shortNodes]) : [];
+            const calleeParamNodes = new Set<CompilerNode>();
+            if (callNodes.size) {
+                const sigs = session.resolvedSignatures([...callNodes]).filter((s): s is NonNullable<typeof s> => !!s);
+                if (sigs.length) {
+                    for (const decl of session.signatureDeclarations(sigs)) {
+                        const pid = decl ? index.procedureAt.get(decl) : undefined;
+                        const callee = pid ? index.procedureEntries.get(pid) : undefined;
+                        if (callee)
+                            for (const p of callee.fn?.parameters ?? []) visitBindingNodes(p.name, calleeParamNodes);
+                    }
+                }
+            }
+            if (calleeParamNodes.size) session.symbols([...calleeParamNodes]);
+            const collected = new Set<NonNullable<(typeof rawSyms)[number]>>();
+            for (const s of rawSyms) if (s) collected.add(s);
+            for (const s of shortSyms) if (s) collected.add(s);
+            if (importSpecs.length) {
+                const targets = importSpecs
+                    .map((s) => (compiler.isExpression(s) ? index.moduleTarget(s) : undefined))
+                    .filter((t): t is NonNullable<typeof t> => !!t);
+                const mods = targets.length
+                    ? session.moduleSymbols(targets).filter((m): m is NonNullable<typeof m> => !!m)
+                    : [];
+                if (mods.length) for (const g of session.exportsOfModules(mods)) for (const e of g) collected.add(e);
+            }
+            if (collected.size) {
+                for (const a of session.aliases([...collected])) if (a) collected.add(a);
+                const all = [...collected];
+                session.symbolDeclarations(all);
+                session.valueDeclarations(all);
+            }
+        };
         let passes = 0;
         let converged = false;
         for (; passes < maxPasses; passes++) {
             changed = false;
             round = passes;
+            const unprimed = [...new Set([...invokes.values()].map((inv) => inv.procedure))].filter(
+                (id) => !primedProcedures.has(id),
+            );
+            if (unprimed.length) {
+                for (const id of unprimed) primedProcedures.add(id);
+                primeProcedures(unprimed);
+            }
             for (const inv of [...invokes.values()]) {
                 active = inv;
                 const proc = index.procedureEntries.get(inv.procedure);

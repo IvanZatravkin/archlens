@@ -1,7 +1,14 @@
+// @feature local-source-review
+
 import type { Artifact, ReviewViewsData } from './model';
 
 const configuration = /(?:^|\/)(?:[^/]+\.config\.[^/]+|\.[^/]*rc(?:\.[^/]+)?|[^/]+\.(?:ya?ml|toml|ini))$/i;
+// Single list for notice exemption and the config panel; never matches config-named source files (e.g. src/config.rs).
+export const CONFIG_MANIFEST =
+    /\.(?:json|jsonc|ya?ml|toml|lock|ini|cfg|conf|env|properties)$|(?:^|\/)(?:go\.mod|Cargo\.lock|requirements(?:-[^/]+)?\.txt|CMakeLists\.txt|\.(?:env(?:\.[^/]+)?|editorconfig|[^/]*rc(?:\.[^/]+)?))$/i;
+export const ENV_FILE = /(?:^|\/)\.env(?:rc|\.[^/]+)?$|\.env$/i;
 
+// @topic source-classification
 export function configurationPath(path: string): boolean {
     return configuration.test(path);
 }

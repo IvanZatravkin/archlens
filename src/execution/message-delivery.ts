@@ -1,3 +1,5 @@
+// @feature decision-and-execution-analysis
+
 import type { MessageEvent } from './message-state';
 import { MessageState, type Listener, type Send } from './message-state';
 import type { ExecutionGap } from './model';
@@ -6,6 +8,7 @@ import type { Value, ValueKind, ValueState } from './value-state';
 const DEFAULT_MAX_CLONE_DEPTH = 32;
 const NONTRANSFERABLE_DIRECT_KINDS = new Set<ValueKind>(['shared-buffer', 'function', 'worker', 'channel', 'promise']);
 
+// @topic points-to-execution
 export interface DeliveryState {
     messages: MessageState;
     values: ValueState;
@@ -91,6 +94,7 @@ function validateSend(state: DeliveryState, send: Send, event: MessageEvent): vo
     }
 }
 
+// @topic points-to-execution
 export function clonePayload(
     state: DeliveryState,
     input: Set<string>,
@@ -148,6 +152,7 @@ export function clonePayload(
     return output;
 }
 
+// @topic points-to-execution
 /** Connect only sends and listeners whose captured endpoint provenance identifies peers. */
 export function deliverMessages(state: DeliveryState): void {
     const { messages, values, events, receive, key } = state;

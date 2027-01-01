@@ -1,0 +1,15 @@
+[package]
+name = "archlens-lang-yaml"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+archlens-engine.workspace = true
+archlens-types.workspace = true
+archlens-yaml.workspace = true
+ryu-js.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

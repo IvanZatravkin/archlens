@@ -5,13 +5,15 @@ description: Coordinate multi-agent diffusion-swarm write passes with path-disjo
 
 # Diffusion swarm workflow
 
-Use a diffusion swarm when an approved design splits cleanly into path-disjoint write lanes. Writers produce code concurrently without touching git or running builds; one steward per repository integrates, pushes, and runs a single verification check per pass; cross-family evaluators audit the integrated head; failures roll into the next bounded repair pass until the build converges.
+Plan related features in one swarm so the coordinator can design their interfaces together. For the next swarm, try the platform's dedicated swarm workflow for cross-model review and lower-cost writing. Report setup problems to the platform team. This is a trial (26 Dec 2026).
+
+Split the approved design into disjoint write lanes. Writers work concurrently without Git or builds. One steward per repository integrates and pushes the batch, then runs the fast checks once on that head. Cross-family evaluators inspect the integrated result. Collect failures for a single repair pass. Reserve expensive suites for release testing on staging.
 
 ## 1. Roles
 
 - **Coordinator:** Owns the shared design, interface contracts, and packet slicing. Ensures `owned_paths` across every active packet in a pass are strictly disjoint, sets observable contracts and specimens, enforces seat pacing, and routes verification failures into the next pass manifest. Never edits code inside a write wave or bypasses cross-family review.
 - **Parallel writers:** Edit only their packet's `owned_paths` inside an assigned worktree or lane directory. Run at most one cheap own-shell check scoped to `owned_paths` (syntax parse, formatter/linter where executable, JSON/YAML/conflict-marker check; never run `oxfmt` on Markdown, license, patch, or Python files). Perform **zero** `git` commands, **zero** builds, **zero** queued or full test suites, and **zero** edits to shared barrels, lockfiles, or generated outputs. Emit a valid JSON receipt and conclude with literal `then submit`.
-- **Single steward per repository:** Sole owner of `git` operations, dependency manifests, lockfiles, shared barrel files, and generated outputs (`dist/`, bundled artifacts, third-party notices). Integrates accepted packet writes cleanly, commits and **pushes** to the remote branch **before** starting **one** verification check per pass on that exact pushed SHA, and turns every reported failure into the next pass's repair packets.
+- **Single steward per repository:** Sole owner of `git` operations, dependency manifests, lockfiles, shared barrel files, and generated outputs (`dist/`, bundled artifacts, third-party notices). Integrates accepted packet writes cleanly, commits and **pushes** to the remote branch **before** starting **one** fast check per integrated batch on that exact pushed SHA, and turns every reported failure into the next pass's repair packets.
 - **Cross-family evaluators:** Read-only auditors launched from a **different model family** than the writers whose packets they inspect. Verify changed interfaces, source-boundary/fail-closed invariants, and test or oracle disclosures against the integrated head rather than trusting writer self-checks.
 
 ## 2. Packet template

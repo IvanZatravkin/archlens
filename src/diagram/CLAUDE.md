@@ -11,7 +11,7 @@ Parses authored Mermaid diagrams and `.links.yaml` sidecars, then resolves box a
 ## Entry points
 - `resolveDiagrams` in `resolve.ts`: called by `src/review/build.ts`.
 - `readLinks` in `links.ts`: called by `src/connectors/authored-diagrams.ts`.
-- `compactText` in `encode.ts`: called by `src/cli/diagram.ts`.
+- `compactText` in `encode.ts`: called by `src/cli/diagram-ts.ts`.
 - `validateDiagramConfig` in `config.ts`: called by `src/core/config.ts`.
 - `model.ts` types: imported by `src/cli/`, `src/connectors/`, `src/core/`, `src/report/`, `src/review/`.
 

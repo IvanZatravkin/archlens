@@ -1,7 +1,10 @@
+// @feature rust-and-wgsl-analysis
+
 /** Cargo crate dependencies as workspace relationships between manifest file boxes. */
 import type { Edge, EdgeDelta, Location } from '../core/model';
 import { rustEdgeKey, type DependencyKind, type RustAnchor, type RustEdge, type RustGraphData } from '../rust/model';
 
+// @topic rust-cargo-analysis
 export interface RustEdgeMeta {
     from: string;
     to: string;
@@ -15,6 +18,7 @@ export interface RustEdgeMeta {
 
 export const rustEdgeId = (key: string) => 'rust-crate:' + key;
 
+// @topic rust-cargo-analysis
 export function rustWorkspaceEdges(
     rust: RustGraphData,
     fileId: (path: string) => string | undefined,

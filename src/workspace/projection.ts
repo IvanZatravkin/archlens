@@ -1,37 +1,21 @@
+// @feature workspace-review-viewer
+
 /** A visible cut partitions the evidence. Expanded ancestors are frames, not extra calls. */
 import { edgeBundleId, ROOT, remainderId, scopeId, WorkspaceIndex } from './index';
 import type { ProjectedNode, RelationshipBundle, WorkspaceProjection, WorkspaceState } from './model';
 import type { EdgeDelta } from '../core/model';
 import { familyOf } from './model';
 
-/** `reveal` picks the family whose endpoints must all be visible; it defaults to the family being filtered. */
-export function projectWorkspace(
+function projectChildren(
     index: WorkspaceIndex,
     state: WorkspaceState,
-    budget = 96,
-    reveal: WorkspaceState['filter']['family'] = state.filter.family,
-): WorkspaceProjection {
-    const expanded = new Set([...state.expanded, ROOT]);
-    const nodes: ProjectedNode[] = [],
-        representatives = new Map<string, string>(),
-        leaves: string[] = [];
-    const required = new Set<string>(state.pins);
-    if (state.selected?.kind === 'node') required.add(state.selected.id);
-    // Crate links join manifests spread over many folders; the seven-member limit would fold most of them away.
-    // The reveal depends on the family alone so filtered and unfiltered projections share one layout.
-    if (reveal === 'crates')
-        for (const e of index.edges.values())
-            if (familyOf(e.kind) === 'crates')
-                for (const manifest of [e.source, e.target]) {
-                    // A root package's manifest has no crate folder to stand for it, so the file itself must stay visible.
-                    required.add(manifest);
-                    const crate = index.nodes.get(manifest)?.parent;
-                    if (!crate) continue;
-                    required.add(crate);
-                    for (const a of index.ancestors.get(crate) ?? []) expanded.add(a);
-                }
-    // Preserve all currently expanded paths and explicitly selected/pinned endpoints.
-    for (const id of [...required, ...expanded]) for (const a of index.ancestors.get(id) ?? []) required.add(a);
+    budget: number,
+    expanded: ReadonlySet<string>,
+    required: ReadonlySet<string>,
+    nodes: ProjectedNode[],
+    representatives: Map<string, string>,
+    leaves: string[],
+): string[] {
     const assign = (id: string, rep: string) => {
         representatives.set(id, rep);
         for (const c of index.nodes.get(id)?.children ?? []) assign(c, rep);
@@ -137,7 +121,38 @@ export function projectWorkspace(
         }
         return out;
     };
-    const roots = makeChildren(ROOT);
+    return makeChildren(ROOT);
+}
+
+/** `reveal` picks the family whose endpoints must all be visible; it defaults to the family being filtered. */
+export function projectWorkspace(
+    index: WorkspaceIndex,
+    state: WorkspaceState,
+    budget = 96,
+    reveal: WorkspaceState['filter']['family'] = state.filter.family,
+): WorkspaceProjection {
+    const expanded = new Set([...state.expanded, ROOT]);
+    const nodes: ProjectedNode[] = [],
+        representatives = new Map<string, string>(),
+        leaves: string[] = [];
+    const required = new Set<string>(state.pins);
+    if (state.selected?.kind === 'node') required.add(state.selected.id);
+    // Crate links join manifests spread over many folders; the seven-member limit would fold most of them away.
+    // The reveal depends on the family alone so filtered and unfiltered projections share one layout.
+    if (reveal === 'crates')
+        for (const e of index.edges.values())
+            if (familyOf(e.kind) === 'crates')
+                for (const manifest of [e.source, e.target]) {
+                    // A root package's manifest has no crate folder to stand for it, so the file itself must stay visible.
+                    required.add(manifest);
+                    const crate = index.nodes.get(manifest)?.parent;
+                    if (!crate) continue;
+                    required.add(crate);
+                    for (const a of index.ancestors.get(crate) ?? []) expanded.add(a);
+                }
+    // Preserve all currently expanded paths and explicitly selected/pinned endpoints.
+    for (const id of [...required, ...expanded]) for (const a of index.ancestors.get(id) ?? []) required.add(a);
+    const roots = projectChildren(index, state, budget, expanded, required, nodes, representatives, leaves);
     const allGroups = new Map<string, { source: string; target: string; items: EdgeDelta[] }>();
     const unknownEndpoints: string[] = [];
     let eligibleRelations = 0,
@@ -228,6 +243,7 @@ export function revealEntity(index: WorkspaceIndex, state: WorkspaceState, id: s
     return { ...state, expanded: [...expanded], limits, selected: { kind: 'node', id } };
 }
 
+// @topic elk-graph-layout
 /** ELK operates only on a bounded visible projection, never on every source declaration. */
 export function workspaceElkInput(p: WorkspaceProjection): object {
     const byId = new Map(p.nodes.map((n) => [n.id, n]));

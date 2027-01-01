@@ -18,7 +18,7 @@ const {
     validateInputsManifest,
     validateRuntimeManifest,
 } = require('../dist/connectors/validate');
-const { loadInputsFromManifest, loadRuntimeFromManifestFile, readFileCapped } = require('../dist/connectors/host');
+const { loadInputsFromManifest, readFileCapped, readManifestDependencyHashes } = require('../dist/connectors/host');
 const { parseRuntimeInputs, parseSourceMapText, resolveSourceMapLocation } = require('../dist/connectors/runtime');
 const { parseIstanbulCoverage } = require('../dist/connectors/istanbul-coverage');
 const { readGitHistoryConnector } = require('../dist/connectors/git-history');
@@ -204,10 +204,10 @@ test('runtime connector parses runtime.json, decodes VLQ source maps, checks emb
     assert.equal(resolveSourceMapLocation(unmappedGapMap, 0, 5), undefined);
 
     // Content mismatch when captured file differs from embedded source.
-    const mismatchRes = loadRuntimeFromManifestFile(path.join(dir, 'runtime.json'), {
+    const mismatchRes = loadInputsFromManifest(path.join(dir, 'runtime.json'), {
         headRevision: 'abc1234def5678',
         capturedFiles: { 'src/tick.ts': 'export function tick() { return 99; }\n' },
-    });
+    }).runtime;
     assert.equal(mismatchRes.checks.content.status, 'mismatch');
     assert.deepEqual(mismatchRes.checks.content.mismatchedFiles, ['src/tick.ts']);
     assert.match(mismatchRes.statusLines[1], /0 of 1 mapped files match captured blobs \(1 mismatched, 0 missing/);
@@ -217,23 +217,57 @@ test('runtime connector parses runtime.json, decodes VLQ source maps, checks emb
     assert.equal(capCheck.ok, false);
     assert.equal(capCheck.reason, 'too-large');
 
-    const tooLargeResult = loadRuntimeFromManifestFile(path.join(dir, 'runtime.json'), {
+    // Outer manifest over cap throws; cpuprofile over cap returns a failed runtime result.
+    assert.throws(
+        () => loadInputsFromManifest(path.join(dir, 'runtime.json'), { ...ctx, maxFileBytes: 10 }),
+        /exceeds 10 byte cap/,
+    );
+    const tinyRtPath = path.join(dir, 'tiny-runtime.json');
+    const cpuCap = Buffer.byteLength(cpuProfile, 'utf8') - 1;
+    fs.writeFileSync(
+        tinyRtPath,
+        JSON.stringify({ schemaVersion: 1, revision: 'abc1234', cpuProfilePath: 'profile.cpuprofile', bundles: [] }),
+    );
+    const tooLargeResult = loadInputsFromManifest(tinyRtPath, {
         ...ctx,
-        maxFileBytes: 10,
-    });
+        maxFileBytes: cpuCap,
+    }).runtime;
     assert.equal(tooLargeResult.facts, null);
     assert.equal(tooLargeResult.checks.schema, 'too-large');
     assert.match(tooLargeResult.statusLines[2], /too-large/);
 
+    // Missing and malformed manifests throw through the live manifest entry point.
+    assert.throws(() => loadInputsFromManifest(path.join(dir, 'missing-runtime.json'), ctx), /Could not read manifest/);
+    const malformedRtPath = path.join(dir, 'malformed-runtime.json');
+    fs.writeFileSync(malformedRtPath, JSON.stringify({ schemaVersion: 1, cpuProfilePath: 'p.cpuprofile' }));
+    assert.throws(() => loadInputsFromManifest(malformedRtPath, ctx), /bundles must be an array/);
+
+    // Bad cpuprofile checksum returns a failed runtime result with unknown-format schema.
+    const badShaRtPath = path.join(dir, 'bad-sha-runtime.json');
+    fs.writeFileSync(
+        badShaRtPath,
+        JSON.stringify({
+            schemaVersion: 1,
+            revision: 'abc1234',
+            cpuProfilePath: 'profile.cpuprofile',
+            cpuProfileSha256: '0'.repeat(64),
+            bundles: [],
+        }),
+    );
+    const badShaResult = loadInputsFromManifest(badShaRtPath, ctx).runtime;
+    assert.equal(badShaResult.facts, null);
+    assert.equal(badShaResult.checks.schema, 'unknown-format');
+    assert.match(badShaResult.checks.inputs[0].detail, /SHA-256 mismatch/);
+
     // Revision mismatch stops unless allowRevisionMismatch is set.
     assert.throws(
-        () => loadRuntimeFromManifestFile(path.join(dir, 'runtime.json'), { headRevision: 'deadbeef0000' }),
+        () => loadInputsFromManifest(path.join(dir, 'runtime.json'), { headRevision: 'deadbeef0000' }),
         /revision mismatch/i,
     );
-    const allowedMismatch = loadRuntimeFromManifestFile(path.join(dir, 'runtime.json'), {
+    const allowedMismatch = loadInputsFromManifest(path.join(dir, 'runtime.json'), {
         headRevision: 'deadbeef0000',
         allowRevisionMismatch: true,
-    });
+    }).runtime;
     assert.equal(allowedMismatch.checks.revision.status, 'mismatch');
     assert.match(allowedMismatch.statusLines[0], /^Revision: mismatch/);
 });
@@ -1214,4 +1248,379 @@ test('gpu-frame connector validates passCounts, unmeasured flags, anchor bounds,
     assert.equal(allowed.gpuFrame.length, 1);
     assert.equal(allowed.gpuFrame[0].checks.revision.status, 'mismatch');
     assert.match(allowed.gpuFrame[0].statusLines[0], /^Revision: mismatch/);
+});
+
+test('nested runtime compares declared and embedded revisions, inherits metadata, and exposes manifest dir', (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-nested-rt-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const subDir = path.join(dir, 'run');
+    fs.mkdirSync(subDir, { recursive: true });
+
+    const cpu = JSON.stringify({ nodes: [], samples: [], startTime: 0, endTime: 10 });
+    fs.writeFileSync(path.join(subDir, 'p.cpuprofile'), cpu);
+    const cov = JSON.stringify({ result: [] });
+    fs.writeFileSync(path.join(subDir, 'c.json'), cov);
+
+    const writeNested = (rtDoc, entryRev, manifestRev, extra = {}) => {
+        const rtText = JSON.stringify(rtDoc);
+        fs.writeFileSync(path.join(subDir, 'profile.manifest'), rtText);
+        const manifestPath = path.join(dir, 'inputs.json');
+        fs.writeFileSync(
+            manifestPath,
+            JSON.stringify({
+                schemaVersion: 1,
+                ...(manifestRev ? { revision: manifestRev } : {}),
+                ...extra.root,
+                inputs: [
+                    {
+                        kind: 'runtime',
+                        path: 'run/profile.manifest',
+                        sha256: sha256(rtText),
+                        ...(entryRev ? { revision: entryRev } : {}),
+                        ...extra.entry,
+                    },
+                ],
+            }),
+        );
+        return manifestPath;
+    };
+
+    const current = 'aaaa11112222';
+    const stale = 'bbbb33334444';
+
+    // Current outer manifest cannot mask stale embedded runtime.json revision.
+    const staleInner = writeNested(
+        { schemaVersion: 1, revision: stale, cpuProfilePath: 'p.cpuprofile', bundles: [] },
+        undefined,
+        current,
+    );
+    assert.throws(
+        () => loadInputsFromManifest(staleInner, { headRevision: current }),
+        /embedded revision bbbb33334444 conflicts with declared revision aaaa11112222/,
+    );
+    const allowedInner = loadInputsFromManifest(staleInner, {
+        headRevision: current,
+        allowRevisionMismatch: true,
+    });
+    assert.equal(allowedInner.runtimeManifestDir, subDir);
+    assert.equal(allowedInner.runtime.checks.revision.status, 'mismatch');
+    assert.match(allowedInner.runtime.checks.revision.detail, /embedded revision bbbb33334444/);
+
+    // Stale outer manifest cannot hide behind current embedded runtime.json revision.
+    const staleOuter = writeNested(
+        { schemaVersion: 1, revision: current, cpuProfilePath: 'p.cpuprofile', bundles: [] },
+        stale,
+        stale,
+    );
+    assert.throws(
+        () => loadInputsFromManifest(staleOuter, { headRevision: current }),
+        /declared revision bbbb33334444 conflicts with embedded revision aaaa11112222/,
+    );
+
+    // Conflict still surfaces when cpuprofile fails to read.
+    const missingCpu = writeNested(
+        { schemaVersion: 1, revision: stale, cpuProfilePath: 'missing.cpuprofile', bundles: [] },
+        undefined,
+        current,
+    );
+    assert.throws(
+        () => loadInputsFromManifest(missingCpu, { headRevision: current }),
+        /embedded revision bbbb33334444 conflicts with declared revision aaaa11112222/,
+    );
+
+    // Command, toolVersions, and createdAt inherit root -> entry -> embedded precedence.
+    const metaPath = writeNested(
+        {
+            schemaVersion: 1,
+            revision: current,
+            cpuProfilePath: 'p.cpuprofile',
+            bundles: [],
+            toolVersions: { node: 'embedded-node' },
+        },
+        undefined,
+        current,
+        {
+            root: {
+                command: 'node root.js',
+                toolVersions: { node: 'root-node', chrome: '130' },
+                createdAt: '2026-01-01T00:00:00Z',
+            },
+            entry: { command: 'node entry.js', toolVersions: { chrome: '131', custom: 'yes' } },
+        },
+    );
+    const metaLoaded = loadInputsFromManifest(metaPath, { headRevision: current });
+    assert.equal(metaLoaded.runtimeManifestDir, subDir);
+    assert.equal(metaLoaded.runtime.facts.manifest.command, 'node entry.js');
+    assert.deepEqual(metaLoaded.runtime.facts.manifest.toolVersions, {
+        node: 'embedded-node',
+        chrome: '131',
+        custom: 'yes',
+    });
+    assert.equal(metaLoaded.runtime.facts.manifest.createdAt, '2026-01-01T00:00:00Z');
+
+    // Flat runtime inherits outer command/toolVersions and reports outer manifest dir.
+    const flatPath = path.join(dir, 'flat-inputs.json');
+    fs.writeFileSync(
+        flatPath,
+        JSON.stringify({
+            schemaVersion: 1,
+            revision: current,
+            command: 'node flat.js',
+            toolVersions: { chrome: '129' },
+            inputs: [
+                { kind: 'cpuprofile', path: 'run/p.cpuprofile', sha256: sha256(cpu) },
+                { kind: 'v8-coverage', path: 'run/c.json', sha256: sha256(cov) },
+            ],
+        }),
+    );
+    const flatLoaded = loadInputsFromManifest(flatPath, { headRevision: current });
+    assert.equal(flatLoaded.runtimeManifestDir, dir);
+    assert.equal(flatLoaded.runtime.facts.manifest.command, 'node flat.js');
+    assert.deepEqual(flatLoaded.runtime.facts.manifest.toolVersions, { chrome: '129' });
+});
+
+test('companion inputs enforce revision checks before merging and preserve allowed warnings', (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-companion-rev-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const current = 'aaaa11112222';
+    const stale = 'bbbb33334444';
+
+    const jestRaw = JSON.stringify({
+        success: true,
+        testResults: [
+            {
+                name: 'tests/a.test.ts',
+                status: 'passed',
+                assertionResults: [{ fullName: 'ok', status: 'passed', duration: 1 }],
+            },
+        ],
+    });
+    const mapRaw = JSON.stringify({ revision: stale, perTestFiles: { 'tests/a.test.ts': ['src/a.ts'] } });
+    fs.writeFileSync(path.join(dir, 'jest.json'), jestRaw);
+    fs.writeFileSync(path.join(dir, 'map.json'), mapRaw);
+    const testManifest = path.join(dir, 'test-inputs.json');
+    fs.writeFileSync(
+        testManifest,
+        JSON.stringify({
+            schemaVersion: 1,
+            revision: current,
+            inputs: [
+                { kind: 'jest-json', path: 'jest.json', sha256: sha256(jestRaw) },
+                { kind: 'test-file-coverage', path: 'map.json', sha256: sha256(mapRaw) },
+            ],
+        }),
+    );
+    assert.throws(
+        () => loadInputsFromManifest(testManifest, { headRevision: current }),
+        /test-file-coverage: revision mismatch/,
+    );
+    const allowedTest = loadInputsFromManifest(testManifest, {
+        headRevision: current,
+        allowRevisionMismatch: true,
+    });
+    validateConnectorResult(allowedTest.testResults[0]);
+    assert.equal(allowedTest.testResults[0].checks.revision.status, 'mismatch');
+    assert.match(allowedTest.testResults[0].statusLines[0], /companion test-file-coverage \(map\.json\)/);
+
+    const cpuRaw = JSON.stringify({ nodes: [], samples: [], startTime: 0, endTime: 10 });
+    const covRaw = JSON.stringify({ result: [] });
+    fs.writeFileSync(path.join(dir, 'p.cpuprofile'), cpuRaw);
+    fs.writeFileSync(path.join(dir, 'c.json'), covRaw);
+    const flatManifest = path.join(dir, 'flat-inputs.json');
+    fs.writeFileSync(
+        flatManifest,
+        JSON.stringify({
+            schemaVersion: 1,
+            revision: current,
+            inputs: [
+                { kind: 'cpuprofile', path: 'p.cpuprofile', sha256: sha256(cpuRaw) },
+                { kind: 'v8-coverage', path: 'c.json', sha256: sha256(covRaw), revision: stale },
+            ],
+        }),
+    );
+    assert.throws(
+        () => loadInputsFromManifest(flatManifest, { headRevision: current }),
+        /runtime: revision mismatch.*bbbb33334444/,
+    );
+    const allowedFlat = loadInputsFromManifest(flatManifest, {
+        headRevision: current,
+        allowRevisionMismatch: true,
+    });
+    validateConnectorResult(allowedFlat.runtime);
+    assert.equal(allowedFlat.runtime.checks.revision.status, 'mismatch');
+    assert.match(allowedFlat.runtime.statusLines[0], /companion v8-coverage \(c\.json\)/);
+});
+
+test('readManifestDependencyHashes uses capped declared reads and follows non-.json runtime manifests by kind', (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-dep-hashes-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+    // Trap file referenced by a test-results JSON `file` field must never be read.
+    const trapPath = path.join(dir, 'trap.txt');
+    fs.writeFileSync(trapPath, 'do-not-read');
+    const jestRaw = JSON.stringify({
+        success: true,
+        testResults: [{ name: 'trap.txt', file: 'trap.txt', status: 'passed', assertionResults: [] }],
+    });
+    fs.writeFileSync(path.join(dir, 'jest.json'), jestRaw);
+
+    const cpuPath = path.join(dir, 'p.cpuprofile');
+    const cpuV1 = JSON.stringify({ nodes: [], samples: [], startTime: 0, endTime: 10 });
+    fs.writeFileSync(cpuPath, cpuV1);
+    const rtText = JSON.stringify({
+        schemaVersion: 1,
+        cpuProfilePath: 'p.cpuprofile',
+        bundles: [],
+    });
+    fs.writeFileSync(path.join(dir, 'profile.manifest'), rtText);
+
+    const manifestPath = path.join(dir, 'inputs.json');
+    fs.writeFileSync(
+        manifestPath,
+        JSON.stringify({
+            schemaVersion: 1,
+            inputs: [
+                { kind: 'jest-json', path: 'jest.json', sha256: sha256(jestRaw) },
+                { kind: 'runtime', path: 'profile.manifest', sha256: sha256(rtText) },
+            ],
+        }),
+    );
+
+    const origReadFileSync = fs.readFileSync;
+    const reads = [];
+    fs.readFileSync = function patchedRead(target, ...rest) {
+        reads.push(path.resolve(String(target)));
+        return origReadFileSync.call(this, target, ...rest);
+    };
+    try {
+        const res1 = readManifestDependencyHashes(manifestPath);
+        assert.equal(res1.ok, true);
+        assert.equal(reads.includes(trapPath), false, 'test-results JSON fields must not trigger reads');
+        const cpuHash1 = res1.dependencies.find((d) => d.kind === 'cpuprofile')?.sha256;
+        assert.equal(cpuHash1, sha256(cpuV1));
+
+        // Changing CPU bytes behind non-.json profile.manifest changes the returned hash.
+        const cpuV2 = JSON.stringify({ nodes: [], samples: [], startTime: 0, endTime: 25 });
+        fs.writeFileSync(cpuPath, cpuV2);
+        const res2 = readManifestDependencyHashes(manifestPath);
+        assert.equal(res2.ok, true);
+        const cpuHash2 = res2.dependencies.find((d) => d.kind === 'cpuprofile')?.sha256;
+        assert.equal(cpuHash2, sha256(cpuV2));
+        assert.notEqual(cpuHash1, cpuHash2);
+
+        // Oversized dependency fails with too-large without calling fs.readFileSync on it.
+        const bigCpu = JSON.stringify({ nodes: [], samples: [], startTime: 0, endTime: 999999, pad: 'x'.repeat(2048) });
+        fs.writeFileSync(cpuPath, bigCpu);
+        reads.length = 0;
+        const capped = readManifestDependencyHashes(manifestPath, 1024);
+        assert.equal(capped.ok, false);
+        assert.equal(capped.reason, 'too-large');
+        assert.equal(reads.includes(cpuPath), false, 'oversized cpuprofile must not be read');
+    } finally {
+        fs.readFileSync = origReadFileSync;
+    }
+});
+
+test('validateInputsManifest rejects competing singleton inputs and aliases in either order', () => {
+    const e = (kind, p) => ({ kind, path: p, sha256: 'a'.repeat(64) });
+    const cases = [
+        [
+            'duplicate cpuprofile',
+            [e('cpuprofile', 'a.cpuprofile'), e('cpuprofile', 'b.cpuprofile')],
+            /Duplicate runtime input/,
+        ],
+        ['duplicate v8-coverage', [e('v8-coverage', 'a.json'), e('v8-coverage', 'b.json')], /Duplicate runtime input/],
+        [
+            'runtime + runtime-manifest',
+            [e('runtime', 'a.json'), e('runtime-manifest', 'b.json')],
+            /Duplicate runtime input/,
+        ],
+        ['runtime + cpuprofile', [e('runtime', 'a.json'), e('cpuprofile', 'b.cpuprofile')], /Duplicate runtime input/],
+        ['cpuprofile + runtime', [e('cpuprofile', 'b.cpuprofile'), e('runtime', 'a.json')], /Duplicate runtime input/],
+        ['runtime + v8-coverage', [e('runtime', 'a.json'), e('v8-coverage', 'b.json')], /Duplicate runtime input/],
+        ['v8-coverage + runtime', [e('v8-coverage', 'b.json'), e('runtime', 'a.json')], /Duplicate runtime input/],
+        [
+            'istanbul-coverage + coverage',
+            [e('istanbul-coverage', 'a.json'), e('coverage', 'b.json')],
+            /Duplicate istanbul-coverage input/,
+        ],
+        [
+            'coverage + istanbul-coverage',
+            [e('coverage', 'b.json'), e('istanbul-coverage', 'a.json')],
+            /Duplicate istanbul-coverage input/,
+        ],
+        ['duplicate bundle path', [e('bundle', './app.js'), e('bundle', 'app.js')], /Duplicate runtime input/],
+    ];
+    for (const [label, inputs, re] of cases) {
+        assert.throws(() => validateInputsManifest({ schemaVersion: 1, inputs }), re, label);
+    }
+});
+
+test('loadInputsFromManifest names base side for stale coverage, diagram, git-history, and runtime inputs', (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-base-side-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const stale = 'bbbb33334444';
+    const baseRev = 'aaaa11112222';
+
+    const files = [
+        [
+            'istanbul-coverage',
+            'cov.json',
+            JSON.stringify({ revision: stale, 'src/a.ts': { path: 'src/a.ts', s: { 0: 1 } } }),
+            undefined,
+        ],
+        ['authored-diagrams', 'd.links.yaml', 'boxes: []\n', stale],
+        ['git-history', 'h.json', JSON.stringify({ schemaVersion: 1, head: stale, events: [] }), undefined],
+        [
+            'runtime',
+            'rt.json',
+            JSON.stringify({ schemaVersion: 1, revision: stale, cpuProfilePath: 'p.cpuprofile', bundles: [] }),
+            undefined,
+        ],
+    ];
+    fs.writeFileSync(
+        path.join(dir, 'p.cpuprofile'),
+        JSON.stringify({ nodes: [], samples: [], startTime: 0, endTime: 1 }),
+    );
+
+    for (const [kind, file, body, entryRevision] of files) {
+        fs.writeFileSync(path.join(dir, file), body);
+        const manifestPath = path.join(dir, `${kind}.manifest.json`);
+        fs.writeFileSync(
+            manifestPath,
+            JSON.stringify({
+                schemaVersion: 1,
+                inputs: [
+                    { kind, path: file, sha256: sha256(body), ...(entryRevision ? { revision: entryRevision } : {}) },
+                ],
+            }),
+        );
+        assert.throws(
+            () => loadInputsFromManifest(manifestPath, { headRevision: baseRev, revisionSide: 'base' }),
+            /does not match capture base revision aaaa11112222/,
+            `${kind} thrown message`,
+        );
+        const allowed = loadInputsFromManifest(manifestPath, {
+            headRevision: baseRev,
+            revisionSide: 'base',
+            allowRevisionMismatch: true,
+        });
+        assert.equal(allowed.results[0].checks.revision.expectedSide, 'base', kind);
+        assert.match(allowed.results[0].statusLines[0], /capture base aaaa11112222/, `${kind} statusLine`);
+    }
+
+    // Missing base input also names base.
+    const missingPath = path.join(dir, 'missing.manifest.json');
+    fs.writeFileSync(
+        missingPath,
+        JSON.stringify({
+            schemaVersion: 1,
+            revision: stale,
+            inputs: [{ kind: 'istanbul-coverage', path: 'absent.json', sha256: '0'.repeat(64) }],
+        }),
+    );
+    assert.throws(
+        () => loadInputsFromManifest(missingPath, { headRevision: baseRev, revisionSide: 'base' }),
+        /does not match capture base revision aaaa11112222/,
+    );
 });

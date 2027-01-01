@@ -1,3 +1,6 @@
+// @feature checked-change-reports
+
+import { isSecretEnvFile } from '../core/env-file';
 import { isSourceFile } from 'arch-engine/core';
 import { readLimits, type Engine } from 'arch-engine/engine';
 import type { ConnectorResult, GatesFacts, TestResultsFacts } from '../connectors/model';
@@ -16,8 +19,8 @@ import { checkPictureArrowChannel } from './channel-check';
 import { canonicalizeArrowEndpoints, isVerifiedProof, normalizePortId, worstProof } from './contract-proof';
 import { checkCrates } from './crates';
 import {
-    openReportEngine,
-    reportNeedsTypeScript,
+    withReportEngines,
+    type ReportEngines,
     resolveQueryAnchor,
     type ReportCheckOptions,
     type ResolvedQueryEntity,
@@ -28,8 +31,8 @@ import { checkGpuFlow } from './gpu-flow';
 import { checkReportContracts } from './port-check';
 import { maskNonCode, selectLines } from './anchor-select';
 import {
-    checkTsAssignability,
-    createTsReturnReceiptChecker,
+    checkScopedPairs,
+    scopedReturnChecker,
     type TsAssignabilityCheck,
     type TsReturnReceiptChecker,
 } from './ts-assignability';
@@ -176,18 +179,21 @@ type Kind = keyof typeof CAPTION;
 const ANCHOR_KEYS = ['at', 'file', 'lines', 'match', 'query', 'quote', 'symbol', 'within'];
 
 export type Message = SideFacts['messages'][number];
+// @topic report-claim-checking
 export interface ExtractedOutcomeItem {
     id: string;
     label: string;
     state: OutcomeSideState;
     detail?: string;
 }
+// @topic report-claim-checking
 export interface OutcomeEntry<F = unknown> {
     item: ExtractedOutcomeItem;
     res: ConnectorResult<F>;
     suiteKey: string;
     sourceLabel: string;
 }
+// @topic report-claim-checking
 export interface PairedOutcomeEntry<F = unknown> {
     id: string;
     before?: OutcomeEntry<F>;
@@ -197,12 +203,14 @@ const CONTRACT_TYPE_KINDS = new Set(['ts', 'wgsl', 'rust', 'message', 'authored'
 const STRUCTURAL_CONTRACT_MSG_RE =
     /(?:must be a mapping|is not a declared picture|requires a nonempty name|^duplicate (?:input|output) port id )/;
 
+// @topic report-claim-checking
 export interface CheckedPictureInfo {
     arrowProofs: Map<ReportElementSpec, ArrowProofModel>;
     omittedLinks: ReportOmittedLink[];
     omittedNotes: string[];
 }
 
+// @topic report-claim-checking
 /** Checker output the model builder reuses, so resolution happens once. */
 export interface CheckState {
     doc: ReportDocument;
@@ -219,20 +227,24 @@ export interface CheckState {
     uncovered: string[];
 }
 
+// @topic report-claim-checking
 export function sourcePathOf<F>(res: ConnectorResult<F>): string | undefined {
     const facts = res.facts as { sourcePath?: string } | null;
     return res.checks.inputs[0]?.path ?? facts?.sourcePath;
 }
 
+// @topic report-claim-checking
 export function suiteBasename(sourcePath: string | undefined): string {
     if (!sourcePath) return '';
     return sourcePath.replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop() ?? '';
 }
 
+// @topic report-claim-checking
 export function explicitSuiteOf<F>(res: ConnectorResult<F>): string | undefined {
     return res.checks.inputs[0]?.suite;
 }
 
+// @topic report-claim-checking
 /**
  * Explicit suite ids key a kind's sources only when both sides set them; otherwise every source keys by basename.
  * `usesExplicitSuites` and `suiteKeyOf` are shared with resolution so both sides of a pairing agree on the key.
@@ -244,6 +256,7 @@ export function usesExplicitSuites<F>(baseResults: ConnectorResult<F>[], headRes
     );
 }
 
+// @topic report-claim-checking
 export function suiteKeyOf<F>(res: ConnectorResult<F>, explicit: boolean): string {
     return explicit ? (explicitSuiteOf(res) ?? '') : suiteBasename(sourcePathOf(res));
 }
@@ -459,8 +472,18 @@ function explicitSuiteMismatch<F>(
 const rangeLabel = (r: ResolvedAnchor) =>
     `${r.file}:${r.line === r.endLine ? r.line : `${r.line}-${r.endLine}`}@${r.side}`;
 
+// @topic report-claim-checking
 export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: ReportCheckOptions): CheckState {
-    const { doc, problems: endpointProblems } = canonicalizeArrowEndpoints(rawDoc);
+    const canonical = canonicalizeArrowEndpoints(rawDoc);
+    return withReportEngines(canonical.doc, f.data, options, (engines) => checkInScope(canonical, f, options, engines));
+}
+
+function checkInScope(
+    { doc, problems: endpointProblems }: ReturnType<typeof canonicalizeArrowEndpoints>,
+    f: ReportFacts,
+    options: ReportCheckOptions | undefined,
+    { engineFor, queryFor }: ReportEngines,
+): CheckState {
     const findings: ReportFinding[] = [];
     const faultFindings = new Set<ReportFinding>();
     const pass = (what: string, message: string) => findings.push({ level: 'pass', what, message });
@@ -520,9 +543,14 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
           };
     const mismatch = Object.keys(declared).filter((k) => declared[k] !== actual[k]);
     if (mismatch.length) {
+        const declaredMismatches = mismatch.map((k) =>
+            k === 'fingerprint' && declared.fingerprint === undefined
+                ? 'missing fingerprint (copy it from line 3 of facts output)'
+                : `${k} ${declared[k]}`,
+        );
         fail(
             'report',
-            `bound to ${mismatch.map((k) => `${k} ${declared[k]}`).join(', ')} but the review is ${mismatch.map((k) => `${k} ${actual[k]}`).join(', ')}`,
+            `bound to ${declaredMismatches.join(', ')} but the review is ${mismatch.map((k) => `${k} ${actual[k]}`).join(', ')}`,
         );
         return state;
     }
@@ -560,7 +588,6 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
     keys('report', doc, 'report');
 
     const nodes = review.nodes;
-    const sameSources = review.sources.base === review.sources.head;
     const inventoryCache: Partial<Record<FlowSide, Set<string>>> = {};
     const sideInventory = (side: FlowSide): Set<string> => {
         if (inventoryCache[side] === undefined) {
@@ -572,25 +599,6 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
             inventoryCache[side] = paths;
         }
         return inventoryCache[side]!;
-    };
-    const engineCache: Partial<Record<FlowSide, Engine | null>> = {};
-    const engineFor = (side: FlowSide): Engine | undefined => {
-        const provided = options?.engines?.[side];
-        if (provided !== undefined) return provided;
-        if (engineCache[side] === undefined) {
-            const other: FlowSide = side === 'head' ? 'base' : 'head';
-            if (sameSources && engineCache[other] !== undefined) {
-                engineCache[side] = engineCache[other];
-            } else {
-                const includeTypeScript =
-                    options?.includeTypeScript ??
-                    (sameSources
-                        ? reportNeedsTypeScript(doc, f.data, 'base') || reportNeedsTypeScript(doc, f.data, 'head')
-                        : reportNeedsTypeScript(doc, f.data, side));
-                engineCache[side] = openReportEngine(f.data, side, { ...options, includeTypeScript }) ?? null;
-            }
-        }
-        return engineCache[side] ?? undefined;
     };
     const queryEntities = new WeakMap<ResolvedAnchor, ResolvedQueryEntity>();
     const resolve = (anc: ReportAnchorSpec | undefined, what: string): ResolvedAnchor | undefined => {
@@ -641,7 +649,7 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
             range = [sel.startLine, sel.endLine];
         }
         if (anc.symbol) {
-            const r = resolveSymbolNode(nodes, side, anc.symbol);
+            const r = resolveSymbolNode(nodes, side, anc.symbol, anc.file);
             if (r.ok) {
                 const s = sideNode(r.node, side)!;
                 if (file && file !== s.file) return void fail(what, `symbol is in ${s.file}, not ${file}`);
@@ -899,7 +907,7 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                     existed: resolveSymbolNode(nodes, 'base', baseFile + node.id.slice(node.id.indexOf('#'))).ok,
                 }));
         }
-        if (r.file.endsWith('.rs') && (options?.rustParser || options?.engines?.head || engineCache.head)) {
+        if (r.file.endsWith('.rs') && (options?.rustParser || options?.engines?.head)) {
             const headEng = engineFor('head');
             if (!hasCleanRustModule(headEng, r.file)) return [];
             const rsEnclosing = [
@@ -974,22 +982,6 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
         return { absent, existed, unknownReasons };
     };
 
-    const lanes = new Map((doc.lanes ?? []).map((l) => [l.id, l]));
-    for (const l of doc.lanes ?? []) {
-        const what = `lane ${l.id}`;
-        keys('lane', l, what);
-        if (l.context && !f.side.base.aliases.has(l.context) && !f.side.head.aliases.has(l.context))
-            fail(what, `context "${l.context}" is not an execution context of the review`);
-        const r = l.anchor ? resolve(l.anchor, what) : undefined;
-        state.lanes.set(l.id, r);
-        if (!l.anchor) fail(what, 'unanchored: a lane needs an anchor at the code that creates it');
-        else if (r)
-            pass(
-                what,
-                `anchored at ${rangeLabel(r)}${l.context ? `, context ${l.context}` : ', no execution context (authored lane)'}`,
-            );
-    }
-
     // a file:line quoted in free text must exist
     const captionRefs = (text: unknown, side: FlowSide, what: string) => {
         for (const m of String(text).matchAll(/([\w./-]+\.[a-z]{1,5}):(\d+)(?:-(\d+))?/g)) {
@@ -1006,8 +998,29 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
             texts.forEach((t) => captionRefs(t, side, what));
         }
     };
+    const lanes = new Map((doc.lanes ?? []).map((l) => [l.id, l]));
+    for (const l of doc.lanes ?? []) {
+        const what = `lane ${l.id}`;
+        keys('lane', l, what);
+        if (l.context && !f.side.base.aliases.has(l.context) && !f.side.head.aliases.has(l.context))
+            fail(what, `context "${l.context}" is not an execution context of the review`);
+        const r = l.anchor ? resolve(l.anchor, what) : undefined;
+        captionsOf('lane', l, r?.side ?? 'head', what);
+        state.lanes.set(l.id, r);
+        if (!l.anchor) fail(what, 'unanchored: a lane needs an anchor at the code that creates it');
+        else if (r)
+            pass(
+                what,
+                `anchored at ${rangeLabel(r)}${l.context ? `, context ${l.context}` : ', no execution context (authored lane)'}`,
+            );
+    }
+
     captionsOf('report', doc, 'head', 'report');
-    for (const t of doc.terms ?? []) keys('term', t, `term ${t.term}`);
+    for (const t of doc.terms ?? []) {
+        const tw = `term ${t.term}`;
+        keys('term', t, tw);
+        captionsOf('term', t, 'head', tw);
+    }
 
     const covered = new Set<string>();
     const picById = new Map((doc.pictures ?? []).map((p) => [p.id, p]));
@@ -1072,13 +1085,12 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
         }
     }
 
-    const tsOptions = options?.tsconfig !== undefined ? { tsconfig: options.tsconfig } : undefined;
     const checkTsPairs = (side: FlowSide, checks: readonly TsAssignabilityCheck[]) =>
-        checkTsAssignability(f.data, side, checks, tsOptions);
+        checkScopedPairs(queryFor(side), checks);
     const tsReturnCheckers: Partial<Record<FlowSide, TsReturnReceiptChecker>> = {};
     const tsReturnCheckerFor = (side: FlowSide): TsReturnReceiptChecker => {
         if (!tsReturnCheckers[side]) {
-            tsReturnCheckers[side] = createTsReturnReceiptChecker(f.data, side, tsOptions);
+            tsReturnCheckers[side] = scopedReturnChecker(queryFor(side));
         }
         return tsReturnCheckers[side]!;
     };
@@ -1120,7 +1132,7 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
 
     if (doc.timings !== undefined) checkTimings(doc.timings);
     if (doc.outcomes !== undefined) checkOutcomes(doc.outcomes);
-    if (doc.crates !== undefined) checkCrates(doc.crates, f.data, fail, pass, captionRefs);
+    if (doc.crates !== undefined) checkCrates(doc.crates, f.data, fail, pass, warn, captionRefs);
 
     function isPlainObject(v: unknown): v is Record<string, unknown> {
         return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -1223,7 +1235,7 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
             }
         }
         if (trackOk && !findings.some((x) => x.level === 'fail' && x.what.startsWith('timings'))) {
-            pass('timings', `${t.tracks.length} timing tracks bound to measured spans`);
+            pass('timings', `${t.tracks.length} timing track${t.tracks.length === 1 ? '' : 's'} declared`);
         }
     }
 
@@ -1326,6 +1338,25 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
         }
     }
 
+    function checkMessageForArrow(
+        msgId: string,
+        arrowKind: ReportElementSpec['kind'],
+        fromCtx: string | undefined,
+        toCtx: string | undefined,
+        side: FlowSide,
+    ): { msg?: Message; errors: string[] } {
+        const msg = f.side[side].messages.find((m) => m.alias === msgId);
+        if (!msg) return { errors: [`message ${msgId} does not exist at ${side}`] };
+        const errors: string[] = [];
+        if (arrowKind !== 'message' && arrowKind !== 'transfer')
+            errors.push(`${arrowKind} arrow cannot name message ${msgId}`);
+        else if (msg.movement.includes('transfer') !== (arrowKind === 'transfer'))
+            errors.push(`arrow kind ${arrowKind} but the review's movement is ${msg.movement}`);
+        if (msg.from !== fromCtx || msg.to !== toCtx)
+            errors.push(`message ${msgId} goes ${msg.from} -> ${msg.to}, arrow goes ${fromCtx} -> ${toCtx}`);
+        return { msg, errors };
+    }
+
     function checkPicture(pic: ReportPictureSpec) {
         const pw = `picture ${pic.id}`;
         keys('picture', pic, pw);
@@ -1409,18 +1440,10 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                 const ca = lanes.get(A.lane!)?.context,
                     cb = lanes.get(B.lane!)?.context;
                 if (el.message) {
-                    msg = f.side[pic.side].messages.find((m) => m.alias === el.message);
-                    if (!msg) fail(what, `message ${el.message} does not exist at ${pic.side}`);
-                    else {
-                        if (el.kind !== 'message' && el.kind !== 'transfer')
-                            fail(what, `${el.kind} arrow cannot name message ${el.message}`);
-                        else if (msg.movement.includes('transfer') !== (el.kind === 'transfer'))
-                            fail(what, `arrow kind ${el.kind} but the review's movement is ${msg.movement}`);
-                        if (msg.from !== ca || msg.to !== cb)
-                            fail(
-                                what,
-                                `message ${el.message} goes ${msg.from} -> ${msg.to}, arrow goes ${ca} -> ${cb}`,
-                            );
+                    const checked = checkMessageForArrow(el.message, el.kind, ca, cb, pic.side);
+                    msg = checked.msg;
+                    for (const err of checked.errors) fail(what, err);
+                    if (msg) {
                         for (const end of [msg.send, msg.receive])
                             if (end) anchors.push({ at: pic.side, file: end.file, lines: String(end.line) });
                     }
@@ -1535,10 +1558,12 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                 ? (fromBox.outputs ?? []).find((s) => normalizePortId(s) === arrow.fromPort)
                 : undefined;
             const inPortSpec = (toBox.inputs ?? []).find((s) => normalizePortId(s) === arrow.toPort);
+            const resolvedSlot = contractOut.resolvedSlots.get(inPort);
             return checkGpuFlow({
                 ...(outPort ? { outPort } : {}),
                 outAnchors: outPort ? portOrBoxAnchors(outPortSpec, fromBox) : [],
                 inPort,
+                ...(resolvedSlot ? { resolvedSlot } : {}),
                 inAnchors: portOrBoxAnchors(inPortSpec, toBox),
                 hostAnchors: sideAnchorsOf(arrowAnchors),
                 hostText,
@@ -1587,9 +1612,23 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
             const arrowAnchors = state.elements.get(arrow)?.anchors ?? anchorsMap.get(arrow) ?? [];
             const wiring = contractOut.arrowWiring.get(arrow);
             const elemMsg = state.elements.get(arrow)?.message;
+            const fromCtx = lanes.get(fromBox.lane!)?.context;
+            const toCtx = lanes.get(toBox.lane!)?.context;
+            const resolvedMsgCheck =
+                arrow.message === undefined && wiring?.messageId !== undefined
+                    ? checkMessageForArrow(wiring.messageId, arrow.kind, fromCtx, toCtx, pic.side)
+                    : undefined;
             const msgFailed =
-                arrow.message !== undefined &&
-                (!elemMsg || elemMsg.movement.includes('transfer') !== (arrow.kind === 'transfer'));
+                (arrow.message !== undefined &&
+                    (!elemMsg ||
+                        elemMsg.movement.includes('transfer') !== (arrow.kind === 'transfer') ||
+                        elemMsg.from !== fromCtx ||
+                        elemMsg.to !== toCtx)) ||
+                (resolvedMsgCheck !== undefined && resolvedMsgCheck.errors.length > 0);
+            const msgFailureDetail =
+                resolvedMsgCheck && resolvedMsgCheck.errors.length > 0
+                    ? resolvedMsgCheck.errors.join('; ')
+                    : 'arrow message check failed';
             const channelCfg =
                 arrow.kind === 'channel'
                     ? options?.channels?.find((channel) => channel.id === arrow.channel)
@@ -1624,25 +1663,21 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                     flowCheck = runGpuFlow(arrow, fromBox, toBox, outPort, inPort, arrowAnchors);
                 } else if (arrow.kind === 'message' || arrow.kind === 'transfer') {
                     if (msgFailed) {
-                        flowCheck = { proof: 'fault', detail: 'arrow message check failed' };
-                        suppressFlowFinding = true;
+                        flowCheck = { proof: 'fault', detail: msgFailureDetail };
+                        suppressFlowFinding = arrow.message !== undefined;
                     } else if (elemMsg) {
                         flowCheck = {
                             proof: 'verified-message',
                             detail: `${PROOF_DISPLAY['verified-message'].label}: ${elemMsg.alias} (${elemMsg.movement})`,
                         };
                         matchedSites = 1;
-                    } else if (!arrow.message && wiring.proof === 'verified-message') {
-                        const portMsg = outPort.messageId
-                            ? f.side[pic.side].messages.find((m) => m.alias === outPort.messageId)
-                            : undefined;
+                    } else if (!arrow.message && wiring.proof === 'verified-message' && resolvedMsgCheck?.msg) {
+                        const portMsg = resolvedMsgCheck.msg;
                         flowCheck = {
                             proof: 'verified-message',
-                            detail: portMsg
-                                ? `${PROOF_DISPLAY['verified-message'].label}: ${portMsg.alias} (${portMsg.movement})`
-                                : wiring.proofDetail,
+                            detail: `${PROOF_DISPLAY['verified-message'].label}: ${portMsg.alias} (${portMsg.movement})`,
                         };
-                        if (portMsg) matchedSites = 1;
+                        matchedSites = 1;
                     } else {
                         flowCheck = {
                             proof: 'not-checked',
@@ -1747,7 +1782,10 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
             }
 
             if (msgFailed) {
-                arrowProofs.set(arrow, { proof: 'fault', proofDetail: 'arrow message check failed' });
+                arrowProofs.set(arrow, { proof: 'fault', proofDetail: msgFailureDetail });
+                if (arrow.message === undefined && resolvedMsgCheck && resolvedMsgCheck.errors.length > 0) {
+                    faultFail(`${pic.id}/arrow ${arrow.id}`, msgFailureDetail);
+                }
                 continue;
             }
             if (wiring?.proof === 'fault') {
@@ -1790,13 +1828,20 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
             }
 
             if (!index || !scopes) {
-                if (wiring?.proof === 'verified-message' && (arrow.kind === 'message' || arrow.kind === 'transfer')) {
+                if (
+                    wiring?.proof === 'verified-message' &&
+                    !arrow.message &&
+                    resolvedMsgCheck?.msg &&
+                    (arrow.kind === 'message' || arrow.kind === 'transfer')
+                ) {
+                    const detail = `${PROOF_DISPLAY['verified-message'].label}: ${resolvedMsgCheck.msg.alias} (${resolvedMsgCheck.msg.movement})`;
                     arrowProofs.set(arrow, {
                         proof: 'verified-message',
-                        proofDetail: wiring.proofDetail,
+                        proofDetail: detail,
+                        matchedSites: 1,
                         ...(endpointCheck ? { endpointCheck } : {}),
                     });
-                    pass(`${pic.id}/arrow ${arrow.id}`, wiring.proofDetail);
+                    pass(`${pic.id}/arrow ${arrow.id}`, detail);
                 } else if (elemMsg && (arrow.kind === 'message' || arrow.kind === 'transfer')) {
                     const detail = `${PROOF_DISPLAY['verified-message'].label}: ${elemMsg.alias} (${elemMsg.movement})`;
                     arrowProofs.set(arrow, {
@@ -1806,6 +1851,19 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                         ...(endpointCheck ? { endpointCheck } : {}),
                     });
                     pass(`${pic.id}/arrow ${arrow.id}`, detail);
+                } else if (
+                    (arrow.kind === 'message' || arrow.kind === 'transfer') &&
+                    !arrow.message &&
+                    wiring?.messageId !== undefined &&
+                    wiring.proof === 'not-checked'
+                ) {
+                    arrowProofs.set(arrow, {
+                        proof: 'not-checked',
+                        proofDetail: wiring.proofDetail,
+                        reason: 'unbacked',
+                        ...(endpointCheck ? { endpointCheck } : {}),
+                    });
+                    warn(`${pic.id}/arrow ${arrow.id}`, wiring.proofDetail);
                 } else {
                     const detail = `${PROOF_DISPLAY['not-checked'].label}: no code analysis engine at ${pic.side}`;
                     arrowProofs.set(arrow, {
@@ -1862,14 +1920,32 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
             if (
                 (arrow.kind === 'message' || arrow.kind === 'transfer') &&
                 !arrow.message &&
-                wiring?.proof === 'verified-message'
+                wiring?.proof === 'verified-message' &&
+                resolvedMsgCheck?.msg
             ) {
+                const detail = `${PROOF_DISPLAY['verified-message'].label}: ${resolvedMsgCheck.msg.alias} (${resolvedMsgCheck.msg.movement})`;
                 arrowProofs.set(arrow, {
                     proof: 'verified-message',
-                    proofDetail: wiring.proofDetail,
+                    proofDetail: detail,
+                    matchedSites: 1,
                     ...(endpointCheck ? { endpointCheck } : {}),
                 });
-                pass(`${pic.id}/arrow ${arrow.id}`, wiring.proofDetail);
+                pass(`${pic.id}/arrow ${arrow.id}`, detail);
+                continue;
+            }
+            if (
+                (arrow.kind === 'message' || arrow.kind === 'transfer') &&
+                !arrow.message &&
+                wiring?.messageId !== undefined &&
+                wiring.proof === 'not-checked'
+            ) {
+                arrowProofs.set(arrow, {
+                    proof: 'not-checked',
+                    proofDetail: wiring.proofDetail,
+                    reason: 'unbacked',
+                    ...(endpointCheck ? { endpointCheck } : {}),
+                });
+                warn(`${pic.id}/arrow ${arrow.id}`, wiring.proofDetail);
                 continue;
             }
 
@@ -2047,7 +2123,6 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
         }
     }
 
-    const alsoFiles = new Set<string>();
     if (doc.also !== undefined) {
         if (!doc.also || typeof doc.also !== 'object' || Array.isArray(doc.also)) {
             fail('also', 'also must be a mapping of <file>: <summary>');
@@ -2056,14 +2131,14 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
                 if (typeof summary !== 'string') fail(`also ${file}`, 'also summary must be a string');
                 else if (!f.byHead.has(file) && !f.byBase.has(file)) fail(`also ${file}`, 'not a changed file');
                 else {
-                    alsoFiles.add(file);
+                    captionRefs(summary, f.byHead.has(file) ? 'head' : 'base', `also ${file}`);
                     if (covered.has(file))
                         warn(`also ${file}`, 'has an anchored element; it will not appear in the also-changed line');
                 }
             }
         }
     }
-    const excluded = f.changed.filter((c) => c.excluded === true);
+    const excluded = f.changed.filter((c) => c.excluded === true && !isSecretEnvFile(c.file));
     if (excluded.length) {
         warn(
             'files',
@@ -2071,7 +2146,7 @@ export function checkReport(rawDoc: ReportDocument, f: ReportFacts, options?: Re
         );
     }
     for (const c of f.changed) {
-        if (c.excluded === true || (c.binary === true && alsoFiles.has(c.file))) continue;
+        if (c.binary === true || (c.excluded === true && !isSecretEnvFile(c.file))) continue;
         const limit = lineLimit(c);
         if (limit) warn(`file ${c.file}`, limit);
     }

@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import type { ConnectorChecks, ConnectorResult, CoverageInput, IstanbulFileCoverage } from './model';
 import {
     buildConnectorResult,
@@ -5,7 +7,7 @@ import {
     byteSizeOfRaw,
     capturedLineCountFor,
     capturedPathSet,
-    checkRevision,
+    compareRevisions,
     DEFAULT_MAX_INPUT_BYTES,
     makeFailedConnectorResult,
     normalizeSlash,
@@ -20,6 +22,7 @@ const TAGGED_SHA_RE =
 const METADATA_KEYS = new Set(['revision', 'gitRevision', 'commit', 'sha']);
 const ISTANBUL_ENTRY_KEYS = ['s', 'f', 'b', 'statementMap', 'fnMap', 'branchMap', 'path'];
 
+// @topic external-input-connectors
 export interface IstanbulCoverageRawInput {
     raw: string | Buffer;
     sourcePath?: string;
@@ -32,16 +35,20 @@ interface LineSpan {
     end?: { line?: number };
 }
 
-export function extractCoverageRevision(coverage?: CoverageInput): string | undefined {
+function normalizeRevisionCandidate(value: string): string | undefined {
+    const trimmed = value.trim();
+    if (!trimmed) return undefined;
+    return HEX_SHA_RE.test(trimmed) ? trimmed.toLowerCase() : trimmed;
+}
+
+function extractEmbeddedCoverageRevision(coverage?: CoverageInput): string | undefined {
     if (!coverage) return undefined;
-    if (coverage.revision && HEX_SHA_RE.test(coverage.revision.trim())) {
-        return coverage.revision.trim().toLowerCase();
-    }
     const rawEntries = coverage.entries as Record<string, unknown>;
     for (const k of ['revision', 'gitRevision', 'commit', 'sha']) {
         const val = rawEntries[k];
-        if (typeof val === 'string' && HEX_SHA_RE.test(val.trim())) {
-            return val.trim().toLowerCase();
+        if (typeof val === 'string') {
+            const norm = normalizeRevisionCandidate(val);
+            if (norm) return norm;
         }
     }
     for (const hint of [coverage.sourcePath, coverage.coverageRoot]) {
@@ -54,6 +61,17 @@ export function extractCoverageRevision(coverage?: CoverageInput): string | unde
             const tagged = TAGGED_SHA_RE.exec(seg);
             if (tagged?.[1]) return tagged[1].toLowerCase();
         }
+    }
+    return undefined;
+}
+
+// @topic external-input-connectors
+export function extractCoverageRevision(coverage?: CoverageInput): string | undefined {
+    if (!coverage) return undefined;
+    const embedded = extractEmbeddedCoverageRevision(coverage);
+    if (embedded) return embedded;
+    if (coverage.revision && HEX_SHA_RE.test(coverage.revision.trim())) {
+        return coverage.revision.trim().toLowerCase();
     }
     return undefined;
 }
@@ -87,6 +105,7 @@ function inferCoverageRoot(entries: Record<string, IstanbulFileCoverage>, knownP
     return bestPrefix;
 }
 
+// @topic external-input-connectors
 export function resolveCoverageEntries(
     coverage: CoverageInput,
     knownPaths?: Iterable<string>,
@@ -207,9 +226,15 @@ function checkCoverageContent(coverage: CoverageInput, context?: CaptureContext)
     });
 }
 
+// @topic external-input-connectors
 export function checkParsedCoverage(coverage: CoverageInput, context?: CaptureContext): ConnectorResult<CoverageInput> {
-    const covRev = extractCoverageRevision(coverage);
-    const revision = checkRevision(context?.headRevision, covRev);
+    const embeddedRev = extractEmbeddedCoverageRevision(coverage);
+    const revision = compareRevisions({
+        expectedRevision: context?.headRevision,
+        declaredRevision: coverage.revision,
+        embeddedRevision: embeddedRev,
+        expectedSide: context?.revisionSide,
+    });
     const content = checkCoverageContent(coverage, context);
     const checks: ConnectorChecks = {
         revision,
@@ -229,6 +254,7 @@ export function checkParsedCoverage(coverage: CoverageInput, context?: CaptureCo
     return buildConnectorResult('istanbul-coverage', coverage, checks);
 }
 
+// @topic external-input-connectors
 export function parseIstanbulCoverage(
     input: IstanbulCoverageRawInput | string | Buffer,
     context?: CaptureContext,
@@ -250,6 +276,7 @@ export function parseIstanbulCoverage(
             bytes,
             expectedRevision: context?.headRevision,
             actualRevision: normalized.revision,
+            expectedSide: context?.revisionSide,
         });
     }
 
@@ -270,6 +297,7 @@ export function parseIstanbulCoverage(
             bytes,
             expectedRevision: context?.headRevision,
             actualRevision: normalized.revision,
+            expectedSide: context?.revisionSide,
         });
     }
 
@@ -286,6 +314,7 @@ export function parseIstanbulCoverage(
             bytes,
             expectedRevision: context?.headRevision,
             actualRevision: normalized.revision,
+            expectedSide: context?.revisionSide,
         });
     }
 
@@ -304,6 +333,7 @@ export function parseIstanbulCoverage(
                 bytes,
                 expectedRevision: context?.headRevision,
                 actualRevision: normalized.revision,
+                expectedSide: context?.revisionSide,
             });
         }
     }

@@ -1,3 +1,6 @@
+// @feature workspace-review-viewer
+
+import { isSecretEnvFile } from '../core/env-file';
 import type { ReviewViewsData, Artifact } from '../review/model';
 import { capturedText, jsonChanges, markdownHeadings } from '../review/metadata';
 import { callable } from '../review/queries';
@@ -9,6 +12,80 @@ function append(parent: HTMLElement, ...children: HTMLElement[]) {
     parent.append(...children);
     return parent;
 }
+function drawPatchPage(rows: { header?: string; line?: PatchLine }[], offset: number, table: HTMLElement): number {
+    const end = Math.min(offset + 200, rows.length);
+    for (; offset < end; offset++) {
+        const item = rows[offset]!;
+        if (item.header !== undefined) {
+            table.append(el('div', 'patch-hunk', item.header));
+            continue;
+        }
+        const line = item.line!,
+            row = el('div', 'patch-line ' + line.kind);
+        row.append(
+            el('span', 'patch-number', String(line.before ?? '')),
+            el('span', 'patch-number', String(line.after ?? '')),
+            el('span', 'patch-sign', line.kind === 'add' ? '+' : line.kind === 'remove' ? '-' : ' '),
+            el('code', '', line.text),
+        );
+        table.append(row);
+    }
+    return offset;
+}
+function appendJsonOverview(detail: HTMLElement, result: ReturnType<typeof jsonChanges>): boolean {
+    detail.append(
+        el('h3', '', `JSON value changes (${result.changes.length})`),
+        el(
+            'p',
+            'small muted',
+            'Paths use JSON Pointer notation. Object key order is ignored; arrays compare by index. This is a value diff, not a behavior inference.',
+        ),
+    );
+    if (result.error) {
+        detail.append(el('p', 'warning', result.error));
+        return false;
+    }
+    if (!result.changes.length) {
+        detail.append(
+            el('p', 'muted', 'No JSON value changes; inspect raw source for formatting or ordering changes.'),
+        );
+        return false;
+    }
+    return true;
+}
+function drawJsonPage(changes: ReturnType<typeof jsonChanges>['changes'], shown: number, body: HTMLElement): number {
+    for (const r of changes.slice(shown, shown + 100)) {
+        const row = el('tr');
+        row.dataset.jsonPath = r.path;
+        row.append(
+            el('td', 'json-path', r.path),
+            append(
+                el('td', 'json-value'),
+                el('code', '', r.before === undefined ? '(absent)' : JSON.stringify(r.before)),
+            ),
+            append(
+                el('td', 'json-value'),
+                el('code', '', r.after === undefined ? '(absent)' : JSON.stringify(r.after)),
+            ),
+        );
+        body.append(row);
+    }
+    return shown + 100;
+}
+function appendMissingSourceWarning(detail: HTMLElement, f: Artifact) {
+    detail.append(
+        el(
+            'p',
+            'warning',
+            f.patch
+                ? 'Diff only · unchanged file context is not captured. Not part of the code graph.'
+                : isSecretEnvFile(f.path)
+                  ? 'Contents of .env files are left out. This is not an empty file or deletion.'
+                  : 'Source unavailable. This is not an empty file or deletion.',
+        ),
+    );
+}
+// @topic viewer-dom-inspection
 /** Shared, inert file renderer used in the inventory and temporary inspection. */
 export function fileDetail(
     data: ReviewViewsData,
@@ -32,15 +109,7 @@ export function fileDetail(
         );
         const { before, after, missing } = capturedText(data, f);
         if (missing) {
-            detail.append(
-                el(
-                    'p',
-                    'warning',
-                    f.patch
-                        ? 'Diff only · unchanged file context is not captured. Not part of the code graph.'
-                        : 'Source unavailable. This is not an empty file or deletion.',
-                ),
-            );
+            appendMissingSourceWarning(detail, f);
             if (f.patch) {
                 try {
                     const hunks = validatePatch(f.patch, data.review.base.revision, data.review.head.revision, f.path);
@@ -55,27 +124,7 @@ export function fileDetail(
                     const count = el('div', 'small muted');
                     const more = button('Show more patch lines', () => draw(), 'text-button');
                     const draw = () => {
-                        const end = Math.min(offset + 200, rows.length);
-                        for (; offset < end; offset++) {
-                            const item = rows[offset]!;
-                            if (item.header !== undefined) {
-                                table.append(el('div', 'patch-hunk', item.header));
-                                continue;
-                            }
-                            const line = item.line!,
-                                row = el('div', 'patch-line ' + line.kind);
-                            row.append(
-                                el('span', 'patch-number', String(line.before ?? '')),
-                                el('span', 'patch-number', String(line.after ?? '')),
-                                el(
-                                    'span',
-                                    'patch-sign',
-                                    line.kind === 'add' ? '+' : line.kind === 'remove' ? '-' : ' ',
-                                ),
-                                el('code', '', line.text),
-                            );
-                            table.append(row);
-                        }
+                        offset = drawPatchPage(rows, offset, table);
                         count.textContent = `${offset} / ${rows.length} diff rows`;
                         more.hidden = offset >= rows.length;
                     };
@@ -90,24 +139,7 @@ export function fileDetail(
         } else {
             if (f.category === 'json') {
                 const result = jsonChanges(before, after);
-                detail.append(
-                    el('h3', '', `JSON value changes (${result.changes.length})`),
-                    el(
-                        'p',
-                        'small muted',
-                        'Paths use JSON Pointer notation. Object key order is ignored; arrays compare by index. This is a value diff, not a behavior inference.',
-                    ),
-                );
-                if (result.error) detail.append(el('p', 'warning', result.error));
-                else if (!result.changes.length)
-                    detail.append(
-                        el(
-                            'p',
-                            'muted',
-                            'No JSON value changes; inspect raw source for formatting or ordering changes.',
-                        ),
-                    );
-                else {
+                if (appendJsonOverview(detail, result)) {
                     const wrap = el('div', 'table-wrap'),
                         table = el('table'),
                         head = el('tr');
@@ -117,23 +149,7 @@ export function fileDetail(
                     let shown = 0;
                     const more = button('Show more JSON changes', () => draw(), 'text-button');
                     const draw = () => {
-                        for (const r of result.changes.slice(shown, shown + 100)) {
-                            const row = el('tr');
-                            row.dataset.jsonPath = r.path;
-                            row.append(
-                                el('td', 'json-path', r.path),
-                                append(
-                                    el('td', 'json-value'),
-                                    el('code', '', r.before === undefined ? '(absent)' : JSON.stringify(r.before)),
-                                ),
-                                append(
-                                    el('td', 'json-value'),
-                                    el('code', '', r.after === undefined ? '(absent)' : JSON.stringify(r.after)),
-                                ),
-                            );
-                            body.append(row);
-                        }
-                        shown += 100;
+                        shown = drawJsonPage(result.changes, shown, body);
                         more.hidden = shown >= result.changes.length;
                     };
                     draw();

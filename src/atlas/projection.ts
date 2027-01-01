@@ -1,11 +1,17 @@
+// @feature standalone-code-atlas
+
 /** Presentation budgets never truncate the underlying semantic index. */
 import { AtlasIndex, ROOT } from './index';
 import type { Bundle, DisplayState, LayoutResult, Projection, VisualNode } from './model';
-export function project(index: AtlasIndex, state: DisplayState): Projection {
-    const nodes: VisualNode[] = [],
-        visible = new Set<string>(),
-        roots: string[] = [],
-        must = new Set<string>();
+
+function projectNodes(
+    index: AtlasIndex,
+    state: DisplayState,
+    nodes: VisualNode[],
+    visible: Set<string>,
+    roots: string[],
+): void {
+    const must = new Set<string>();
     for (const id of [
         ...state.pins,
         ...state.expanded,
@@ -87,6 +93,13 @@ export function project(index: AtlasIndex, state: DisplayState): Projection {
         return childIds;
     };
     roots.push(...addChildren(index.roots, undefined));
+}
+
+export function project(index: AtlasIndex, state: DisplayState): Projection {
+    const nodes: VisualNode[] = [],
+        visible = new Set<string>(),
+        roots: string[] = [];
+    projectNodes(index, state, nodes, visible, roots);
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const representative = (id: string): string | undefined =>
         [id, ...[...(index.ancestors.get(id) ?? [])].reverse()].find((p) => visible.has(p));
@@ -140,6 +153,7 @@ export function project(index: AtlasIndex, state: DisplayState): Projection {
         key: JSON.stringify([nodes.map((n) => [n.id, n.expanded, n.childIds]), layoutBundleIds]),
     };
 }
+// @topic elk-graph-layout
 export function elkInput(p: Projection): object {
     const nodes = new Map(p.nodes.map((n) => [n.id, n]));
     const child = (id: string): object => {
@@ -176,6 +190,7 @@ export function elkInput(p: Projection): object {
             .map((b) => ({ id: b.id, sources: [b.source], targets: [b.target] })),
     };
 }
+// @topic elk-graph-layout
 /** ELK sections are relative to their declared containing graph. Some versions keep
  * these edges in the root edge array and identify that graph with `edge.container`.
  * Collect all origins first: the array location alone does not identify the origin.

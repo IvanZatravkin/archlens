@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import {
     asObject,
     assertBoolean,
@@ -12,7 +14,7 @@ import {
     byteSizeOfRaw,
     capturedLineCountFor,
     capturedPathSet,
-    checkRevision,
+    compareRevisions,
     DEFAULT_MAX_INPUT_BYTES,
     makeFailedConnectorResult,
     normalizeSlash,
@@ -30,6 +32,7 @@ import type {
     TraceTrackThread,
 } from './model';
 
+// @topic external-input-connectors
 export interface TraceSpansRawInput {
     raw: string | Buffer;
     sourcePath?: string;
@@ -113,6 +116,7 @@ function buildTraceEventFields(
     };
 }
 
+// @topic external-input-connectors
 export function validateTraceEventsDocument(
     parsed: unknown,
     sourcePath?: string,
@@ -274,7 +278,8 @@ export function validateTraceEventsDocument(
         maxTsUs = maxTsUs === null ? inst.ts : Math.max(maxTsUs, inst.ts);
     }
 
-    const revision = manifestRevision ?? metaRevision;
+    // Embedded metadata revision wins so manifest metadata cannot relabel stale evidence.
+    const revision = metaRevision ?? manifestRevision;
     return {
         schemaVersion: 1,
         ...(sourcePath ? { sourcePath } : {}),
@@ -331,6 +336,7 @@ function checkTraceSpansContent(facts: TraceSpansFacts, context?: CaptureContext
     });
 }
 
+// @topic external-input-connectors
 export function parseTraceSpans(
     input: TraceSpansRawInput | string | Buffer,
     context?: CaptureContext,
@@ -377,9 +383,9 @@ export function parseTraceSpans(
         });
     }
 
-    let facts: TraceSpansFacts;
+    let docFacts: TraceSpansFacts;
     try {
-        facts = validateTraceEventsDocument(parsed, normalized.sourcePath, normalized.revision);
+        docFacts = validateTraceEventsDocument(parsed, normalized.sourcePath);
     } catch (error) {
         return makeFailedConnectorResult({
             connectorId: 'trace-spans',
@@ -397,7 +403,15 @@ export function parseTraceSpans(
         });
     }
 
-    const revision = checkRevision(context?.headRevision, facts.revision, context?.revisionSide);
+    const embeddedRevision = docFacts.revision;
+    const facts: TraceSpansFacts =
+        !docFacts.revision && normalized.revision ? { ...docFacts, revision: normalized.revision } : docFacts;
+    const revision = compareRevisions({
+        expectedRevision: context?.headRevision,
+        declaredRevision: normalized.revision,
+        embeddedRevision,
+        expectedSide: context?.revisionSide,
+    });
     const checks: ConnectorChecks = {
         revision,
         content: checkTraceSpansContent(facts, context),

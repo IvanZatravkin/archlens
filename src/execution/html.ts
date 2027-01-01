@@ -1,3 +1,5 @@
+// @feature decision-and-execution-analysis
+
 /** Minimal inert HTML tag scanner. Not a browser DOM; excludes comments/raw script text and template/noscript content. */
 export function htmlModuleScripts(text: string): Array<{ src: string; start: number; end: number }> {
     const result: Array<{ src: string; start: number; end: number }> = [];

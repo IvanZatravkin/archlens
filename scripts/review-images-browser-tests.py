@@ -146,34 +146,18 @@ save('wide-model', buildViews(snapshotFromText(wideBase, 'base'), snapshotFromTe
 save('unresolved-model', buildViews(snapshotFromText(unresolved, 'base'), snapshotFromText({...unresolved, 'src/persistent/use.ts': 'import "@fixture/local"; export const n=2;'}, 'head')));
 ''', str(out.resolve())], cwd=ROOT, check=True, timeout=120)
 
-# The Engine's signature renderer is only reached through the compiler-printing path, which
-# arch-engine's ts-morph prints cleanly for `readonly []`. This injector makes the head
-# revision's `tuple` take the same fail-closed path the CLI test forces (tests/git-cli.test.cjs),
-# so the declared-source-only contract is produced by the real fallback, not by a fixture edit.
-SIGNATURE_FAULT = r'''const path = require('node:path');
-const entry = require.resolve('arch-engine/querying', { paths: [process.cwd()] });
-const renderer = require(path.join(path.dirname(entry), 'signature-evidence.js'));
-const render = renderer.renderSignature;
-renderer.renderSignature = (node, checker, file, print) => {
-    if (file !== 'src/signature/native.ts' || node.name?.text !== 'tuple' || !node.getSourceFile().text.includes('if(x.value.length)')) {
-        return render(node, checker, file, print);
-    }
-    return render(
-        node,
-        {
-            ...checker,
-            typeToString: () => {
-                throw new RangeError('injected at Engine evidence producer');
-            },
-            signatureToString: () => {
-                throw new RangeError('injected at Engine evidence producer');
-            },
-        },
-        file,
-        () => '',
-    );
-};
-'''
+# The Engine's signature renderer runs through its TS7 formatting path, which prints `readonly []`
+# cleanly. This injector reuses the shared fault fixture so the head revision's `tuple` takes the
+# same fail-closed declared-source-only fallback (tests/git-cli.test.cjs), not a fixture edit.
+SIGNATURE_FAULT = (
+    f"require({json.dumps(str((ROOT / 'tests/fixtures/signature-fault.cjs').resolve()))}).failRendering(\n"
+    "    (node) =>\n"
+    "        node.name?.text === 'tuple' &&\n"
+    "        node.getSourceFile().fileName.endsWith('/src/signature/native.ts') &&\n"
+    "        node.getSourceFile().text.includes('if(x.value.length)'),\n"
+    "    'injected at Engine evidence producer',\n"
+    ");\n"
+)
 NATIVE_SIGNATURE = r'''
 const {buildViews, snapshotFromText} = require('./dist/review/build');
 const {writeReviewReport} = require('./dist/review/stored');

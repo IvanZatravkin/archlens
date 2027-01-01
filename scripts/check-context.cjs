@@ -49,6 +49,29 @@ else {
     }
 }
 
+const mapDir = 'docs/project-map';
+const firstRuling = new Map();
+for (const name of fs.readdirSync(path.join(root, mapDir)).sort()) {
+    if (!/\.ya?ml$/.test(name)) continue;
+    const file = `${mapDir}/${name}`;
+    let rulings;
+    try {
+        rulings = parse(fs.readFileSync(path.join(root, file), 'utf8'))?.rulings;
+    } catch (error) {
+        console.warn(`warning: cannot check ruling IDs in ${file}: ${error.message}`);
+        continue;
+    }
+    if (!Array.isArray(rulings)) continue;
+    for (const [index, ruling] of rulings.entries()) {
+        const id = ruling?.id;
+        if (typeof id !== 'string' || !id.trim()) continue;
+        const location = `${file}#rulings[${index}]`;
+        const first = firstRuling.get(id);
+        if (first) console.warn(`warning: duplicate ruling ID ${id} in ${first} and ${location}`);
+        else firstRuling.set(id, location);
+    }
+}
+
 if (errors.length) console.log(errors.join('\n'));
 else console.log(`context: ${folders.size} folder summaries, goal sentence in sync`);
 process.exitCode = errors.length ? 1 : 0;

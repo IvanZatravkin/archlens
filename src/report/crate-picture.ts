@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import ELK, { type ElkNode } from 'elkjs/lib/elk.bundled.js';
 import type { CrateGraph, CrateMarker } from './model';
 import { advance } from './picture';
@@ -8,6 +10,7 @@ const PAD_X = 12;
 const BAND_TOP = 32;
 const BAND_PAD = 14;
 
+// @topic [svg-diagram-drawing, elk-graph-layout]
 /** Lays a crate graph (with optional inner module nodes and `use` edges) out with ELK layered; returns inline SVG. */
 export async function crateSvg(g: CrateGraph, label: string, prefix = 'c'): Promise<string> {
     const band = new Map(g.bands.flatMap((b, i) => b.members.map((m) => [m, i] as const)));

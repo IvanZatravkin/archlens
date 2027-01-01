@@ -1,3 +1,5 @@
+// @feature authored-module-diagrams
+
 import type { Analysis, Edge, EdgeKind, Location, Snapshot, SourceNode } from '../core/model';
 import { globSet, globSetIdentity, hash, isSource } from '../core/util';
 import type { ExecutionSnapshot } from '../execution/model';
@@ -432,6 +434,7 @@ function resolveOne(ctx: Context, source: LinksSource, id: string): ResolvedDiag
     };
 }
 
+// @topic mermaid-diagram-checking
 /** Checks each links file's boxes and arrows against one revision's capture and graph. Pure: no I/O. */
 export function resolveDiagrams(
     analysis: Analysis,

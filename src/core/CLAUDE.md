@@ -16,4 +16,4 @@ Captures Git/directory snapshots, runs arch-engine TypeScript analysis, diffs re
 - At any depth: viewer folders, `cli`, `server`, `tools/`, `typescript`. May read files (`snapshots.ts`, `cache-identity.ts`, `engine-contract.ts`, `html-export.ts`).
 
 ## Commands
-- `pnpm run build`, then `node --test tests/core*.test.cjs tests/legacy-layout-evidence.test.cjs tests/quality.test.cjs tests/u10-capture.test.cjs tests/u10-{projection,module-projection,relation-projection,cache}.test.cjs tests/import-classification.test.cjs tests/release-integrity.test.cjs`
+- `pnpm run build`, then `node --test tests/core*.test.cjs tests/legacy-layout-evidence.test.cjs tests/quality.test.cjs tests/u10-capture.test.cjs tests/u10-{projection,module-projection,relation-projection,cache}.test.cjs tests/import-classification.test.cjs`

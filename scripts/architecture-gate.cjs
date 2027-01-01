@@ -158,8 +158,8 @@ const rules = [
         from: allSource,
         minPopulation: 150,
         external: true,
-        isHit: intoPackage((name) => name === 'typescript'),
-        why: 'Runtime source uses the arch-engine TypeScript provider; native typescript is build tooling only.',
+        isHit: intoPackage((name) => /^(?:typescript7?|ts-morph)(?:\/|$)/.test(name)),
+        why: 'Runtime source uses the arch-engine TypeScript provider; compiler packages are build or engine internals only.',
         how: 'Use the engine provider or arch-engine/querying.',
     }),
     forbidReach({

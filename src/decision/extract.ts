@@ -1,8 +1,10 @@
-import type { QueryContext, TypeScriptCollection } from 'arch-engine/querying';
+// @feature decision-and-execution-analysis
+
+import type { NativeCompilerNode, QueryContext, QuerySession } from '../core/engine-contract';
 import type { Location } from '../core/model';
 import type { FlowSnapshot, FlowFunction, Input, Gate, GuardRef, Operation } from './model';
 import { idOf } from '../core/project-declarations';
-import { createExpressionReader } from './compiler-expressions';
+import { createExpressionReader, matchesDecisionTarget } from './compiler-expressions';
 import {
     bothArmsExit,
     branchPath,
@@ -25,12 +27,10 @@ import {
     type DecisionRegion,
 } from './compiler-operations';
 
-type Node = Parameters<TypeScriptCollection['positionOf']>[0];
-type Compiler = NonNullable<TypeScriptCollection['compiler']>;
-type Project = NonNullable<QueryContext['project']>;
-type Checker = ReturnType<Project['getTypeChecker']>['compilerObject'];
-type NativeSymbol = NonNullable<ReturnType<Checker['getSymbolAtLocation']>>;
-type CallLike = Parameters<Checker['getResolvedSignature']>[0];
+type Node = NativeCompilerNode;
+type Compiler = QuerySession['ast'];
+type NativeSymbol = NonNullable<ReturnType<QuerySession['symbols']>[number]>;
+type CallLike = Node;
 type FunctionLike = NonNullable<ReturnType<typeof bodyFunction>>;
 
 function text(n: Node): string {
@@ -73,22 +73,23 @@ function unwrap(ts: Compiler, e: Node): Node {
     while (
         ts.isParenthesizedExpression(e) ||
         ts.isAsExpression(e) ||
-        ts.isTypeAssertionExpression(e) ||
+        ts.isTypeAssertion(e) ||
         ts.isNonNullExpression(e) ||
         ts.isSatisfiesExpression(e)
     )
         e = e.expression;
     return e;
 }
+// @topic decision-gate-extraction
 /** Collect decisions from the compiler and identities owned by the TypeScript provider. */
 export function extractDecisions(ctx: QueryContext): FlowSnapshot {
-    const rawCollection = ctx.typescript;
-    if (!ctx.project || !rawCollection)
+    if (!ctx.typescript || !ctx.session)
         throw new Error('Decision collection requires the TypeScript provider context.');
-    const collection: TypeScriptCollection = rawCollection;
-    const ts = collection.compiler;
-    if (!ts) throw new Error('Decision collection requires the Engine compiler API.');
-    const checker = ctx.project.getTypeChecker().compilerObject,
+    const collection = ctx.typescript;
+    const session = ctx.session;
+    if (collection.session !== session)
+        throw new Error('Decision collection requires the active TypeScript query session.');
+    const ts = session.ast,
         result: FlowSnapshot = { functions: Object.create(null), calls: [] },
         definitions = new Map<Node, string>(),
         named = new Map<string, { qualifiedName: string }>(),
@@ -97,7 +98,15 @@ export function extractDecisions(ctx: QueryContext): FlowSnapshot {
         location = (node: Node): Location => collection.positionOf(node),
         sources = collection.tree.modules
             .map((module) => collection.sourceFor(module.filePath))
-            .filter((source): source is NonNullable<typeof source> => !!source);
+            .filter((source): source is NonNullable<typeof source> => !!source),
+        symbolSites = collection.tree.typescriptEvidence?.symbolSites,
+        callSites = symbolSites
+            ? new Map(
+                  symbolSites
+                      .filter((site) => site.kind === 'call' || site.kind === 'construct')
+                      .map((site) => [`${site.span.file}\0${site.span.start}\0${site.span.end}\0${site.kind}`, site]),
+              )
+            : undefined;
     for (const source of sources) {
         function visit(node: Node) {
             const declaration = collection.declarationAt(node);
@@ -115,18 +124,29 @@ export function extractDecisions(ctx: QueryContext): FlowSnapshot {
         }
         visit(source);
     }
-    function resolveCall(n: CallLike): string | undefined {
-        const decl = checker.getResolvedSignature(n)?.declaration;
-        if (decl) {
-            const direct = definitions.get(decl);
-            if (direct && functions.has(direct)) return direct;
-            if (ts.isArrowFunction(decl) || ts.isFunctionExpression(decl)) {
-                const parent = definitions.get(decl.parent);
-                if (parent && functions.has(parent)) return parent;
-            }
+    function declarationTarget(decl: Node | undefined): string | undefined {
+        if (!decl) return undefined;
+        const direct = definitions.get(decl);
+        if (direct && functions.has(direct)) return direct;
+        if (ts.isArrowFunction(decl) || ts.isFunctionExpression(decl)) {
+            const parent = definitions.get(decl.parent);
+            if (parent && functions.has(parent)) return parent;
         }
         // Do not equate a class name with an implicit/inherited constructor implementation.
         return undefined;
+    }
+    function resolveCall(n: CallLike): string | undefined {
+        if (!callSites) return undefined;
+        const span = location(n);
+        const kind = ts.isNewExpression(n) ? 'construct' : 'call';
+        const site = callSites.get(`${span.file}\0${span.start}\0${span.end}\0${kind}`);
+        if (!site?.target || site.reason !== undefined || site.candidates !== undefined) return undefined;
+        const [signature] = session.resolvedSignatures([n]);
+        const [decl] = signature ? session.signatureDeclarations([signature]) : [];
+        const candidate = declarationTarget(decl);
+        if (!candidate) return undefined;
+        const body = functions.get(candidate)?.fn;
+        return body && matchesDecisionTarget(session, site.target, n, body) ? candidate : undefined;
     }
     function context(fn?: FunctionLike) {
         const bindings = new Map<NativeSymbol, { position: number; path: string[]; display: string }>();
@@ -136,7 +156,7 @@ export function extractDecisions(ctx: QueryContext): FlowSnapshot {
             const rootName = ts.isIdentifier(p.name) ? p.name.text : `argument${i + 1}`;
             function bind(name: Node, path: string[]) {
                 if (ts.isIdentifier(name)) {
-                    const s = checker.getSymbolAtLocation(name);
+                    const [s] = session.symbols([name]);
                     const binding = { position: i, path, display: rootName };
                     if (s) bindings.set(s, binding);
                     byDeclaration.set(name.parent, binding);
@@ -147,13 +167,13 @@ export function extractDecisions(ctx: QueryContext): FlowSnapshot {
                             if (e.propertyName) {
                                 if (
                                     ts.isIdentifier(e.propertyName) ||
-                                    ts.isStringLiteralLike(e.propertyName) ||
+                                    ts.isStringLiteralLikeNode(e.propertyName) ||
                                     ts.isNumericLiteral(e.propertyName)
                                 )
                                     key = e.propertyName.text;
                                 else if (
                                     ts.isComputedPropertyName(e.propertyName) &&
-                                    (ts.isStringLiteralLike(e.propertyName.expression) ||
+                                    (ts.isStringLiteralLikeNode(e.propertyName.expression) ||
                                         ts.isNumericLiteral(e.propertyName.expression))
                                 )
                                     key = e.propertyName.expression.text;
@@ -185,9 +205,11 @@ export function extractDecisions(ctx: QueryContext): FlowSnapshot {
                     if (depth > 2 || !ts.isTypeLiteralNode(t)) return;
                     for (const m of t.members)
                         if (
-                            ts.isPropertySignature(m) &&
+                            ts.isPropertySignatureDeclaration(m) &&
                             m.name &&
-                            (ts.isIdentifier(m.name) || ts.isStringLiteralLike(m.name) || ts.isNumericLiteral(m.name))
+                            (ts.isIdentifier(m.name) ||
+                                ts.isStringLiteralLikeNode(m.name) ||
+                                ts.isNumericLiteral(m.name))
                         ) {
                             const next = [...path, m.name.text];
                             inputs.push({
@@ -197,7 +219,7 @@ export function extractDecisions(ctx: QueryContext): FlowSnapshot {
                                 position: i,
                                 path: next,
                                 type: m.type?.getText() ?? '(inferred)',
-                                optional: !!m.questionToken,
+                                optional: m.postfixToken?.kind === ts.SyntaxKind.QuestionToken,
                                 rest: false,
                                 location: location(m),
                             });
@@ -207,16 +229,26 @@ export function extractDecisions(ctx: QueryContext): FlowSnapshot {
                 fields(p.type, [], 0);
             }
         });
+        function bindingForSymbol(symbol: NativeSymbol | undefined) {
+            if (!symbol) return undefined;
+            const direct = bindings.get(symbol);
+            if (direct) return direct;
+            const declarations = session.symbolDeclarations([symbol])[0] ?? [];
+            if (declarations.some((declaration) => declaration === undefined)) return undefined;
+            for (const declaration of declarations) {
+                const match = declaration ? byDeclaration.get(declaration) : undefined;
+                if (match) return match;
+            }
+            return undefined;
+        }
         function access(e: Node): { position: number; path: string[]; optional: boolean } | undefined {
             e = unwrap(ts, e);
             if (ts.isIdentifier(e)) {
-                const symbol =
+                const [symbol] =
                         e.parent && ts.isShorthandPropertyAssignment(e.parent) && e.parent.name === e
-                            ? checker.getShorthandAssignmentValueSymbol(e.parent)
-                            : checker.getSymbolAtLocation(e),
-                    b =
-                        symbol &&
-                        (bindings.get(symbol) ?? symbol.declarations?.map((d) => byDeclaration.get(d)).find(Boolean));
+                            ? session.shorthands([e.parent])
+                            : session.symbols([e]),
+                    b = bindingForSymbol(symbol);
                 return b ? { ...b, optional: false } : undefined;
             }
             if (ts.isPropertyAccessExpression(e)) {
@@ -231,7 +263,7 @@ export function extractDecisions(ctx: QueryContext): FlowSnapshot {
             if (
                 ts.isElementAccessExpression(e) &&
                 e.argumentExpression &&
-                (ts.isStringLiteralLike(e.argumentExpression) || ts.isNumericLiteral(e.argumentExpression))
+                (ts.isStringLiteralLikeNode(e.argumentExpression) || ts.isNumericLiteral(e.argumentExpression))
             ) {
                 const base = access(e.expression);
                 if (base)
@@ -253,12 +285,11 @@ export function extractDecisions(ctx: QueryContext): FlowSnapshot {
                 visit(p.name);
             }
         });
-        const positionForSymbol = (symbol: NativeSymbol): number | undefined =>
-            (bindings.get(symbol) ?? symbol.declarations?.map((d) => byDeclaration.get(d)).find(Boolean))?.position;
+        const positionForSymbol = (symbol: NativeSymbol): number | undefined => bindingForSymbol(symbol)?.position;
         const written = fn?.body
             ? collectParameterWrites({
                   compiler: ts,
-                  checker,
+                  session,
                   body: fn.body,
                   access,
                   positionForSymbol,
@@ -267,7 +298,7 @@ export function extractDecisions(ctx: QueryContext): FlowSnapshot {
         function refs(n: Node): string[] {
             const found: string[] = [];
             function visit(x: Node) {
-                if (x !== n && (isFunctionLikeDeclaration(ts, x) || ts.isClassLike(x))) return;
+                if (x !== n && (isFunctionLikeDeclaration(ts, x) || ts.isClassLikeDeclaration(x))) return;
                 if (ts.isExpression(x)) {
                     const a = access(x);
                     if (a) {
@@ -281,8 +312,7 @@ export function extractDecisions(ctx: QueryContext): FlowSnapshot {
             return unique(found);
         }
         const expression = createExpressionReader({
-            compiler: ts,
-            checker,
+            session,
             bindingDefaults: bindingDefault,
             written,
             functionBody: fn?.body,
@@ -298,6 +328,360 @@ export function extractDecisions(ctx: QueryContext): FlowSnapshot {
         });
         return { expression, refs, inputs };
     }
+    function primeDecisionSession() {
+        interface FnPrime {
+            readonly bindings: Set<NativeSymbol>;
+            readonly decls: Set<Node>;
+            readonly roots: Node[];
+        }
+        const present = <T>(v: T | undefined): v is T => v !== undefined;
+        const addAccess = (node: Node, syms: Set<Node>, shorts: Set<Node>) => {
+            if (node.parent && ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node)
+                shorts.add(node.parent);
+            else syms.add(node);
+        };
+        const accessRoot = (raw: Node): Node | undefined => {
+            let cur = unwrap(ts, raw);
+            while (true) {
+                if (ts.isIdentifier(cur)) return cur;
+                if (ts.isPropertyAccessExpression(cur)) cur = unwrap(ts, cur.expression);
+                else if (
+                    ts.isElementAccessExpression(cur) &&
+                    cur.argumentExpression &&
+                    (ts.isStringLiteralLikeNode(cur.argumentExpression) || ts.isNumericLiteral(cur.argumentExpression))
+                )
+                    cur = unwrap(ts, cur.expression);
+                else return undefined;
+            }
+        };
+        const visitBind = (name: Node, onIdent: (id: Node) => void) => {
+            if (ts.isIdentifier(name)) return onIdent(name);
+            if (!ts.isObjectBindingPattern(name) && !ts.isArrayBindingPattern(name)) return;
+            for (const e of name.elements) {
+                if (!ts.isBindingElement(e) || !e.name || e.dotDotDotToken) continue;
+                const p = e.propertyName;
+                if (
+                    !p ||
+                    ts.isIdentifier(p) ||
+                    ts.isStringLiteralLikeNode(p) ||
+                    ts.isNumericLiteral(p) ||
+                    (ts.isComputedPropertyName(p) &&
+                        (ts.isStringLiteralLikeNode(p.expression) || ts.isNumericLiteral(p.expression)))
+                )
+                    visitBind(e.name, onIdent);
+            }
+        };
+        const matchesDecl = (node: Node, target: NonNullable<NonNullable<typeof symbolSites>[number]['target']>) => {
+            const ref = session.declarationAt(node);
+            return !!ref && ref.file === target.file && ref.kind === target.kind && ref.start === target.start;
+        };
+        // Wave 1: call signatures, alias chains for matchesDecisionTarget, and resolved call arguments.
+        const extraArgsByFn = new Map<FunctionLike | undefined, Node[]>();
+        if (callSites) {
+            const candidates: Array<{
+                call: Node;
+                fn: FunctionLike | undefined;
+                target: NonNullable<NonNullable<typeof symbolSites>[number]['target']>;
+            }> = [];
+            for (const source of sources) {
+                const visitCalls = (n: Node, fn?: FunctionLike) => {
+                    const defined = definitions.get(n);
+                    if (defined && functions.has(defined)) fn = functions.get(defined)!.fn;
+                    if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
+                        const span = location(n);
+                        const kind = ts.isNewExpression(n) ? 'construct' : 'call';
+                        const site = callSites.get(`${span.file}\0${span.start}\0${span.end}\0${kind}`);
+                        if (site?.target && site.reason === undefined && site.candidates === undefined)
+                            candidates.push({ call: n, fn, target: site.target });
+                    }
+                    n.forEachChild((child) => visitCalls(child, fn));
+                };
+                visitCalls(source);
+            }
+            const callNodes = candidates.map((c) => c.call);
+            const sigs = callNodes.length ? session.resolvedSignatures(callNodes) : [];
+            const presentSigs = sigs.filter(present);
+            const sigDecls = presentSigs.length ? session.signatureDeclarations(presentSigs) : [];
+            const declBySig = new Map<NonNullable<(typeof sigs)[number]>, Node | undefined>();
+            presentSigs.forEach((sig, i) => declBySig.set(sig, sigDecls[i]));
+            const aliasSeen = new Set<Node>();
+            const aliasPending: Node[] = [];
+            candidates.forEach(({ call, target }, i) => {
+                if (!ts.isCallExpression(call) && !ts.isNewExpression(call)) return;
+                const sig = sigs[i];
+                const cand = declarationTarget(sig ? declBySig.get(sig) : undefined);
+                const body = cand ? functions.get(cand)?.fn : undefined;
+                if (!body || target.kind !== 'variable') return;
+                const owner =
+                    ts.isConstructorDeclaration(body) || ts.isArrowFunction(body) || ts.isFunctionExpression(body)
+                        ? body.parent
+                        : body;
+                if (matchesDecl(body, target) || matchesDecl(owner, target)) return;
+                const op = unwrap(ts, call.expression);
+                if (!aliasSeen.has(op)) {
+                    aliasSeen.add(op);
+                    aliasPending.push(op);
+                }
+            });
+            while (aliasPending.length) {
+                const targets = aliasPending
+                    .splice(0)
+                    .filter((op) => ts.isIdentifier(op) || ts.isPropertyAccessExpression(op))
+                    .map((op) => (ts.isPropertyAccessExpression(op) ? op.name : op));
+                if (!targets.length) break;
+                const raw = session.symbols(targets).filter(present);
+                const aliased = raw.length ? session.aliases(raw).filter(present) : [];
+                for (const group of aliased.length ? session.symbolDeclarations(aliased) : []) {
+                    const alias = group.length === 1 ? group[0] : undefined;
+                    if (
+                        alias &&
+                        ts.isVariableDeclaration(alias) &&
+                        ts.isVariableDeclarationList(alias.parent) &&
+                        alias.parent.flags & ts.NodeFlags.Const &&
+                        alias.initializer
+                    ) {
+                        const next = unwrap(ts, alias.initializer);
+                        if (!aliasSeen.has(next)) {
+                            aliasSeen.add(next);
+                            aliasPending.push(next);
+                        }
+                    }
+                }
+            }
+            for (const { call, fn } of candidates) {
+                if ((!ts.isCallExpression(call) && !ts.isNewExpression(call)) || !resolveCall(call)) continue;
+                const args = call.arguments ?? [];
+                if (!args.length) continue;
+                const list = extraArgsByFn.get(fn) ?? [];
+                for (const arg of args) list.push(arg);
+                extraArgsByFn.set(fn, list);
+            }
+        }
+        // Wave 1b: parameter binding symbols across all functions.
+        const paramIdents = new Set<Node>();
+        const fnParamNodes = new Map<FunctionLike, Node[]>();
+        for (const { fn } of functions.values()) {
+            const list: Node[] = [];
+            for (const p of fn.parameters)
+                visitBind(p.name, (id) => {
+                    paramIdents.add(id);
+                    list.push(id);
+                });
+            fnParamNodes.set(fn, list);
+        }
+        if (paramIdents.size) session.symbols([...paramIdents]);
+        const entries: FnPrime[] = [];
+        const entryByFn = new Map<FunctionLike | undefined, FnPrime>();
+        const makeEntry = (fn?: FunctionLike): FnPrime => {
+            const bindings = new Set<NativeSymbol>();
+            const decls = new Set<Node>();
+            for (const id of (fn && fnParamNodes.get(fn)) || []) {
+                const sym = session.symbols([id])[0];
+                if (sym) bindings.add(sym);
+                decls.add(id.parent);
+            }
+            const entry: FnPrime = { bindings, decls, roots: [] };
+            entries.push(entry);
+            entryByFn.set(fn, entry);
+            return entry;
+        };
+        const rootSyms = new Set<Node>();
+        const shortNodes = new Set<Node>();
+        const collectWrite = (raw: Node) => {
+            const n = unwrap(ts, raw);
+            if (ts.isObjectLiteralExpression(n)) {
+                for (const prop of n.properties) {
+                    if (ts.isShorthandPropertyAssignment(prop)) shortNodes.add(prop);
+                    else if (ts.isPropertyAssignment(prop)) collectWrite(prop.initializer);
+                    else if (ts.isSpreadAssignment(prop)) collectWrite(prop.expression);
+                }
+            } else if (ts.isArrayLiteralExpression(n)) {
+                for (const el of n.elements) {
+                    if (ts.isSpreadElement(el)) collectWrite(el.expression);
+                    else if (!ts.isOmittedExpression(el)) collectWrite(el);
+                }
+            } else {
+                const root = accessRoot(n);
+                if (root) addAccess(root, rootSyms, shortNodes);
+                else if (ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n))
+                    collectWrite(n.expression);
+            }
+        };
+        for (const { fn } of functions.values()) {
+            const entry = makeEntry(fn);
+            for (const p of fn.parameters) if (p.initializer) entry.roots.push(p.initializer);
+            const body = fn.body;
+            if (!body) continue;
+            // Collect body roots matching statement()/refs()/writtenDeclarationId() and nested write targets.
+            const walkBody = (n: Node, inNested: boolean) => {
+                const nested =
+                    inNested ||
+                    (n !== body && (isFunctionLikeDeclaration(ts, n) || ts.isClassStaticBlockDeclaration(n)));
+                if (ts.isBinaryExpression(n)) {
+                    if (n.operatorToken.kind === ts.SyntaxKind.EqualsToken && !nested)
+                        rootSyms.add(ts.isPropertyAccessExpression(n.left) ? n.left.name : n.left);
+                    if (ts.isAssignmentOperator(n.operatorToken.kind)) collectWrite(n.left);
+                } else if (
+                    (ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n)) &&
+                    (n.operator === ts.SyntaxKind.PlusPlusToken || n.operator === ts.SyntaxKind.MinusMinusToken)
+                )
+                    collectWrite(n.operand);
+                else if (ts.isDeleteExpression(n)) collectWrite(n.expression);
+                else if (ts.isForOfStatement(n) || ts.isForInStatement(n)) {
+                    if (ts.isExpression(n.initializer)) collectWrite(n.initializer);
+                }
+                n.forEachChild((child) => walkBody(child, nested));
+            };
+            walkBody(body, false);
+            if (ts.isBlock(body)) {
+                const walkTop = (s: Node) => {
+                    if (ts.isBlock(s)) {
+                        for (const x of s.statements) {
+                            walkTop(x);
+                            if (
+                                ts.isIfStatement(x)
+                                    ? !!x.elseStatement &&
+                                      bothArmsExit(
+                                          statementExits(ts, x.thenStatement),
+                                          statementExits(ts, x.elseStatement),
+                                      )
+                                    : statementExits(ts, x)
+                            )
+                                break;
+                        }
+                    } else if (ts.isIfStatement(s)) {
+                        entry.roots.push(s.expression);
+                        walkTop(s.thenStatement);
+                        if (s.elseStatement) walkTop(s.elseStatement);
+                    } else if (ts.isVariableStatement(s)) {
+                        for (const d of s.declarationList.declarations) if (d.initializer) entry.roots.push(d);
+                    } else if (ts.isTryStatement(s)) {
+                        walkTop(s.tryBlock);
+                        if (s.catchClause) walkTop(s.catchClause.block);
+                        if (s.finallyBlock) walkTop(s.finallyBlock);
+                    } else if (!ts.isFunctionDeclaration(s) && !ts.isClassDeclaration(s) && !ts.isEmptyStatement(s)) {
+                        entry.roots.push(s);
+                    }
+                };
+                walkTop(body);
+            } else {
+                entry.roots.push(body);
+            }
+        }
+        for (const [fn, args] of extraArgsByFn) {
+            const entry = entryByFn.get(fn) ?? makeEntry(fn);
+            for (const arg of args) entry.roots.push(arg);
+        }
+        const valueSymbolOf = (node: Node): NativeSymbol | undefined =>
+            node.parent && ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
+                ? session.shorthands([node.parent])[0]
+                : session.symbols([node])[0];
+        const wouldAccess = (e: Node, entry: FnPrime): boolean => {
+            if (!entry.bindings.size && !entry.decls.size) return false;
+            const root = accessRoot(e);
+            const sym = root ? valueSymbolOf(root) : undefined;
+            if (!sym) return false;
+            if (entry.bindings.has(sym)) return true;
+            const decls = session.symbolDeclarations([sym])[0] ?? [];
+            return !decls.some((d) => d === undefined) && decls.some((d) => d !== undefined && entry.decls.has(d));
+        };
+        const primeRefs = (items: Array<{ entry: FnPrime; root: Node }>, syms: Set<Node>, shorts: Set<Node>) => {
+            const collect = (
+                x: Node,
+                stop: Node,
+                entry: FnPrime,
+                phase: 'roots' | 'members',
+                sOut: Set<Node>,
+                shOut: Set<Node>,
+            ) => {
+                if (x !== stop && (isFunctionLikeDeclaration(ts, x) || ts.isClassLikeDeclaration(x))) return;
+                const isMember = !!(
+                    ts.isIdentifier(x) &&
+                    x.parent &&
+                    ts.isPropertyAccessExpression(x.parent) &&
+                    x.parent.name === x
+                );
+                if (
+                    phase === 'members' &&
+                    !isMember &&
+                    !ts.isIdentifier(x) &&
+                    ts.isExpression(x) &&
+                    wouldAccess(x, entry)
+                )
+                    return;
+                if (ts.isIdentifier(x)) {
+                    if (phase === 'roots' ? !isMember : isMember) addAccess(x, sOut, shOut);
+                }
+                x.forEachChild((c) => collect(c, stop, entry, phase, sOut, shOut));
+            };
+            for (const { entry, root } of items) collect(root, root, entry, 'roots', syms, shorts);
+            const declSyms = new Set<NativeSymbol>();
+            for (const s of syms.size ? session.symbols([...syms]) : []) if (s) declSyms.add(s);
+            for (const s of shorts.size ? session.shorthands([...shorts]) : []) if (s) declSyms.add(s);
+            if (declSyms.size) session.symbolDeclarations([...declSyms]);
+            const mSyms = new Set<Node>();
+            const mShorts = new Set<Node>();
+            for (const { entry, root } of items) collect(root, root, entry, 'members', mSyms, mShorts);
+            const mDecl = new Set<NativeSymbol>();
+            for (const s of mSyms.size ? session.symbols([...mSyms]) : []) if (s && !declSyms.has(s)) mDecl.add(s);
+            for (const s of mShorts.size ? session.shorthands([...mShorts]) : [])
+                if (s && !declSyms.has(s)) mDecl.add(s);
+            if (mDecl.size) session.symbolDeclarations([...mDecl]);
+        };
+        const allRefs = entries.flatMap((entry) => entry.roots.map((root) => ({ entry, root })));
+        primeRefs(allRefs, rootSyms, shortNodes);
+        // Prime valueDeclarations for identifiers directly reachable by expression reading and const alias refs().
+        const valSyms = new Set<NativeSymbol>();
+        const valOwners = new Map<NativeSymbol, Set<FnPrime>>();
+        const scanExpr = (raw: Node, entry: FnPrime) => {
+            const e = unwrap(ts, raw);
+            if (wouldAccess(e, entry)) return;
+            if (ts.isIdentifier(e) && e.text !== 'undefined') {
+                const sym = valueSymbolOf(e);
+                if (!sym) return;
+                valSyms.add(sym);
+                const owners = valOwners.get(sym) ?? new Set<FnPrime>();
+                owners.add(entry);
+                valOwners.set(sym, owners);
+                return;
+            }
+            if (ts.isObjectLiteralExpression(e) && e.properties.length <= 64) {
+                for (const p of e.properties) {
+                    if (ts.isPropertyAssignment(p)) scanExpr(p.initializer, entry);
+                    else if (ts.isShorthandPropertyAssignment(p) && ts.isIdentifier(p.name)) scanExpr(p.name, entry);
+                }
+            } else if (ts.isBinaryExpression(e)) {
+                const op = ts.tokenToString(e.operatorToken.kind) ?? '';
+                if (['&&', '||', '??', '===', '!==', '<', '<=', '>', '>='].includes(op)) {
+                    scanExpr(e.left, entry);
+                    scanExpr(e.right, entry);
+                }
+            } else if (ts.isConditionalExpression(e) || ts.isPrefixUnaryExpression(e)) {
+                e.forEachChild((c) => {
+                    if (ts.isExpression(c)) scanExpr(c, entry);
+                });
+            }
+        };
+        for (const entry of entries) for (const root of entry.roots) scanExpr(root, entry);
+        if (valSyms.size) {
+            const syms = [...valSyms];
+            const decls = session.valueDeclarations(syms);
+            const initRefs: Array<{ entry: FnPrime; root: Node }> = [];
+            syms.forEach((sym, i) => {
+                const d = decls[i];
+                if (
+                    d &&
+                    ts.isVariableDeclaration(d) &&
+                    d.initializer &&
+                    ts.isVariableDeclarationList(d.parent) &&
+                    d.parent.flags & ts.NodeFlags.Const
+                )
+                    for (const entry of valOwners.get(sym) ?? []) initRefs.push({ entry, root: d.initializer });
+            });
+            if (initRefs.length) primeRefs(initRefs, new Set(), new Set());
+        }
+    }
+    primeDecisionSession();
     for (const [id, { node, fn }] of functions) {
         const c = context(fn),
             limits = new Set<string>();
@@ -360,7 +744,7 @@ export function extractDecisions(ctx: QueryContext): FlowSnapshot {
             const value = expr && unwrap(ts, expr);
             const targetId =
                 value && (ts.isCallExpression(value) || ts.isNewExpression(value)) ? resolveCall(value) : undefined;
-            const writtenSymbolId = writtenDeclarationId(ts, checker, n, (d) => definitions.get(d));
+            const writtenSymbolId = writtenDeclarationId(ts, session, n, (d) => definitions.get(d));
             const sourceText = text(n);
             const added = appendOperation(
                 unit.operations,
@@ -573,8 +957,11 @@ export function extractDecisions(ctx: QueryContext): FlowSnapshot {
                         defaultValue: undefined,
                     });
             }
-        const fnPath = fn.getSourceFile().fileName;
-        if (parseErrors.has(collection.relative(fnPath) ?? fnPath))
+        const fnSource = fn.getSourceFile();
+        const fnRel =
+            session.pathOf(fnSource) ??
+            (session.isDependency(fnSource) ? undefined : collection.relative(fnSource.fileName));
+        if (fnRel !== undefined && parseErrors.has(fnRel))
             limits.add(
                 'Source has syntactic diagnostics; extracted structure is partial and expression evaluation is disabled.',
             );

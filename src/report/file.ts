@@ -1,8 +1,11 @@
+// @feature checked-change-reports
+
 import { parse } from 'yaml';
 import type { ReportDocument } from './model';
 
 export const REPORT_MAX_INPUT_BYTES = 1024 * 1024;
 
+// @topic [yaml-parsing, report-claim-checking]
 /**
  * Parses a `*.report.yaml` text. Only the YAML shape is checked here; every rule about fields, anchors
  * and markers is a checker finding, so an agent sees all problems at once.

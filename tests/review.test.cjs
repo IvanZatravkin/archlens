@@ -7,16 +7,8 @@ const test = require('node:test'),
 const { buildViews, snapshotFromText } = require('../dist/review/build');
 const { assembleReviewBundle } = require('../dist/review/assemble');
 const { loadInputsFromManifest } = require('../dist/connectors/host');
-const { readReviewGit } = require('../dist/review/snapshot');
-const { jsonChanges, markdownHeadings } = require('../dist/review/metadata');
-const {
-    usages,
-    selectExamples,
-    preferredSite,
-    modules,
-    reviewModules,
-    changedCallables,
-} = require('../dist/review/queries');
+const { readReviewGit, readReviewDirectory } = require('../dist/review/snapshot');
+const reviewQueries = require('./support/review-queries.cjs');
 const { renderReviewViews } = require('../dist/review/report');
 const { readReviewReport } = require('../dist/review/stored');
 const base = {
@@ -34,124 +26,7 @@ const head = {
     'config.json': '{"x":2}',
 };
 const make = (a = base, b = head) => buildViews(snapshotFromText(a, 'Before'), snapshotFromText(b, 'After'));
-test('review inventory and graph membership include Markdown and ordinary JSON', () => {
-    const d = make();
-    assert.equal(d.artifacts.length, 5);
-    for (const p of ['README.md', 'config.json']) {
-        assert(d.artifacts.find((f) => f.path === p && f.status === 'modified'));
-        assert(d.review.nodes.find((n) => n.file === p && n.kind === 'file'));
-    }
-    assert.equal(
-        modules(d).reduce((s, m) => s + m.files.length, 0),
-        5,
-    );
-});
-test('declaration body changes do not imply signature changes', () => {
-    const d = make(),
-        f = d.review.nodes.find((n) => n.name === 'f');
-    assert.equal(f.apiChanged, false);
-    assert.equal(f.status, 'modified');
-    assert.equal(changedCallables(d)[0].name, 'f');
-});
-test('preferred call site points to added second occurrence, not unchanged first call', () => {
-    const d = make(),
-        f = d.review.nodes.find((n) => n.name === 'f');
-    const u = usages(d, f.id);
-    assert.equal(u.length, 1);
-    assert.equal(u[0].edge.changes.beforeSites, 1);
-    assert.equal(u[0].edge.changes.afterSites, 2);
-    assert.deepEqual(preferredSite(u[0].edge), { side: 'head', index: 1 });
-});
-test('duplicate identical new invocation is found by multiplicity', () => {
-    const d = make(base, { ...head, 'src/ui/a.ts': head['src/ui/a.ts'].replace('f(2)', 'f(1)') }),
-        f = d.review.nodes.find((n) => n.name === 'f');
-    assert.equal(preferredSite(usages(d, f.id)[0].edge).index, 1);
-});
-test('unchanged consumers are retained with unchanged target signature', () => {
-    const d = make(base, { ...head, 'src/ui/a.ts': base['src/ui/a.ts'] }),
-        f = d.review.nodes.find((n) => n.name === 'f');
-    const u = usages(d, f.id);
-    assert.equal(u.length, 1);
-    assert.equal(u[0].caller.status, 'unchanged');
-    assert.equal(u[0].reason, 'Unchanged caller / observed use');
-});
-test('caller samples are deterministic and retain access to full complement', () => {
-    const a = { ...base },
-        b = { ...head };
-    for (let i = 0; i < 60; i++) {
-        const p = `src/m${i % 10}/n${i}.ts`;
-        a[p] = b[p] = `import {f} from '../core/f';export function n${i}(){return f(${i})}`;
-    }
-    const d = make(a, b),
-        f = d.review.nodes.find((n) => n.name === 'f'),
-        all = usages(d, f.id),
-        sample = selectExamples(all);
-    assert.equal(all.length, 61);
-    assert.equal(sample.length, 6);
-    assert.equal(new Set(sample.map((u) => u.module)).size, 6);
-    assert.equal(sample[0].edge.changes.usage, true);
-    assert.deepEqual(
-        sample.map((u) => u.edge.id),
-        selectExamples(all).map((u) => u.edge.id),
-    );
-});
-test('constructor detail includes construction usages resolved to its owning class', () => {
-    const d = make(
-        {
-            'a.ts': 'export class A{constructor(public n=1){}}',
-            'b.ts': 'import {A} from "./a"; export function make(){return new A(3)}',
-        },
-        {
-            'a.ts': 'export class A{constructor(public n=2){}}',
-            'b.ts': 'import {A} from "./a"; export function make(){return new A(3)}',
-        },
-    );
-    const n = d.review.nodes.find((n) => n.kind === 'constructor');
-    assert(n.ownerId);
-    assert.equal(usages(d, n.id).length, 1);
-});
-test('JSON imports can be real compiler observations; Markdown does not acquire fake calls', () => {
-    const files = { ...base, 'src/core/f.ts': 'import c from "../../config.json";export function f(){return c.x;}' };
-    const d = make(files, files);
-    assert(d.review.edges.some((e) => e.target === 'config.json#file' && e.kind === 'import'));
-    assert(!d.review.edges.some((e) => e.target === 'README.md#file'));
-});
-test('JSON value diff is key-order independent and uses escaped pointers', () => {
-    assert.deepEqual(jsonChanges('{"x":1,"y":2}', '{"y":2,"x":1}').changes, []);
-    const d = jsonChanges('{"a/b":{"~v":1}}', '{"a/b":{"~v":2}}');
-    assert.equal(d.changes[0].path, '/a~1b/~0v');
-});
-test('JSON added files expose leaf values, not one opaque root blob', () => {
-    const d = jsonChanges(undefined, '{"presentation":{"kind":"sway","period":12}}');
-    assert.deepEqual(
-        d.changes.map((c) => c.path),
-        ['/presentation/kind', '/presentation/period'],
-    );
-    assert(d.changes.every((c) => c.kind === 'added'));
-});
-test('JSON distinguishes null, absent, empty object and empty array', () => {
-    assert.equal(jsonChanges('{"v":null}', '{}').changes[0].kind, 'removed');
-    assert.equal(jsonChanges('{"v":{}}', '{"v":[]}').changes[0].kind, 'modified');
-    assert.equal(jsonChanges('{}', '{"v":{}}').changes[0].kind, 'added');
-});
-test('JSON invalid and duplicate keys refuse misleading structured comparisons', () => {
-    assert(jsonChanges('{bad', '{}').error);
-    assert(jsonChanges('{"a":1,"a":2}', '{}').error);
-    assert(jsonChanges('{"a":{"\\u0062":1,"b":2}}', '{}').error);
-    assert(!jsonChanges('{"a":{"x":1},"b":{"x":2}}', '{}').error);
-});
-test('JSON __proto__ is treated as data and never pollutes objects', () => {
-    const r = jsonChanges('{}', '{"__proto__":{"polluted":true}}');
-    assert.equal(r.changes[0].path, '/__proto__/polluted');
-    assert.equal({}.polluted, undefined);
-});
-test('Markdown heading index ignores fenced code and exposes actual sections', () => {
-    const h = markdownHeadings('# Real\n```md\n# Fake\n```\n## Next');
-    assert.deepEqual(
-        h.map((h) => h.title),
-        ['Real', 'Next'],
-    );
-});
+reviewQueries.registerMetadataAndQueryTests({ test, assert, base, head, make });
 function repo(t) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-views-'));
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -182,6 +57,22 @@ test('new Git reader captures every text type and inventory includes binary/excl
     assert.equal(r.entries.find((e) => e.path === 'dist/file.txt').availability, 'excluded');
     assert.equal(r.entries.find((e) => e.path === 'odd.dat').availability, 'binary');
     assert(!r.files['external.md']);
+});
+test('a .env file is listed with its change, without its contents; templates stay readable', (t) => {
+    const { dir, g, write } = repo(t);
+    const secrets = ['.env', '.env.local', 'apps/web/.env.production', '.envrc', 'deploy/production.env'];
+    const templates = ['.env.example', '.env.sample', '.env.template'];
+    for (const file of [...secrets, ...templates]) write(file, 'TOKEN=invented\n');
+    g('add', '-A', '-f');
+    g('commit', '-qm', 'base');
+    for (const capture of [readReviewGit(dir, 'HEAD'), readReviewDirectory(dir, 'directory')]) {
+        for (const file of secrets) {
+            const entry = capture.entries.find((e) => e.path === file);
+            assert.deepEqual([entry.availability, typeof entry.oid], ['excluded', 'string'], file);
+            assert.equal(capture.files[file], undefined, file);
+        }
+        for (const file of templates) assert.equal(capture.files[file], 'TOKEN=invented\n', file);
+    }
 });
 test('binary changes are detectable with Git object hashes; oversized file remains in inventory', (t) => {
     const { dir, g, write } = repo(t);
@@ -253,33 +144,9 @@ test('CLI emits all-file views and refuses overwriting results', (t) => {
     assert(fs.existsSync(path.join(out, 'review.html')));
     assert.throws(() => cp.execFileSync(process.execPath, args, { stdio: 'pipe' }));
 });
-test('removed invocation selects deleted source, not a surviving unchanged site', () => {
-    const old = { ...base, 'src/ui/a.ts': 'import {f} from "../core/f";export function a(){return f(1)+f(2)}' };
-    const d = make(old, { ...head, 'src/ui/a.ts': base['src/ui/a.ts'] }),
-        f = d.review.nodes.find((n) => n.name === 'f');
-    assert.deepEqual(preferredSite(usages(d, f.id)[0].edge), { side: 'base', index: 1 });
-});
-test('composition retains unchanged module endpoints of newly introduced boundaries', () => {
-    const a = { ...base, 'src/render/draw.ts': 'export function draw(){return 1}' };
-    const b = {
-        ...head,
-        'src/render/draw.ts': a['src/render/draw.ts'],
-        'src/ui/a.ts': 'import {draw} from "../render/draw";export function a(){return draw()}',
-    };
-    const d = make(a, b),
-        shown = reviewModules(d);
-    assert.equal(shown.find((m) => m.id === 'src/render').changed.length, 0);
-    assert(shown.find((m) => m.id === 'src/render'));
-});
+reviewQueries.registerRemainingQueryTests({ test, assert, base, head, make });
 
-test('assembleReviewBundle attaches spans, gates, coverage and testResults with source paths and status lines', async (t) => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-assemble-inputs-'));
-    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-    const sha = (buf) => require('node:crypto').createHash('sha256').update(buf).digest('hex');
-
-    const baseSnap = { ...snapshotFromText(base, 'Before'), revision: '1111111aaaa' };
-    const headSnap = { ...snapshotFromText(head, 'After'), revision: '2222222bbbb' };
-
+function writeBundleInputs(dir, baseSnap, headSnap, sha) {
     const traceBase = JSON.stringify({
         traceEvents: [{ ph: 'X', pid: 1, tid: 1, name: 'step', ts: 0, dur: 2000 }],
     });
@@ -341,7 +208,10 @@ test('assembleReviewBundle attaches spans, gates, coverage and testResults with 
             ],
         }),
     );
+    return { baseManifest, headManifest, gatesHead, jestJson };
+}
 
+async function assertSingleBundle(baseSnap, headSnap, baseManifest, headManifest) {
     const loadedBase = loadInputsFromManifest(baseManifest, {
         headRevision: baseSnap.revision,
         revisionSide: 'base',
@@ -376,7 +246,9 @@ test('assembleReviewBundle attaches spans, gates, coverage and testResults with 
     assert.match(bundle.gates.base.statusLines[0], /^Revision: matched \(1111111\)/);
     assert.equal(bundle.gates.head.checks.inputs[0].path, 'gates-head.json');
     assert.match(bundle.gates.head.statusLines[0], /^Revision: matched \(2222222\)/);
+}
 
+async function assertMultipleBundles(dir, baseSnap, headSnap, baseManifest, gatesHead, jestJson, sha) {
     // loadCliBundleInputs carries every test-results and gates entry into the bundle without dropping any.
     const { loadCliBundleInputs } = require('../dist/cli/inputs');
     const gatesExtra = JSON.stringify({ schemaVersion: 1, gates: [{ id: 'g2', passed: false }] });
@@ -436,4 +308,16 @@ test('assembleReviewBundle attaches spans, gates, coverage and testResults with 
         multiBundle.gates.head.map((r) => r.checks.inputs[0].path),
         ['gates-head.json', 'gates-extra.json'],
     );
+}
+
+test('assembleReviewBundle attaches spans, gates, coverage and testResults with source paths and status lines', async (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-assemble-inputs-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const sha = (buf) => require('node:crypto').createHash('sha256').update(buf).digest('hex');
+
+    const baseSnap = { ...snapshotFromText(base, 'Before'), revision: '1111111aaaa' };
+    const headSnap = { ...snapshotFromText(head, 'After'), revision: '2222222bbbb' };
+    const { baseManifest, headManifest, gatesHead, jestJson } = writeBundleInputs(dir, baseSnap, headSnap, sha);
+    await assertSingleBundle(baseSnap, headSnap, baseManifest, headManifest);
+    await assertMultipleBundles(dir, baseSnap, headSnap, baseManifest, gatesHead, jestJson, sha);
 });

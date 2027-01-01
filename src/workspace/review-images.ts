@@ -1,3 +1,5 @@
+// @feature review-picture-generation
+
 import type { NodeDelta } from '../core/model';
 import { cycles } from '../core/cycles';
 import { moduleOf } from '../review/queries';
@@ -13,11 +15,8 @@ export const IMAGE_DETAIL_LIMIT = 8;
 const ordered = (values: Iterable<string>) => [...new Set(values)].sort();
 const declaration = (n: NodeDelta) => !['file', 'package', 'unresolved'].includes(n.kind);
 
-export function reviewImagePlan(index: WorkspaceIndex, budget = 4) {
-    if (!Number.isSafeInteger(budget) || budget < 0 || budget > 20)
-        throw new Error('Image drill budget must be an integer from 0 to 20.');
-    const data = index.data,
-        review = data.review;
+const imageContracts = (index: WorkspaceIndex) => {
+    const review = index.data.review;
     const contracts = review.nodes.filter(declaration).flatMap((n) => {
         if (n.before && n.after && n.apiChanged === false && n.before.exported === n.after.exported) return [];
         const edges = index.relationships(n.id, 'incoming', IMAGE_FILTER).filter((e) => !index.within(e.source, n.id));
@@ -32,6 +31,11 @@ export function reviewImagePlan(index: WorkspaceIndex, budget = 4) {
                 .filter((file) => file !== index.file(id)),
         ).size;
     contracts.sort((a, b) => breadth(b.id, b.edgeIds) - breadth(a.id, a.edgeIds) || a.id.localeCompare(b.id));
+    return contracts;
+};
+
+const imageCandidates = (index: WorkspaceIndex) => {
+    const review = index.data.review;
     const candidates = new Map<string, { name: string; removed: string[]; added: string[] }>();
     for (const n of review.nodes.filter(declaration)) {
         if (!['removed', 'added'].includes(n.status) || (n.ownerId && index.nodes.get(n.ownerId)?.kind !== 'file'))
@@ -43,6 +47,11 @@ export function reviewImagePlan(index: WorkspaceIndex, budget = 4) {
     const sameNames = [...candidates.values()]
         .filter((c) => c.removed.length && c.added.length)
         .sort((a, b) => a.name.localeCompare(b.name));
+    return sameNames;
+};
+
+const imageCycles = (index: WorkspaceIndex) => {
+    const review = index.data.review;
     const scc = (side: 'before' | 'after') =>
         cycles(
             review.nodes.flatMap((n) => (n[side] ? [n[side]!] : [])),
@@ -51,6 +60,17 @@ export function reviewImagePlan(index: WorkspaceIndex, budget = 4) {
     const beforeSccs = scc('before'),
         afterSccs = scc('after');
     const newSccs = afterSccs.filter((c) => !beforeSccs.some((b) => JSON.stringify(b) === JSON.stringify(c)));
+    return { before: beforeSccs, after: afterSccs, added: newSccs };
+};
+
+const imageOwners = (
+    index: WorkspaceIndex,
+    contracts: ReturnType<typeof imageContracts>,
+    sameNames: ReturnType<typeof imageCandidates>,
+    newSccs: ReturnType<typeof imageCycles>['added'],
+) => {
+    const data = index.data,
+        review = data.review;
     const files = [...index.nodes.values()].filter((n) => n.kind === 'file' && !n.historyOnly);
     const owners = files
         .map((file) => {
@@ -136,6 +156,10 @@ export function reviewImagePlan(index: WorkspaceIndex, budget = 4) {
         for (let j = 0; j < a.rank.length; j++) if (a.rank[j] !== b.rank[j]) return b.rank[j]! - a.rank[j]!;
         return a.path.localeCompare(b.path) || a.id.localeCompare(b.id);
     });
+    return owners;
+};
+
+const imageSelection = (owners: ReturnType<typeof imageOwners>, budget: number) => {
     const covered = new Set<string>();
     const tokens = (f: (typeof owners)[number]) => [...f.signals.map((s) => 'class:' + s), 'area:' + f.area];
     const selected: (typeof owners)[number][] = [];
@@ -148,6 +172,12 @@ export function reviewImagePlan(index: WorkspaceIndex, budget = 4) {
         tokens(next).forEach((t) => covered.add(t));
     }
     const omitted = owners.filter((f) => !selected.includes(f));
+    return { selected, omitted, selectionReasons };
+};
+
+const imageDependencies = (index: WorkspaceIndex) => {
+    const data = index.data,
+        review = data.review;
     const dependencies = new Map<
         string,
         { area: string; target: string; name: string; category: string; before: string[]; after: string[] }
@@ -190,7 +220,17 @@ export function reviewImagePlan(index: WorkspaceIndex, budget = 4) {
             (a, b) =>
                 b.added.length - a.added.length || a.name.localeCompare(b.name) || a.target.localeCompare(b.target),
         );
-    const areas = structuralAreas(index).map((a) => ({
+    return { dependencyRows, importTotals };
+};
+
+const imageAreas = (
+    index: WorkspaceIndex,
+    selected: ReturnType<typeof imageSelection>['selected'],
+    omitted: ReturnType<typeof imageSelection>['omitted'],
+    importTotals: ReturnType<typeof imageDependencies>['importTotals'],
+    dependencyRows: ReturnType<typeof imageDependencies>['dependencyRows'],
+) =>
+    structuralAreas(index).map((a) => ({
         id: a.id,
         name: a.name,
         changedIds: a.changedIds,
@@ -201,6 +241,18 @@ export function reviewImagePlan(index: WorkspaceIndex, budget = 4) {
         dependencies: dependencyRows.filter((d) => d.area === a.name),
         unavailable: a.unavailable.map((u) => ({ path: u.artifact.path, before: u.before, after: u.after })),
     }));
+
+export function reviewImagePlan(index: WorkspaceIndex, budget = 4) {
+    if (!Number.isSafeInteger(budget) || budget < 0 || budget > 20)
+        throw new Error('Image drill budget must be an integer from 0 to 20.');
+    const { review } = index.data;
+    const contracts = imageContracts(index);
+    const sameNames = imageCandidates(index);
+    const sccs = imageCycles(index);
+    const owners = imageOwners(index, contracts, sameNames, sccs.added);
+    const { selected, omitted, selectionReasons } = imageSelection(owners, budget);
+    const { dependencyRows, importTotals } = imageDependencies(index);
+    const areas = imageAreas(index, selected, omitted, importTotals, dependencyRows);
     const topologies = {
         before: structureTopology(index, 'before', IMAGE_FILTER),
         after: structureTopology(index, 'after', IMAGE_FILTER),
@@ -224,7 +276,7 @@ export function reviewImagePlan(index: WorkspaceIndex, budget = 4) {
         areas,
         contracts,
         candidates: sameNames,
-        sccs: { before: beforeSccs, after: afterSccs, added: newSccs },
+        sccs,
         topologies,
         unknowns: review.unknowns,
     };

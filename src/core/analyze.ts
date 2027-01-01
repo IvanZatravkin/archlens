@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import type { Engine, StoreCache } from 'arch-engine/engine';
 import { defineFactKey, sourceTreeFactsKey, type QueryContext, type ReviewSourceTree } from 'arch-engine/querying';
 import { decisionExtension, decisionFactsKey } from '../decision/extension';
@@ -11,10 +13,11 @@ import { projectModules } from './project-modules';
 import { declRefId, projectRelations } from './project-relations';
 import { assertPath, stable } from './util';
 
+// @topic ts-compiler-adapter
 export type AnalysisContext = QueryContext;
 export type AnalyzeReviewSide = (snapshot: Snapshot, config?: Config, cache?: StoreCache | false) => ReviewSideResult;
 
-const observeFactKey = defineFactKey<null>('archlens.observe.v1');
+const observeFactKey = defineFactKey<null>('archlens.observe.v2');
 
 function prepareSnapshot(
     snapshot: Snapshot,
@@ -104,6 +107,7 @@ function buildAnalysis(
     return result;
 }
 
+// @topic ts-compiler-adapter
 /** Analyze captured source text on the pinned arch-engine provider without executing target code. */
 export function analyze(
     snapshot: Snapshot,
@@ -123,6 +127,7 @@ export function analyze(
     return buildAnalysis(engine, snapshot, engineSnapshot, config, start);
 }
 
+// @topic ts-compiler-adapter
 /** Analyze one review side (analysis, execution, decision) in a single arch-engine run. */
 export const analyzeReviewSide: AnalyzeReviewSide = (
     snapshot: Snapshot,

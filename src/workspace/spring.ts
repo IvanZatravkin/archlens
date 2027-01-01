@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 /** Deterministic, bounded spring placement of a visible hierarchy cut.
  * Positions are solved once, not animated. Consumer breadth controls spring stiffness;
  * degree normalization prevents a shared utility from collapsing all modules into a star.
@@ -15,6 +17,7 @@ interface Link {
     b: number;
     weight: number;
 }
+// @topic orthogonal-edge-routing
 export function connectionWeight(consumers: number, degreeA: number, degreeB: number): number {
     return Math.log2(2 + Math.max(0, consumers)) / Math.sqrt(Math.max(1, degreeA, degreeB));
 }
@@ -26,6 +29,7 @@ function intersects(a: Rect, b: Rect, gap = 0, gapY = gap): boolean {
         a.y + a.height + gapY > b.y
     );
 }
+// @topic rect-geometry
 export function boxCollisions(rects: Record<string, Rect>, pairs: string[][]): [string, string][] {
     const out: [string, string][] = [];
     for (const ids of pairs)
@@ -36,6 +40,34 @@ export function boxCollisions(rects: Record<string, Rect>, pairs: string[][]): [
 }
 /** Extra clearance between linked boxes so a connection label fits between them. */
 type LabelRoom = { x: number; y: number };
+function finishPlacement(
+    items: Box[],
+    gap: number,
+    clearance: (a: Box, b: Box) => LabelRoom,
+): { width: number; height: number } {
+    // Finite exact overlap repair, preserving solved X order rather than keeping jitter alive.
+    const sorted = [...items].sort((a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id));
+    for (let i = 0; i < sorted.length; i++) {
+        const b = sorted[i]!;
+        for (let retry = 0; retry <= i; retry++) {
+            const obstacle = sorted
+                .slice(0, i)
+                .find((a) => intersects(a, b, 12 + clearance(a, b).x, 12 + clearance(a, b).y));
+            if (!obstacle) break;
+            b.y = obstacle.y + obstacle.height + gap + clearance(obstacle, b).y;
+        }
+    }
+    const minX = Math.min(...items.map((b) => b.x)),
+        minY = Math.min(...items.map((b) => b.y));
+    for (const b of items) {
+        b.x = Math.round((b.x - minX) * 10) / 10;
+        b.y = Math.round((b.y - minY) * 10) / 10;
+    }
+    return {
+        width: Math.max(...items.map((b) => b.x + b.width)),
+        height: Math.max(...items.map((b) => b.y + b.height)),
+    };
+}
 function settle(items: Box[], links: Link[], maxWidth: number, room?: LabelRoom): { width: number; height: number } {
     const n = items.length,
         gap = 22;
@@ -139,29 +171,9 @@ function settle(items: Box[], links: Link[], maxWidth: number, room?: LabelRoom)
         resolve(1);
     }
     for (let k = 0; k < 45; k++) resolve(1);
-    // Finite exact overlap repair, preserving solved X order rather than keeping jitter alive.
-    const sorted = [...items].sort((a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id));
-    for (let i = 0; i < sorted.length; i++) {
-        const b = sorted[i]!;
-        for (let retry = 0; retry <= i; retry++) {
-            const obstacle = sorted
-                .slice(0, i)
-                .find((a) => intersects(a, b, 12 + clearance(a, b).x, 12 + clearance(a, b).y));
-            if (!obstacle) break;
-            b.y = obstacle.y + obstacle.height + gap + clearance(obstacle, b).y;
-        }
-    }
-    const minX = Math.min(...items.map((b) => b.x)),
-        minY = Math.min(...items.map((b) => b.y));
-    for (const b of items) {
-        b.x = Math.round((b.x - minX) * 10) / 10;
-        b.y = Math.round((b.y - minY) * 10) / 10;
-    }
-    return {
-        width: Math.max(...items.map((b) => b.x + b.width)),
-        height: Math.max(...items.map((b) => b.y + b.height)),
-    };
+    return finishPlacement(items, gap, clearance);
 }
+// @topic orthogonal-edge-routing
 export function springLayout(
     p: {
         nodes: Pick<WorkspaceProjection['nodes'][number], 'id' | 'parent' | 'children' | 'height' | 'status'>[];
@@ -172,35 +184,7 @@ export function springLayout(
     viewportWidth = 1000,
     options: { nested?: boolean; labelRoom?: LabelRoom } = {},
 ): LayoutResult {
-    if (!options.nested) {
-        // Cluster view lays out the visible frontier; ownership is retained as a path label.
-        // The separate Hierarchy representation keeps all enclosing frames.
-        const degree = new Map<string, number>();
-        for (const b of p.bundles) {
-            degree.set(b.source, (degree.get(b.source) ?? 0) + 1);
-            degree.set(b.target, (degree.get(b.target) ?? 0) + 1);
-        }
-        const leaves = p.nodes
-            .filter((n) => p.leaves.includes(n.id))
-            .sort(
-                (a, b) =>
-                    (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0) ||
-                    Number(a.status === 'unchanged') - Number(b.status === 'unchanged') ||
-                    a.id.localeCompare(b.id),
-            );
-        p = {
-            ...p,
-            roots: leaves.map((n) => n.id),
-            nodes: leaves.map((n) => ({
-                ...n,
-                parent: undefined,
-                children: [],
-                expanded: false,
-                height: 94,
-            })),
-            leaves: leaves.map((n) => n.id),
-        };
-    }
+    if (!options.nested) p = clusterFrontier(p);
     const byId = new Map(p.nodes.map((n) => [n.id, n])),
         nodes: LayoutResult['nodes'] = {};
     const mobile = viewportWidth <= 760,
@@ -292,7 +276,37 @@ export function springLayout(
         height: size.height + 24,
     };
 }
+function clusterFrontier(p: Parameters<typeof springLayout>[0]): Parameters<typeof springLayout>[0] {
+    // Cluster view lays out the visible frontier; ownership is retained as a path label.
+    // The separate Hierarchy representation keeps all enclosing frames.
+    const degree = new Map<string, number>();
+    for (const b of p.bundles) {
+        degree.set(b.source, (degree.get(b.source) ?? 0) + 1);
+        degree.set(b.target, (degree.get(b.target) ?? 0) + 1);
+    }
+    const leaves = p.nodes
+        .filter((n) => p.leaves.includes(n.id))
+        .sort(
+            (a, b) =>
+                (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0) ||
+                Number(a.status === 'unchanged') - Number(b.status === 'unchanged') ||
+                a.id.localeCompare(b.id),
+        );
+    return {
+        ...p,
+        roots: leaves.map((n) => n.id),
+        nodes: leaves.map((n) => ({
+            ...n,
+            parent: undefined,
+            children: [],
+            expanded: false,
+            height: 94,
+        })),
+        leaves: leaves.map((n) => n.id),
+    };
+}
 type Point = { x: number; y: number };
+// @topic orthogonal-edge-routing
 /** Bounded obstacle-aware routing. Parallel paths use different candidate corridors. */
 export function routeOrthogonal(a: Point, b: Point, obstacles: Rect[], index = 0): Point[] {
     const crosses = (p: Point, q: Point, r: Rect) =>
@@ -343,6 +357,7 @@ export function routeOrthogonal(a: Point, b: Point, obstacles: Rect[], index = 0
     }
     return best.filter((p, i) => !i || p.x !== best[i - 1]!.x || p.y !== best[i - 1]!.y);
 }
+// @topic orthogonal-edge-routing
 /** Chooses a label box on (or, failing that, beside) a route that covers no obstacle and stays inside the scene.
  * Longer segments and their middles are tried first; offsets grow perpendicular to the segment.
  * Returns undefined when no such box exists, so the caller never paints over an obstacle.

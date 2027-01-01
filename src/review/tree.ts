@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 /**
  * Folder-tree storage of a review (docs/review-tree-report.md): each item goes to the folder of the file it
  * belongs to, and composing every folder's records restores the review exactly. Pure; the browser reuses it.
@@ -19,6 +21,7 @@ interface Family {
     /** Repository path the item belongs to; anything else stores it at the root. */
     file(item: unknown, key: string, side: Side, lookup: Lookup): unknown;
 }
+// @topic review-tree-partitioning
 /** One stored item. `i` is its position in the original array or key order. */
 export interface StoredRecord {
     f: string;
@@ -27,6 +30,7 @@ export interface StoredRecord {
     i: number;
     v: unknown;
 }
+// @topic review-tree-partitioning
 /** The review with every partitioned container emptied in place, and without its history sidecar. */
 export type RepositoryData = Omit<ReviewViewsData, 'history'>;
 
@@ -89,6 +93,7 @@ const CONTAINERS: Container[] = FAMILIES.flatMap((family) => {
 const containerKey = (f: string, s: string | undefined) => (s ? `${f}/${s}` : f);
 const BY_KEY = new Map(CONTAINERS.map((c) => [containerKey(c.family.f, c.s), c]));
 
+// @topic review-tree-partitioning
 /** The folder that stores an item of this repository path; '' is the root. Paths that could escape go to the root. */
 export function folderOf(file: unknown): string {
     if (typeof file !== 'string') return '';
@@ -121,6 +126,7 @@ function detach(root: Record<string, unknown>, path: string[], empty: unknown, c
     return items;
 }
 
+// @topic review-tree-partitioning
 /** Split a review into repository-level data and each folder's records, without copying any item. */
 export function partitionReview(data: ReviewViewsData): {
     repository: RepositoryData;
@@ -155,6 +161,7 @@ export function partitionReview(data: ReviewViewsData): {
     return { repository, folders };
 }
 
+// @topic review-tree-partitioning
 /** Collects records in any order and restores the review they were partitioned from. */
 export function reviewComposer(repository: RepositoryData): {
     add(record: StoredRecord): void;

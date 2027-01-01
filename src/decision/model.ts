@@ -1,4 +1,7 @@
+// @feature decision-and-execution-analysis
+
 import type { Location, Status } from '../core/model';
+// @topic decision-gate-extraction
 /** Bounded, inert expression IR. It is not executable JavaScript. */
 export interface Expression {
     kind: 'literal' | 'undefined' | 'input' | 'object' | 'array' | 'unary' | 'binary' | 'conditional' | 'unknown';
@@ -14,6 +17,7 @@ export interface Expression {
     fields?: Record<string, Expression>;
     reason?: string;
 }
+// @topic decision-gate-extraction
 export interface Input {
     origin: 'parameter' | 'declared-property' | 'observed-property';
     key: string;
@@ -26,11 +30,13 @@ export interface Input {
     defaultValue?: Expression;
     location: Location;
 }
+// @topic decision-gate-extraction
 export interface GuardRef {
     id: string;
     arm: 'true' | 'false';
     origin?: 'branch' | 'continuation';
 }
+// @topic decision-gate-extraction
 export interface Gate {
     id: string;
     kind: 'if' | 'conditional' | 'short-circuit';
@@ -42,6 +48,7 @@ export interface Gate {
     region: string[];
     lexicalRegionId?: string;
 }
+// @topic decision-gate-extraction
 export interface Operation {
     id: string;
     kind: 'call' | 'construct' | 'write' | 'return' | 'throw' | 'value' | 'opaque';
@@ -60,6 +67,7 @@ export interface Operation {
     /** A return-call is still a call, but has no normal successor after it. */
     terminal?: 'return' | 'throw';
 }
+// @topic decision-gate-extraction
 export interface FlowFunction {
     id: string;
     name: string;
@@ -69,6 +77,7 @@ export interface FlowFunction {
     operations: Operation[];
     limits: string[];
 }
+// @topic decision-gate-extraction
 export interface CallBinding {
     id: string;
     ownerId: string;
@@ -79,26 +88,31 @@ export interface CallBinding {
     spreadFrom?: number;
     deferred: boolean;
 }
+// @topic decision-gate-extraction
 export interface FlowSnapshot {
     functions: Record<string, FlowFunction>;
     calls: CallBinding[];
 }
+// @topic decision-gate-extraction
 export interface DecisionData {
     schemaVersion: 1;
     base: FlowSnapshot;
     head: FlowSnapshot;
 }
+// @topic decision-gate-extraction
 export interface Delta<T> {
     id: string;
     status: Status;
     before?: T;
     after?: T;
 }
+// @topic decision-gate-extraction
 export type Value =
     | { kind: 'unknown'; reason: string }
     | { kind: 'undefined' }
     | { kind: 'scalar'; value: string | number | boolean | null }
     | { kind: 'object'; fields: Record<string, Value>; unknownFields?: Value };
+// @topic decision-gate-extraction
 export interface Evaluation {
     result: 'true' | 'false' | 'unknown';
     explanation: string;

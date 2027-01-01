@@ -1,8 +1,11 @@
+// @feature workspace-review-viewer
+
 import type { ReviewViewsData } from '../review/model';
 import { ensureSource } from './lazy';
 import { element, button } from '../atlas-viewer/dom';
 import { diffLines, type DiffLine } from '../atlas/source-diff';
 import type { Location, NodeDelta } from '../core/model';
+// @topic viewer-dom-inspection
 export function declarationText(data: ReviewViewsData, n: NodeDelta, side: 'base' | 'head'): string | undefined {
     const item = side === 'base' ? n.before : n.after;
     if (!item) return undefined;
@@ -16,6 +19,7 @@ export function declarationText(data: ReviewViewsData, n: NodeDelta, side: 'base
               .slice(l.line - 1, l.endLine)
               .join('\n');
 }
+// @topic [viewer-dom-inspection, line-diffing]
 export function diffRow(r: DiffLine): HTMLElement {
     const row = element('div', 'diff-line ' + r.kind);
     row.dataset.beforeLine = String(r.before ?? '');
@@ -28,6 +32,7 @@ export function diffRow(r: DiffLine): HTMLElement {
     );
     return row;
 }
+// @topic [viewer-dom-inspection, line-diffing]
 export function sourceDiff(
     before: string | undefined,
     after: string | undefined,
@@ -99,6 +104,7 @@ export function sourceDiff(
     host.append(content, controls);
     return host;
 }
+// @topic viewer-dom-inspection
 export function snippet(text: string | undefined, loc: Location | undefined): HTMLElement {
     const box = element('div', 'code-scroll snippet');
     if (!loc) {
@@ -123,6 +129,7 @@ export function snippet(text: string | undefined, loc: Location | undefined): HT
     return box;
 }
 
+// @topic viewer-dom-inspection
 export function evidenceSnippet(data: ReviewViewsData, side: 'base' | 'head', loc: Location | undefined): HTMLElement {
     const text = loc ? data.review.sources[side][loc.file] : undefined;
     if (text !== undefined || !loc || !data.workspace?.lazy) return snippet(text, loc);

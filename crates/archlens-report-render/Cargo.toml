@@ -1,0 +1,22 @@
+[package]
+name = "archlens-report-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+archlens-core.workspace = true
+archlens-drawing.workspace = true
+archlens-report-model.workspace = true
+fancy-regex.workspace = true
+indexmap.workspace = true
+regex.workspace = true
+rquickjs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+unicode-width.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true

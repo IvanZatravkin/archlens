@@ -1,8 +1,11 @@
+// @feature standalone-code-atlas
+
 import { renderDeclarationChange } from './declaration';
 import { isChanged, occurrences, sites } from '../atlas';
 import type { EdgeDelta } from '../core/model';
 import { AtlasState } from './state';
 import { badge, button, declarationView, element, heading, kindLabel, sourceView } from './dom';
+// @topic viewer-dom-inspection
 export interface InspectorActions {
     refresh(): void;
     select(id: string): void;
@@ -14,6 +17,7 @@ export interface InspectorActions {
 function relationTitle(edge: EdgeDelta, state: AtlasState): string {
     return `${state.index.entities.get(edge.source)?.node?.qualifiedName ?? state.index.entities.get(edge.source)?.name ?? edge.source} → ${state.index.entities.get(edge.target)?.name ?? edge.target}`;
 }
+// @topic viewer-dom-inspection
 export function relationRow(edge: EdgeDelta, state: AtlasState, activate: () => void): HTMLElement {
     const row = button('', activate, 'relation-row');
     row.dataset.relationId = edge.id;
@@ -26,6 +30,7 @@ export function relationRow(edge: EdgeDelta, state: AtlasState, activate: () => 
     if (isChanged(edge)) row.append(badge(edge.status === 'unchanged' ? 'context ~' : edge.status, 'change-badge'));
     return row;
 }
+// @topic viewer-dom-inspection
 export function renderInspector(host: HTMLElement, state: AtlasState, actions: InspectorActions): void {
     host.replaceChildren();
     const index = state.index,

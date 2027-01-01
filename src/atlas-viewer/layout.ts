@@ -1,5 +1,8 @@
+// @feature standalone-code-atlas
+
 import { elkInput, flattenLayout } from '../atlas/projection';
 import type { LayoutResult, Projection } from '../atlas/model';
+// @topic elk-graph-layout
 /** A layout timeout really terminates computation; it is not a Promise.race around a busy UI thread. */
 export class LayoutService {
     private cache = new Map<string, LayoutResult>();

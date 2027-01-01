@@ -122,7 +122,64 @@ test('relation projection preserves call-site order, groups targets, deduplicate
         result.unknowns.map(({ kind }) => kind),
         ['unresolved-call', 'dynamic-boundary'],
     );
+    assert.deepEqual(result.unknowns[0], { file: 'src/app.ts', line: 1, kind: 'unresolved-call', detail: 'work()' });
     assert.deepEqual(result.unknowns[1].workerEntry, { owner: 'src/app.ts#function:run', specifier: './worker.js' });
+});
+
+test('a selected library signature preserves the site without implying a package or a project target', () => {
+    const selectedSignature = span(80, 4, '/__arch_engine_ts7__/lib/lib.es5.d.ts');
+    const call = observation(2, undefined, {
+        owner: ref('method', 'Public.method'),
+        operand: 'String',
+        selectedSignature,
+    });
+    const result = projectRelations(emptyFacts({ symbolSites: [call] }), analysis());
+    assert.deepEqual(result.unknowns, [
+        {
+            file: 'src/app.ts',
+            line: 1,
+            kind: 'unresolved-call',
+            detail: 'String',
+            location: call.span,
+            selectedSignature,
+        },
+    ]);
+    assert.deepEqual(result.nodes.find((item) => item.name === 'method').externalPackages, []);
+    assert.deepEqual(result.edges, []);
+    assert.equal(result.metrics.resolvedCalls, 0);
+});
+
+test('ambiguous calls and property reads retain each site and its candidate origins without verified edges', () => {
+    const candidates = [span(12, 2, 'typed.ts'), span(18, 3, 'literal.ts')];
+    const reason = 'Several declaration origins';
+    const call = observation(1, undefined, {
+        operand: 'handlers[key]',
+        reason,
+        candidates,
+        selectedSignature: candidates[0],
+    });
+    const reads = [6, 14].map((start) =>
+        observation(start, undefined, { kind: 'reference', operand: 'item.id', reason, candidates }),
+    );
+    const result = projectRelations(emptyFacts({ symbolSites: [call, ...reads] }), analysis());
+
+    assert.deepEqual(result.edges, []);
+    assert.equal(result.metrics.calls, 1);
+    assert.equal(result.metrics.resolvedCalls, 0);
+    assert.deepEqual(
+        result.unknowns,
+        [call, ...reads].map((site) => ({
+            file: site.span.file,
+            line: site.span.line,
+            location: site.span,
+            kind: site === call ? 'unresolved-call' : 'unresolved-reference',
+            detail: site.operand,
+            reason,
+            candidates,
+            ...(site === call ? { selectedSignature: candidates[0] } : {}),
+        })),
+    );
+    assert.notEqual(result.unknowns[0].candidates[0], candidates[0]);
 });
 
 test('projects construct, heritage, jsx, reference, type-reference, self-reference filter, nested externalPackages, and module-site exposure', () => {

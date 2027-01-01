@@ -1,3 +1,5 @@
+// @feature decision-and-execution-analysis
+
 import type {
     ExecutionData,
     ExecutionSnapshot,
@@ -8,15 +10,39 @@ import type {
 } from './model';
 import type { Status } from '../core/model';
 
+// @topic points-to-execution
 export interface ContextMembership {
     context: ExecutionContext;
     before: boolean;
     after: boolean;
     status: Status;
 }
+// @topic points-to-execution
 export function procedureIds(s: ExecutionSnapshot, symbolId: string): Set<string> {
     return new Set(s.procedures.filter((p) => p.id === symbolId || p.symbolId === symbolId).map((p) => p.id));
 }
+function contextMemberships(
+    before: Set<string>,
+    after: Set<string>,
+    contexts: Map<string, ExecutionContext>,
+): ContextMembership[] {
+    return [...new Set([...before, ...after])]
+        .map((id): ContextMembership | undefined => {
+            const context = contexts.get(id);
+            if (!context) return undefined;
+            const wasReachable = before.has(id);
+            const isReachable = after.has(id);
+            return {
+                context,
+                before: wasReachable,
+                after: isReachable,
+                status: !wasReachable ? 'added' : !isReachable ? 'removed' : 'unchanged',
+            };
+        })
+        .filter((membership): membership is ContextMembership => membership !== undefined)
+        .sort((a, b) => a.context.kind.localeCompare(b.context.kind) || a.context.label.localeCompare(b.context.label));
+}
+// @topic points-to-execution
 export function memberships(data: ExecutionData, symbolId: string): ContextMembership[] {
     const seen = (s: ExecutionSnapshot) => {
         const ps = procedureIds(s, symbolId);
@@ -25,19 +51,9 @@ export function memberships(data: ExecutionData, symbolId: string): ContextMembe
     const a = seen(data.base),
         b = seen(data.head),
         cs = new Map([...data.base.contexts, ...data.head.contexts].map((c) => [c.id, c]));
-    return [...new Set([...a, ...b])]
-        .map(
-            (id) =>
-                ({
-                    context: cs.get(id)!,
-                    before: a.has(id),
-                    after: b.has(id),
-                    status: !a.has(id) ? 'added' : !b.has(id) ? 'removed' : 'unchanged',
-                }) as ContextMembership,
-        )
-        .filter((x) => !!x.context)
-        .sort((x, y) => x.context.kind.localeCompare(y.context.kind) || x.context.label.localeCompare(y.context.label));
+    return contextMemberships(a, b, cs);
 }
+// @topic points-to-execution
 /** Shortest captured source path inside one revision/context, never a mixed-revision path. */
 export function evidencePath(s: ExecutionSnapshot, contextId: string, symbolId: string): Reachability[] {
     const ps = procedureIds(s, symbolId);
@@ -56,6 +72,7 @@ export function evidencePath(s: ExecutionSnapshot, contextId: string, symbolId: 
     }
     return [];
 }
+// @topic points-to-execution
 export interface RuntimeDelta {
     id: string;
     kind: 'spawn' | 'message' | 'await' | 'terminate' | 'close' | 'schedule';
@@ -66,6 +83,7 @@ export interface RuntimeDelta {
     afterLink?: MessageLink;
     changes?: { topology: 'added' | 'removed' | 'retained'; send: boolean; handler: boolean; movement: boolean };
 }
+// @topic points-to-execution
 /** Source-site families align routes independently of receiver body text. Changing a
  * handler changes evidence attached to the route; it does not remove that channel. */
 export function runtimeDeltas(data: ExecutionData): RuntimeDelta[] {
@@ -185,13 +203,39 @@ export function runtimeDeltas(data: ExecutionData): RuntimeDelta[] {
         };
     });
 }
+// @topic points-to-execution
 export function changedPlacements(data: ExecutionData): Array<{ symbolId: string; memberships: ContextMembership[] }> {
+    const reachableContextsBySymbol = (snapshot: ExecutionSnapshot): Map<string, Set<string>> => {
+        const symbolsByProcedure = new Map<string, Set<string>>();
+        for (const procedure of snapshot.procedures) {
+            const symbols = symbolsByProcedure.get(procedure.id) ?? new Set<string>();
+            for (const symbolId of [procedure.id, procedure.symbolId])
+                if (symbolId !== undefined) symbols.add(symbolId);
+            symbolsByProcedure.set(procedure.id, symbols);
+        }
+        const contextsBySymbol = new Map<string, Set<string>>();
+        for (const row of snapshot.reachable) {
+            for (const symbolId of symbolsByProcedure.get(row.procedureId) ?? []) {
+                const contextIds = contextsBySymbol.get(symbolId) ?? new Set<string>();
+                contextIds.add(row.contextId);
+                contextsBySymbol.set(symbolId, contextIds);
+            }
+        }
+        return contextsBySymbol;
+    };
+    const beforeBySymbol = reachableContextsBySymbol(data.base);
+    const afterBySymbol = reachableContextsBySymbol(data.head);
+    const contexts = new Map([...data.base.contexts, ...data.head.contexts].map((context) => [context.id, context]));
     const ids = new Set(
         [...data.base.procedures, ...data.head.procedures]
             .filter((p) => p.symbolId && p.kind !== 'module')
             .map((p) => p.symbolId!),
     );
     return [...ids]
-        .map((symbolId) => ({ symbolId, memberships: memberships(data, symbolId) }))
+        .map((symbolId) => {
+            const before = beforeBySymbol.get(symbolId) ?? new Set<string>();
+            const after = afterBySymbol.get(symbolId) ?? new Set<string>();
+            return { symbolId, memberships: contextMemberships(before, after, contexts) };
+        })
         .filter((r) => r.memberships.some((m) => m.status !== 'unchanged'));
 }

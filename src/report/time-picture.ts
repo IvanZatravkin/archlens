@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import type { FlowSide } from '../review/model';
 import type {
     ReportTimingBar,
@@ -9,6 +11,7 @@ import type {
 } from './model';
 import { advance, PICTURE_FONTS, wrap, type Point, type Rect, type TextClass } from './picture';
 
+// @topic svg-diagram-drawing
 export interface TimeTextRun {
     text: string;
     cls: TextClass;
@@ -20,6 +23,7 @@ export interface TimeTextRun {
     muted?: boolean;
 }
 
+// @topic svg-diagram-drawing
 export interface TimeBarGeometry {
     bar?: ReportTimingBar;
     trackId: string;
@@ -32,6 +36,7 @@ export interface TimeBarGeometry {
     ariaLabel: string;
 }
 
+// @topic svg-diagram-drawing
 export interface TimeInstantGeometry {
     instant: ReportTimingInstant;
     lineX: number;
@@ -43,6 +48,7 @@ export interface TimeInstantGeometry {
     ariaLabel: string;
 }
 
+// @topic svg-diagram-drawing
 export interface TimeTrackGeometry {
     track: ReportTimingTrack;
     side: FlowSide;
@@ -52,6 +58,7 @@ export interface TimeTrackGeometry {
     instants: TimeInstantGeometry[];
 }
 
+// @topic svg-diagram-drawing
 export interface TimeGroupGeometry {
     side: ReportTimingSide;
     frame: Rect;
@@ -60,6 +67,7 @@ export interface TimeGroupGeometry {
     tracks: TimeTrackGeometry[];
 }
 
+// @topic svg-diagram-drawing
 export interface TimeTickGeometry {
     us: number;
     x: number;
@@ -68,6 +76,7 @@ export interface TimeTickGeometry {
     label?: TimeTextRun;
 }
 
+// @topic svg-diagram-drawing
 export interface TimePictureGeometry {
     timings: ReportTimings;
     width: number;
@@ -111,6 +120,7 @@ function trimDecimals(n: number, maxDec: number): string {
     return fixed.includes('.') ? fixed.replace(/\.?0+$/, '') : fixed;
 }
 
+// @topic svg-diagram-drawing
 /** Formats a microsecond duration in the chart's unit, always printing a numeric value and unit. */
 export function formatDuration(us: number, unit: TimingUnit): string {
     const { divisor, suffix } = UNIT_SCALE[unit];
@@ -660,6 +670,7 @@ function buildTrackLabelLines(
     return out;
 }
 
+// @topic svg-diagram-drawing
 /**
  * Lays out the single shared-axis before/after time picture.
  * Height is determined strictly by its tracks (no dead-space padding); width is computed to keep `width <= 2 * height`.

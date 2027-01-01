@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 import type { ReviewViewsData } from '../review/model';
 import type { NodeDelta, EdgeDelta } from '../core/model';
 import { moduleOf } from '../review/queries';
@@ -6,6 +8,7 @@ import { element as el, button, badge } from '../atlas-viewer/dom';
 import { diagram, type Card, type Link } from './diagram';
 import type { Inspect } from './inspection';
 import { memberships } from '../execution/queries';
+// @topic viewer-dom-inspection
 /** Types, class composition and member uses are first-class, not function-shaped empty screens. */
 export function symbolOverview(data: ReviewViewsData, n: NodeDelta, inspect: Inspect): HTMLElement {
     const box = el('section', 'symbol-overview');
@@ -102,6 +105,26 @@ export function symbolOverview(data: ReviewViewsData, n: NodeDelta, inspect: Ins
     requestAnimationFrame(() => {
         if (host.isConnected) void diagram(host, cards, links, 'Consumers of declaration and its members', 'star');
     });
+    appendSymbolConsumers(box, data, map, ordered, inspect);
+    appendSymbolDependencies(box, outgoing, map, inspect);
+    box.append(
+        button(
+            'Declaration source',
+            () => inspect({ kind: 'decision-evidence', id: n.id, label: 'Declaration source', fullDeclaration: true }),
+            'text-button',
+        ),
+        button('Containing file', () => inspect({ kind: 'file', path: n.file }), 'text-button'),
+    );
+    return box;
+}
+
+function appendSymbolConsumers(
+    box: HTMLElement,
+    data: ReviewViewsData,
+    map: Map<string, NodeDelta>,
+    ordered: [string, EdgeDelta[]][],
+    inspect: Inspect,
+): void {
     const list = el('section', 'symbol-consumers');
     list.append(el('h4', '', `Consumers (${ordered.length})`));
     let limit = 8;
@@ -166,6 +189,14 @@ export function symbolOverview(data: ReviewViewsData, n: NodeDelta, inspect: Ins
     if (!ordered.length)
         list.append(el('p', 'small muted', 'No indexed consumers. Unresolved or uncaptured consumers may exist.'));
     box.append(list);
+}
+
+function appendSymbolDependencies(
+    box: HTMLElement,
+    outgoing: EdgeDelta[],
+    map: Map<string, NodeDelta>,
+    inspect: Inspect,
+): void {
     if (outgoing.length) {
         const d = el('details', 'symbol-dependencies'),
             list = el('div');
@@ -195,13 +226,4 @@ export function symbolOverview(data: ReviewViewsData, n: NodeDelta, inspect: Ins
         d.append(more);
         box.append(d);
     }
-    box.append(
-        button(
-            'Declaration source',
-            () => inspect({ kind: 'decision-evidence', id: n.id, label: 'Declaration source', fullDeclaration: true }),
-            'text-button',
-        ),
-        button('Containing file', () => inspect({ kind: 'file', path: n.file }), 'text-button'),
-    );
-    return box;
 }

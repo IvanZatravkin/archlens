@@ -1,3 +1,5 @@
+// @feature standalone-code-atlas
+
 import type { Review } from '../core/model';
 import { renderReportHtml } from '../core/html-export';
 import type { AtlasData } from './model';

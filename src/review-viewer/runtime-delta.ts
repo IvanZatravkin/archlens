@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 import { badge, element as el } from '../atlas-viewer/dom';
 import { partitionDeltaRows } from '../runtime/delta';
 import type {
@@ -117,6 +119,7 @@ function renderTableBlock<T extends { verdict: RuntimeDeltaVerdict; presence: st
     return block;
 }
 
+// @topic [viewer-dom-inspection, source-map-runtime]
 /** Small serializable panel summarizing runtime share deltas or a single-profile snapshot. */
 export function runtimeDeltaPanel(delta: RuntimeDeltaFacts): HTMLElement {
     const isSnapshot = delta.mode === 'snapshot';

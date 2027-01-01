@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import {
     asObject,
     assertAllowedKeys,
@@ -14,7 +16,7 @@ import {
     byteSizeOfRaw,
     capturedLineCountFor,
     capturedPathSet,
-    checkRevision,
+    compareRevisions,
     DEFAULT_MAX_INPUT_BYTES,
     makeFailedConnectorResult,
     normalizeSlash,
@@ -36,6 +38,7 @@ import {
     type GpuFrameScenario,
 } from './model';
 
+// @topic external-input-connectors
 export interface GpuFrameRawInput {
     raw: string | Buffer;
     sourcePath?: string;
@@ -104,6 +107,7 @@ function validateAccessFact(value: unknown, where: string): GpuFrameAccessFact {
     };
 }
 
+// @topic external-input-connectors
 export function validateGpuFrameDocument(
     parsed: unknown,
     sourcePath?: string,
@@ -279,6 +283,7 @@ function checkGpuFrameContent(facts: GpuFrameFacts, context?: CaptureContext): C
     });
 }
 
+// @topic external-input-connectors
 export function parseGpuFrame(
     input: GpuFrameRawInput | string | Buffer,
     context?: CaptureContext,
@@ -325,9 +330,9 @@ export function parseGpuFrame(
         });
     }
 
-    let facts: GpuFrameFacts;
+    let docFacts: GpuFrameFacts;
     try {
-        facts = validateGpuFrameDocument(parsed, normalized.sourcePath, normalized.revision);
+        docFacts = validateGpuFrameDocument(parsed, normalized.sourcePath);
     } catch (error) {
         return makeFailedConnectorResult({
             connectorId: 'gpu-frame',
@@ -345,7 +350,15 @@ export function parseGpuFrame(
         });
     }
 
-    const revision = checkRevision(context?.headRevision, facts.revision, context?.revisionSide);
+    const embeddedRevision = docFacts.revision;
+    const facts: GpuFrameFacts =
+        !docFacts.revision && normalized.revision ? { ...docFacts, revision: normalized.revision } : docFacts;
+    const revision = compareRevisions({
+        expectedRevision: context?.headRevision,
+        declaredRevision: normalized.revision,
+        embeddedRevision,
+        expectedSide: context?.revisionSide,
+    });
     const checks: ConnectorChecks = {
         revision,
         content: checkGpuFrameContent(facts, context),

@@ -438,11 +438,11 @@ fn vs_fullscreen(@builtin(vertex_index) idx: u32) -> @builtin(position) vec4<f32
                 'shaders/hud.wgsl': `struct Mat { alpha: f32, };
 @group(1) @binding(0) var<uniform> mat: Mat;
 @vertex
-fn vs_hud(@builtin(vertex_index) idx: u32) -> @builtin(position) vec4<f32> {
+fn vs_panel(@builtin(vertex_index) idx: u32) -> @builtin(position) vec4<f32> {
     return vec4<f32>(frame.time, mat.alpha, 0.0, 1.0);
 }
 @fragment
-fn fs_hud() -> @location(0) vec4<f32> {
+fn fs_panel() -> @location(0) vec4<f32> {
     return vec4<f32>(mat.alpha, 0.0, 0.0, 1.0);
 }
 `,

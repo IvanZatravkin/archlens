@@ -1,0 +1,1344 @@
+{
+ "files": {
+  "a.yaml": "a:\n  b: 1 # trail\n  # after\n\n# top\nd: 3\n",
+  "b.yml": "a:\n- x\n- y: 1\n  z: 2\n-\nb: [1, 2] # c\ne: {f: g}\n",
+  "c.yaml": "a: |\n  text\n\nb: >-\n  x\n  y\nc: \"q\n  r\"\n",
+  "d.yaml": "a:\nb: ~\nc: &x !!str v\nd: *x\ne:    # nothing\n\"<<\": 1\nf.g: 2\n? [1]\n: 2\n1.0: 3\nTrue: 4\n",
+  "e.yaml": "top:\n  - - 1\n    - 2\n  - k: v\n# end\n",
+  "f.yaml": "﻿a: é😀\r\nb:\r\n  c: 1\r\n",
+  "g.yaml": "a: 1\n---\nb: 2\n",
+  "h.yaml": "x:\n  a: 1\n  a: 2\n",
+  "i.yaml": "# only\n",
+  "dist/skip.yaml": "a: 1\n"
+ },
+ "entities": [
+  {
+   "certainty": "syntax",
+   "id": "yaml:module:a.yaml#<module>@1:1",
+   "kind": "module",
+   "location": {
+    "column": 1,
+    "file": "a.yaml",
+    "line": 1
+   },
+   "name": "a.yaml",
+   "provider": "yaml",
+   "qualifiedName": "a.yaml",
+   "subkind": "source"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:module:b.yml#<module>@1:1",
+   "kind": "module",
+   "location": {
+    "column": 1,
+    "file": "b.yml",
+    "line": 1
+   },
+   "name": "b.yml",
+   "provider": "yaml",
+   "qualifiedName": "b.yml",
+   "subkind": "source"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:module:c.yaml#<module>@1:1",
+   "kind": "module",
+   "location": {
+    "column": 1,
+    "file": "c.yaml",
+    "line": 1
+   },
+   "name": "c.yaml",
+   "provider": "yaml",
+   "qualifiedName": "c.yaml",
+   "subkind": "source"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:module:d.yaml#<module>@1:1",
+   "kind": "module",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 1
+   },
+   "name": "d.yaml",
+   "provider": "yaml",
+   "qualifiedName": "d.yaml",
+   "subkind": "source"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:module:e.yaml#<module>@1:1",
+   "kind": "module",
+   "location": {
+    "column": 1,
+    "file": "e.yaml",
+    "line": 1
+   },
+   "name": "e.yaml",
+   "provider": "yaml",
+   "qualifiedName": "e.yaml",
+   "subkind": "source"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:module:f.yaml#<module>@1:1",
+   "kind": "module",
+   "location": {
+    "column": 1,
+    "file": "f.yaml",
+    "line": 1
+   },
+   "name": "f.yaml",
+   "provider": "yaml",
+   "qualifiedName": "f.yaml",
+   "subkind": "source"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:module:g.yaml#<module>@1:1",
+   "kind": "module",
+   "location": {
+    "column": 1,
+    "file": "g.yaml",
+    "line": 1
+   },
+   "name": "g.yaml",
+   "provider": "yaml",
+   "qualifiedName": "g.yaml",
+   "subkind": "source"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:module:h.yaml#<module>@1:1",
+   "kind": "module",
+   "location": {
+    "column": 1,
+    "file": "h.yaml",
+    "line": 1
+   },
+   "name": "h.yaml",
+   "provider": "yaml",
+   "qualifiedName": "h.yaml",
+   "subkind": "source"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:module:i.yaml#<module>@1:1",
+   "kind": "module",
+   "location": {
+    "column": 1,
+    "file": "i.yaml",
+    "line": 1
+   },
+   "name": "i.yaml",
+   "provider": "yaml",
+   "qualifiedName": "i.yaml",
+   "subkind": "source"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:a.yaml#a@1:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "a.yaml",
+    "line": 1,
+    "endColumn": 15,
+    "endLine": 2
+   },
+   "name": "a",
+   "provider": "yaml",
+   "qualifiedName": "a",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:a.yaml#a.b@2:3",
+   "kind": "declaration",
+   "location": {
+    "column": 3,
+    "file": "a.yaml",
+    "line": 2,
+    "endColumn": 7,
+    "endLine": 2
+   },
+   "name": "b",
+   "provider": "yaml",
+   "qualifiedName": "a.b",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:a.yaml#d@6:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "a.yaml",
+    "line": 6,
+    "endColumn": 5,
+    "endLine": 6
+   },
+   "name": "d",
+   "provider": "yaml",
+   "qualifiedName": "d",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:b.yml#a@1:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "b.yml",
+    "line": 1,
+    "endColumn": 2,
+    "endLine": 5
+   },
+   "name": "a",
+   "provider": "yaml",
+   "qualifiedName": "a",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:b.yml#a.0@2:3",
+   "kind": "declaration",
+   "location": {
+    "column": 3,
+    "file": "b.yml",
+    "line": 2,
+    "endColumn": 4,
+    "endLine": 2
+   },
+   "name": "0",
+   "provider": "yaml",
+   "qualifiedName": "a.0",
+   "subkind": "yaml-item"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:b.yml#a.1@3:3",
+   "kind": "declaration",
+   "location": {
+    "column": 3,
+    "file": "b.yml",
+    "line": 3,
+    "endColumn": 7,
+    "endLine": 4
+   },
+   "name": "1",
+   "provider": "yaml",
+   "qualifiedName": "a.1",
+   "subkind": "yaml-item"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:b.yml#a.1.y@3:3",
+   "kind": "declaration",
+   "location": {
+    "column": 3,
+    "file": "b.yml",
+    "line": 3,
+    "endColumn": 7,
+    "endLine": 3
+   },
+   "name": "y",
+   "provider": "yaml",
+   "qualifiedName": "a.1.y",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:b.yml#a.1.z@4:3",
+   "kind": "declaration",
+   "location": {
+    "column": 3,
+    "file": "b.yml",
+    "line": 4,
+    "endColumn": 7,
+    "endLine": 4
+   },
+   "name": "z",
+   "provider": "yaml",
+   "qualifiedName": "a.1.z",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:b.yml#a.2@5:2",
+   "kind": "declaration",
+   "location": {
+    "column": 2,
+    "file": "b.yml",
+    "line": 5,
+    "endColumn": 2,
+    "endLine": 5
+   },
+   "name": "2",
+   "provider": "yaml",
+   "qualifiedName": "a.2",
+   "subkind": "yaml-item"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:b.yml#b@6:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "b.yml",
+    "line": 6,
+    "endColumn": 10,
+    "endLine": 6
+   },
+   "name": "b",
+   "provider": "yaml",
+   "qualifiedName": "b",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:b.yml#b.0@6:5",
+   "kind": "declaration",
+   "location": {
+    "column": 5,
+    "file": "b.yml",
+    "line": 6,
+    "endColumn": 6,
+    "endLine": 6
+   },
+   "name": "0",
+   "provider": "yaml",
+   "qualifiedName": "b.0",
+   "subkind": "yaml-item"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:b.yml#b.1@6:8",
+   "kind": "declaration",
+   "location": {
+    "column": 8,
+    "file": "b.yml",
+    "line": 6,
+    "endColumn": 9,
+    "endLine": 6
+   },
+   "name": "1",
+   "provider": "yaml",
+   "qualifiedName": "b.1",
+   "subkind": "yaml-item"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:b.yml#e@7:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "b.yml",
+    "line": 7,
+    "endColumn": 10,
+    "endLine": 7
+   },
+   "name": "e",
+   "provider": "yaml",
+   "qualifiedName": "e",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:b.yml#e.f@7:5",
+   "kind": "declaration",
+   "location": {
+    "column": 5,
+    "file": "b.yml",
+    "line": 7,
+    "endColumn": 9,
+    "endLine": 7
+   },
+   "name": "f",
+   "provider": "yaml",
+   "qualifiedName": "e.f",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:c.yaml#a@1:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "c.yaml",
+    "line": 1,
+    "endColumn": 7,
+    "endLine": 2
+   },
+   "name": "a",
+   "provider": "yaml",
+   "qualifiedName": "a",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:c.yaml#b@4:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "c.yaml",
+    "line": 4,
+    "endColumn": 4,
+    "endLine": 6
+   },
+   "name": "b",
+   "provider": "yaml",
+   "qualifiedName": "b",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:c.yaml#c@7:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "c.yaml",
+    "line": 7,
+    "endColumn": 5,
+    "endLine": 8
+   },
+   "name": "c",
+   "provider": "yaml",
+   "qualifiedName": "c",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:d.yaml#a@1:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 1,
+    "endColumn": 3,
+    "endLine": 1
+   },
+   "name": "a",
+   "provider": "yaml",
+   "qualifiedName": "a",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:d.yaml#b@2:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 2,
+    "endColumn": 5,
+    "endLine": 2
+   },
+   "name": "b",
+   "provider": "yaml",
+   "qualifiedName": "b",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:d.yaml#c@3:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 3,
+    "endColumn": 14,
+    "endLine": 3
+   },
+   "name": "c",
+   "provider": "yaml",
+   "qualifiedName": "c",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:d.yaml#d@4:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 4,
+    "endColumn": 6,
+    "endLine": 4
+   },
+   "name": "d",
+   "provider": "yaml",
+   "qualifiedName": "d",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:d.yaml#e@5:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 5,
+    "endColumn": 7,
+    "endLine": 5
+   },
+   "name": "e",
+   "provider": "yaml",
+   "qualifiedName": "e",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:d.yaml#1@10:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 10,
+    "endColumn": 7,
+    "endLine": 10
+   },
+   "name": "1",
+   "provider": "yaml",
+   "qualifiedName": "1",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:d.yaml#true@11:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 11,
+    "endColumn": 8,
+    "endLine": 11
+   },
+   "name": "true",
+   "provider": "yaml",
+   "qualifiedName": "true",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:e.yaml#top@1:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "e.yaml",
+    "line": 1,
+    "endColumn": 9,
+    "endLine": 4
+   },
+   "name": "top",
+   "provider": "yaml",
+   "qualifiedName": "top",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:e.yaml#top.0@2:5",
+   "kind": "declaration",
+   "location": {
+    "column": 5,
+    "file": "e.yaml",
+    "line": 2,
+    "endColumn": 8,
+    "endLine": 3
+   },
+   "name": "0",
+   "provider": "yaml",
+   "qualifiedName": "top.0",
+   "subkind": "yaml-item"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:e.yaml#top.0.0@2:7",
+   "kind": "declaration",
+   "location": {
+    "column": 7,
+    "file": "e.yaml",
+    "line": 2,
+    "endColumn": 8,
+    "endLine": 2
+   },
+   "name": "0",
+   "provider": "yaml",
+   "qualifiedName": "top.0.0",
+   "subkind": "yaml-item"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:e.yaml#top.0.1@3:7",
+   "kind": "declaration",
+   "location": {
+    "column": 7,
+    "file": "e.yaml",
+    "line": 3,
+    "endColumn": 8,
+    "endLine": 3
+   },
+   "name": "1",
+   "provider": "yaml",
+   "qualifiedName": "top.0.1",
+   "subkind": "yaml-item"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:e.yaml#top.1@4:5",
+   "kind": "declaration",
+   "location": {
+    "column": 5,
+    "file": "e.yaml",
+    "line": 4,
+    "endColumn": 9,
+    "endLine": 4
+   },
+   "name": "1",
+   "provider": "yaml",
+   "qualifiedName": "top.1",
+   "subkind": "yaml-item"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:e.yaml#top.1.k@4:5",
+   "kind": "declaration",
+   "location": {
+    "column": 5,
+    "file": "e.yaml",
+    "line": 4,
+    "endColumn": 9,
+    "endLine": 4
+   },
+   "name": "k",
+   "provider": "yaml",
+   "qualifiedName": "top.1.k",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:f.yaml#a@1:2",
+   "kind": "declaration",
+   "location": {
+    "column": 2,
+    "file": "f.yaml",
+    "line": 1,
+    "endColumn": 8,
+    "endLine": 1
+   },
+   "name": "a",
+   "provider": "yaml",
+   "qualifiedName": "a",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:f.yaml#b@2:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "f.yaml",
+    "line": 2,
+    "endColumn": 7,
+    "endLine": 3
+   },
+   "name": "b",
+   "provider": "yaml",
+   "qualifiedName": "b",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:f.yaml#b.c@3:3",
+   "kind": "declaration",
+   "location": {
+    "column": 3,
+    "file": "f.yaml",
+    "line": 3,
+    "endColumn": 7,
+    "endLine": 3
+   },
+   "name": "c",
+   "provider": "yaml",
+   "qualifiedName": "b.c",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:g.yaml#a@1:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "g.yaml",
+    "line": 1,
+    "endColumn": 5,
+    "endLine": 1
+   },
+   "name": "a",
+   "provider": "yaml",
+   "qualifiedName": "a",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:h.yaml#x@1:1",
+   "kind": "declaration",
+   "location": {
+    "column": 1,
+    "file": "h.yaml",
+    "line": 1,
+    "endColumn": 7,
+    "endLine": 3
+   },
+   "name": "x",
+   "provider": "yaml",
+   "qualifiedName": "x",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:h.yaml#x.a@2:3",
+   "kind": "declaration",
+   "location": {
+    "column": 3,
+    "file": "h.yaml",
+    "line": 2,
+    "endColumn": 7,
+    "endLine": 2
+   },
+   "name": "a",
+   "provider": "yaml",
+   "qualifiedName": "x.a",
+   "subkind": "yaml-key"
+  },
+  {
+   "certainty": "syntax",
+   "id": "yaml:declaration:h.yaml#x.a@3:3",
+   "kind": "declaration",
+   "location": {
+    "column": 3,
+    "file": "h.yaml",
+    "line": 3,
+    "endColumn": 7,
+    "endLine": 3
+   },
+   "name": "a",
+   "provider": "yaml",
+   "qualifiedName": "x.a",
+   "subkind": "yaml-key"
+  }
+ ],
+ "relations": [
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:a.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "a.yaml",
+    "line": 1,
+    "endColumn": 15,
+    "endLine": 2
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:a.yaml#a@1:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:a.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "a.yaml",
+    "line": 6,
+    "endColumn": 5,
+    "endLine": 6
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:a.yaml#d@6:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:a.yaml#a@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 3,
+    "file": "a.yaml",
+    "line": 2,
+    "endColumn": 7,
+    "endLine": 2
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:a.yaml#a.b@2:3"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:b.yml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "b.yml",
+    "line": 1,
+    "endColumn": 2,
+    "endLine": 5
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:b.yml#a@1:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:b.yml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "b.yml",
+    "line": 6,
+    "endColumn": 10,
+    "endLine": 6
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:b.yml#b@6:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:b.yml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "b.yml",
+    "line": 7,
+    "endColumn": 10,
+    "endLine": 7
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:b.yml#e@7:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:b.yml#a@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 3,
+    "file": "b.yml",
+    "line": 2,
+    "endColumn": 4,
+    "endLine": 2
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:b.yml#a.0@2:3"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:b.yml#a@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 3,
+    "file": "b.yml",
+    "line": 3,
+    "endColumn": 7,
+    "endLine": 4
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:b.yml#a.1@3:3"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:b.yml#a@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 2,
+    "file": "b.yml",
+    "line": 5,
+    "endColumn": 2,
+    "endLine": 5
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:b.yml#a.2@5:2"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:b.yml#a.1@3:3",
+   "kind": "contains",
+   "location": {
+    "column": 3,
+    "file": "b.yml",
+    "line": 3,
+    "endColumn": 7,
+    "endLine": 3
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:b.yml#a.1.y@3:3"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:b.yml#a.1@3:3",
+   "kind": "contains",
+   "location": {
+    "column": 3,
+    "file": "b.yml",
+    "line": 4,
+    "endColumn": 7,
+    "endLine": 4
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:b.yml#a.1.z@4:3"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:b.yml#b@6:1",
+   "kind": "contains",
+   "location": {
+    "column": 5,
+    "file": "b.yml",
+    "line": 6,
+    "endColumn": 6,
+    "endLine": 6
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:b.yml#b.0@6:5"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:b.yml#b@6:1",
+   "kind": "contains",
+   "location": {
+    "column": 8,
+    "file": "b.yml",
+    "line": 6,
+    "endColumn": 9,
+    "endLine": 6
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:b.yml#b.1@6:8"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:b.yml#e@7:1",
+   "kind": "contains",
+   "location": {
+    "column": 5,
+    "file": "b.yml",
+    "line": 7,
+    "endColumn": 9,
+    "endLine": 7
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:b.yml#e.f@7:5"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:c.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "c.yaml",
+    "line": 1,
+    "endColumn": 7,
+    "endLine": 2
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:c.yaml#a@1:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:c.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "c.yaml",
+    "line": 4,
+    "endColumn": 4,
+    "endLine": 6
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:c.yaml#b@4:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:c.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "c.yaml",
+    "line": 7,
+    "endColumn": 5,
+    "endLine": 8
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:c.yaml#c@7:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:d.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 1,
+    "endColumn": 3,
+    "endLine": 1
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:d.yaml#a@1:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:d.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 2,
+    "endColumn": 5,
+    "endLine": 2
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:d.yaml#b@2:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:d.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 3,
+    "endColumn": 14,
+    "endLine": 3
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:d.yaml#c@3:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:d.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 4,
+    "endColumn": 6,
+    "endLine": 4
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:d.yaml#d@4:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:d.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 5,
+    "endColumn": 7,
+    "endLine": 5
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:d.yaml#e@5:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:d.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 10,
+    "endColumn": 7,
+    "endLine": 10
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:d.yaml#1@10:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:d.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "d.yaml",
+    "line": 11,
+    "endColumn": 8,
+    "endLine": 11
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:d.yaml#true@11:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:e.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "e.yaml",
+    "line": 1,
+    "endColumn": 9,
+    "endLine": 4
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:e.yaml#top@1:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:e.yaml#top@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 5,
+    "file": "e.yaml",
+    "line": 2,
+    "endColumn": 8,
+    "endLine": 3
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:e.yaml#top.0@2:5"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:e.yaml#top@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 5,
+    "file": "e.yaml",
+    "line": 4,
+    "endColumn": 9,
+    "endLine": 4
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:e.yaml#top.1@4:5"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:e.yaml#top.0@2:5",
+   "kind": "contains",
+   "location": {
+    "column": 7,
+    "file": "e.yaml",
+    "line": 2,
+    "endColumn": 8,
+    "endLine": 2
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:e.yaml#top.0.0@2:7"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:e.yaml#top.0@2:5",
+   "kind": "contains",
+   "location": {
+    "column": 7,
+    "file": "e.yaml",
+    "line": 3,
+    "endColumn": 8,
+    "endLine": 3
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:e.yaml#top.0.1@3:7"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:e.yaml#top.1@4:5",
+   "kind": "contains",
+   "location": {
+    "column": 5,
+    "file": "e.yaml",
+    "line": 4,
+    "endColumn": 9,
+    "endLine": 4
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:e.yaml#top.1.k@4:5"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:f.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 2,
+    "file": "f.yaml",
+    "line": 1,
+    "endColumn": 8,
+    "endLine": 1
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:f.yaml#a@1:2"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:f.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "f.yaml",
+    "line": 2,
+    "endColumn": 7,
+    "endLine": 3
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:f.yaml#b@2:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:f.yaml#b@2:1",
+   "kind": "contains",
+   "location": {
+    "column": 3,
+    "file": "f.yaml",
+    "line": 3,
+    "endColumn": 7,
+    "endLine": 3
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:f.yaml#b.c@3:3"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:g.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "g.yaml",
+    "line": 1,
+    "endColumn": 5,
+    "endLine": 1
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:g.yaml#a@1:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:module:h.yaml#<module>@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 1,
+    "file": "h.yaml",
+    "line": 1,
+    "endColumn": 7,
+    "endLine": 3
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:h.yaml#x@1:1"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:h.yaml#x@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 3,
+    "file": "h.yaml",
+    "line": 2,
+    "endColumn": 7,
+    "endLine": 2
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:h.yaml#x.a@2:3"
+  },
+  {
+   "certainty": "syntax",
+   "from": "yaml:declaration:h.yaml#x@1:1",
+   "kind": "contains",
+   "location": {
+    "column": 3,
+    "file": "h.yaml",
+    "line": 3,
+    "endColumn": 7,
+    "endLine": 3
+   },
+   "provider": "yaml",
+   "resolved": true,
+   "to": "yaml:declaration:h.yaml#x.a@3:3"
+  }
+ ],
+ "limits": [
+  {
+   "detail": "YAML alias at d.yaml is not expanded",
+   "kind": "not-collected",
+   "location": {
+    "file": "d.yaml",
+    "line": 4
+   },
+   "provider": "yaml"
+  },
+  {
+   "detail": "YAML merge key and its merged paths are not collected",
+   "kind": "not-collected",
+   "location": {
+    "file": "d.yaml",
+    "line": 6
+   },
+   "provider": "yaml"
+  },
+  {
+   "detail": "dotted YAML key 'f.g' and its nested paths are not collected",
+   "kind": "not-collected",
+   "location": {
+    "file": "d.yaml",
+    "line": 7
+   },
+   "provider": "yaml"
+  },
+  {
+   "detail": "complex YAML key and its value are not collected",
+   "kind": "not-collected",
+   "location": {
+    "file": "d.yaml"
+   },
+   "provider": "yaml"
+  },
+  {
+   "detail": "multiple YAML documents are not collected beyond the first document",
+   "kind": "not-collected",
+   "location": {
+    "file": "g.yaml"
+   },
+   "provider": "yaml"
+  },
+  {
+   "detail": "Map keys must be unique at line 3, column 3:\n\n  a: 1\n  a: 2\n  ^\n",
+   "kind": "parse-error",
+   "location": {
+    "file": "h.yaml"
+   },
+   "provider": "yaml"
+  }
+ ]
+}

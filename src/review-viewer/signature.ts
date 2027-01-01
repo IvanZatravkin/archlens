@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 import type { ReviewViewsData } from '../review/model';
 import type { NodeDelta } from '../core/model';
 import type { Input } from '../decision/model';
@@ -7,6 +9,7 @@ import type { Inspect } from './inspection';
 function declaration(i: Input): string {
     return `${i.rest ? '...' : ''}${i.name}${i.optional && !i.defaultValue ? '?' : ''}: ${i.type}${i.defaultValue ? ` = ${i.defaultValue.text}` : ''}`;
 }
+// @topic viewer-dom-inspection
 /** Never bury the only visible contract delta inside two complete signatures. */
 export function signatureDelta(data: ReviewViewsData, n: NodeDelta, inspect: Inspect): HTMLElement {
     const base = data.decisions?.base.functions[n.id],

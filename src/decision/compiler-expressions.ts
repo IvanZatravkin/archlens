@@ -1,15 +1,15 @@
-import type { QueryContext, TypeScriptCollection } from 'arch-engine/querying';
+// @feature decision-and-execution-analysis
+
+import type { DeclRef, NativeCompilerNode, QuerySession } from '../core/engine-contract';
 import type { Location } from '../core/model';
 import type { Expression } from './model';
 
-type Project = NonNullable<QueryContext['project']>;
-type Checker = ReturnType<Project['getTypeChecker']>['compilerObject'];
-type Compiler = NonNullable<TypeScriptCollection['compiler']>;
-type Node = Parameters<TypeScriptCollection['positionOf']>[0];
+type Compiler = QuerySession['ast'];
+type Node = NativeCompilerNode;
 
+// @topic decision-gate-extraction
 export interface ExpressionReaderOptions {
-    readonly compiler: Compiler;
-    readonly checker: Checker;
+    readonly session: QuerySession;
     readonly bindingDefaults: ReadonlySet<number>;
     readonly written: ReadonlySet<number>;
     readonly functionBody?: Node;
@@ -33,34 +33,87 @@ function isFunctionBodyBoundary(ts: Compiler, node: Node): boolean {
     );
 }
 
+function unwrap(ts: Compiler, expression: Node): Node {
+    while (
+        ts.isParenthesizedExpression(expression) ||
+        ts.isAsExpression(expression) ||
+        ts.isTypeAssertion(expression) ||
+        ts.isNonNullExpression(expression) ||
+        ts.isSatisfiesExpression(expression)
+    )
+        expression = expression.expression;
+    return expression;
+}
+
+// @topic decision-gate-extraction
+/** A selected signature can be borrowed from either branch of a conditional initializer. */
+export function matchesDecisionTarget(session: QuerySession, target: DeclRef, call: Node, body: Node): boolean {
+    const ts = session.ast;
+    const matches = (node: Node) => {
+        const ref = session.declarationAt(node);
+        return ref?.file === target.file && ref.kind === target.kind && ref.start === target.start;
+    };
+    const owner =
+        ts.isConstructorDeclaration(body) || ts.isArrowFunction(body) || ts.isFunctionExpression(body)
+            ? body.parent
+            : body;
+    if (matches(body) || matches(owner)) return true;
+    if (target.kind !== 'variable' || !(ts.isCallExpression(call) || ts.isNewExpression(call))) return false;
+
+    // Follow only immutable aliases. Overload declarations can share one executable body.
+    const seen = new Set<Node>();
+    let operand = unwrap(ts, call.expression);
+    while (!seen.has(operand)) {
+        if (!ts.isIdentifier(operand) && !ts.isPropertyAccessExpression(operand)) return false;
+        const [raw] = session.symbols([ts.isPropertyAccessExpression(operand) ? operand.name : operand]);
+        const [symbol] = raw ? session.aliases([raw]) : [];
+        if (!symbol) return false;
+        const [declarations] = session.symbolDeclarations([symbol]);
+        if (!declarations || declarations.includes(undefined)) return false;
+        if (seen.size && (declarations.includes(body) || declarations.includes(owner)))
+            return declarations.every(
+                (node) =>
+                    node === body ||
+                    node === owner ||
+                    (node && (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) && !node.body),
+            );
+        const [alias] = declarations;
+        if (
+            declarations.length !== 1 ||
+            !alias ||
+            (!seen.size && !matches(alias)) ||
+            !ts.isVariableDeclaration(alias) ||
+            !ts.isVariableDeclarationList(alias.parent) ||
+            !(alias.parent.flags & ts.NodeFlags.Const) ||
+            !alias.initializer
+        )
+            return false;
+        seen.add(operand);
+        operand = unwrap(ts, alias.initializer);
+    }
+    return false;
+}
+
+// @topic decision-gate-extraction
 export function createExpressionReader(options: ExpressionReaderOptions) {
-    const { compiler: ts, checker } = options;
+    const { session } = options;
+    const ts = session.ast;
 
     function valueSymbol(node: Node) {
         return node.parent && ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
-            ? checker.getShorthandAssignmentValueSymbol(node.parent)
-            : checker.getSymbolAtLocation(node);
-    }
-
-    function unwrap(expression: Node): Node {
-        while (
-            ts.isParenthesizedExpression(expression) ||
-            ts.isAsExpression(expression) ||
-            ts.isTypeAssertionExpression(expression) ||
-            ts.isNonNullExpression(expression) ||
-            ts.isSatisfiesExpression(expression)
-        )
-            expression = expression.expression;
-        return expression;
+            ? session.shorthands([node.parent])[0]
+            : session.symbols([node])[0];
     }
 
     function read(raw: Node, depth = 0): Expression {
-        const expression = unwrap(raw),
+        const expression = unwrap(ts, raw),
             common = { text: options.text(raw), refs: options.refs(raw), location: options.location(raw) },
             unknown = (reason: string): Expression => ({ ...common, kind: 'unknown', reason });
-        const sourcePath = raw.getSourceFile().fileName;
+        const source = raw.getSourceFile();
+        const relativePath =
+            session.pathOf(source) ?? (session.isDependency(source) ? undefined : options.relative(source.fileName));
 
-        if (options.syntacticDiagnostics.has(options.relative(sourcePath) ?? sourcePath))
+        if (relativePath !== undefined && options.syntacticDiagnostics.has(relativePath))
             return unknown('Syntactic diagnostics in this source file; expression interpretation disabled.');
         if (depth > 18) return unknown('Expression depth exceeds the bounded evaluator.');
 
@@ -97,7 +150,7 @@ export function createExpressionReader(options: ExpressionReaderOptions) {
         if (expression.kind === ts.SyntaxKind.TrueKeyword || expression.kind === ts.SyntaxKind.FalseKeyword)
             return { ...common, kind: 'literal', value: expression.kind === ts.SyntaxKind.TrueKeyword };
         if (expression.kind === ts.SyntaxKind.NullKeyword) return { ...common, kind: 'literal', value: null };
-        if (ts.isStringLiteralLike(expression)) return { ...common, kind: 'literal', value: expression.text };
+        if (ts.isStringLiteralLikeNode(expression)) return { ...common, kind: 'literal', value: expression.text };
         if (ts.isNumericLiteral(expression))
             return Number.isFinite(Number(expression.text))
                 ? { ...common, kind: 'literal', value: Number(expression.text) }
@@ -105,7 +158,18 @@ export function createExpressionReader(options: ExpressionReaderOptions) {
 
         if (ts.isIdentifier(expression) && expression.text === 'undefined') {
             const symbol = valueSymbol(expression);
-            if (!symbol?.declarations?.some((declaration) => options.relative(declaration.getSourceFile().fileName)))
+            const declarations = symbol ? (session.symbolDeclarations([symbol])[0] ?? []) : [];
+            // A missing declaration handle cannot prove that `undefined` is unshadowed; installed dependencies stay external.
+            if (
+                declarations.every((declaration) => {
+                    if (declaration === undefined) return false;
+                    const declSource = declaration.getSourceFile();
+                    return (
+                        session.pathOf(declSource) === undefined &&
+                        (session.isDependency(declSource) || options.relative(declSource.fileName) === undefined)
+                    );
+                })
+            )
                 return { ...common, kind: 'undefined' };
         }
         if (ts.isConditionalExpression(expression))
@@ -150,7 +214,7 @@ export function createExpressionReader(options: ExpressionReaderOptions) {
                         (!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property)) ||
                         (property.name && ts.isComputedPropertyName(property.name)) ||
                         (ts.isPropertyAssignment(property) &&
-                            (ts.isIdentifier(property.name) || ts.isStringLiteralLike(property.name)) &&
+                            (ts.isIdentifier(property.name) || ts.isStringLiteralLikeNode(property.name)) &&
                             property.name.text === '__proto__'),
                 )
             )
@@ -163,7 +227,7 @@ export function createExpressionReader(options: ExpressionReaderOptions) {
                 if (ts.isPropertyAssignment(property))
                     fields[
                         ts.isIdentifier(property.name) ||
-                        ts.isStringLiteralLike(property.name) ||
+                        ts.isStringLiteralLikeNode(property.name) ||
                         ts.isNumericLiteral(property.name)
                             ? property.name.text
                             : property.name.getText()
@@ -176,7 +240,8 @@ export function createExpressionReader(options: ExpressionReaderOptions) {
         if (ts.isArrayLiteralExpression(expression))
             return { ...common, kind: 'array', reason: 'Only array presence is modeled, not its members.' };
         if (ts.isIdentifier(expression)) {
-            const declaration = valueSymbol(expression)?.valueDeclaration;
+            const symbol = valueSymbol(expression);
+            const [declaration] = symbol ? session.valueDeclarations([symbol]) : [];
             if (
                 declaration &&
                 ts.isVariableDeclaration(declaration) &&

@@ -196,33 +196,14 @@ export const arrow = (x:readonly []) => x;`;
     assert.equal(flow.gates[0].condition.text, 'x.length');
     assert(fs.readFileSync(path.join(out, 'review.html'), 'utf8').includes('readonly []'));
 
-    // The fixture lives under os.tmpdir(), outside the repo, so resolve the engine from the repo root.
-    const engineQuerying = require.resolve('arch-engine/querying', { paths: [path.resolve(__dirname, '..')] });
+    const faultFixture = require.resolve('./fixtures/signature-fault.cjs');
     const injector = path.join(root, 'signature-fault.cjs');
     fs.writeFileSync(
         injector,
-        `const path = require('node:path');
-const entry = require.resolve(${JSON.stringify(engineQuerying)});
-const renderer = require(path.join(path.dirname(entry), 'signature-evidence.js'));
-const render = renderer.renderSignature;
-renderer.renderSignature = (node, checker, file, print) => {
-    if (file !== 'src/a.ts' || node.name?.text !== 'f') return render(node, checker, file, print);
-    return render(
-        node,
-        {
-            ...checker,
-            typeToString: () => {
-                throw new RangeError('injected at Engine evidence producer');
-            },
-            signatureToString: () => {
-                throw new RangeError('injected at Engine evidence producer');
-            },
-        },
-        file,
-        () => '',
-    );
-};
-`,
+        `require(${JSON.stringify(faultFixture)}).failRendering(
+    node => node.name?.text === 'f' && node.getSourceFile().fileName.endsWith('/src/a.ts'),
+    'injected at Engine evidence producer',
+);`,
     );
     const injectedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-review-out-'));
     t.after(() => fs.rmSync(injectedDir, { recursive: true, force: true }));

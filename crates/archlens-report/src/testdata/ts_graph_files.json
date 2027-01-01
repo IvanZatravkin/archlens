@@ -1,0 +1,9 @@
+{
+ "tsconfig.json": "{\"compilerOptions\":{\"strict\":true}}",
+ "package.json": "{\"dependencies\":{\"declared\":\"1\"}}",
+ "src/base.ts": "export abstract class Base { run(): void {} }\nexport interface Job { id: string }\nexport function send(name: string, options: { kind: string; other?: string }): void {}\n",
+ "src/main.ts": "/// <reference types=\"ambient\" />\nimport { Base, send, type Job } from './base';\nimport d from 'declared';\nimport x from 'undeclared';\nimport { gone } from './gone';\nexport { send } from './base';\nexport class Worker extends Base implements Job {\n    id = 'w';\n    start() {\n        send('topic', { kind: `k`, other: 'o' });\n        this.run();\n        new Worker();\n    }\n}\nconst local = 1;\nexport const load = (n: string) => import(n);\n",
+ "src/main.test.ts": "import { Worker } from './main';\nnew Worker().start();\n",
+ "src/types.d.ts": "export type Id = string;\n",
+ "src/view.tsx": "import { type Job, send } from './base';\nimport React from 'declared/jsx';\nconst Row = (props: { job: Job }) => <li>{props.job.id}</li>;\nexport function List({ jobs }: { jobs: Job[] }) {\n    const handlers = { go: send };\n    handlers['go']('list', { kind: 'a', ...{}, other: 'b' });\n    return <ul>{jobs.map((job) => <Row job={job} />)}</ul>;\n}\nexport default class extends Array<Job> {}\n"
+}

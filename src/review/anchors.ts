@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import type { Location, NodeDelta } from '../core/model';
 import type { AuthoredAnchorSpec, FlowInspectTarget, FlowLocation, FlowSide, ReviewViewsData } from './model';
 
@@ -26,6 +28,7 @@ export const lineMatches = (loc: Pick<Location, 'file' | 'line' | 'endLine'>, ta
     loc.line <= (target.endLine ?? target.line) &&
     Math.max(loc.line, loc.endLine) >= target.line;
 
+// @topic anchor-resolution
 export function parseAnchorString(raw: string, hasSourceFile: (path: string) => boolean): AuthoredAnchorSpec {
     const m = raw.match(/^(.*):(\d+)(?:-(\d+))?$/);
     if (m) {
@@ -41,6 +44,7 @@ export function parseAnchorString(raw: string, hasSourceFile: (path: string) => 
     return isFile ? { label: raw, file: raw } : { label: raw, symbol: raw };
 }
 
+// @topic anchor-resolution
 export function resolveLocation(
     data: ReviewViewsData,
     side: FlowSide,
@@ -69,6 +73,7 @@ export function resolveLocation(
     };
 }
 
+// @topic anchor-resolution
 export function resolveSymbolNode(
     nodes: readonly NodeDelta[],
     side: FlowSide,
@@ -99,6 +104,7 @@ export function resolveSymbolNode(
     return { ok: true, node: hit };
 }
 
+// @topic anchor-resolution
 export function buildInspectTarget(
     data: ReviewViewsData,
     nodesById: ReadonlyMap<string, NodeDelta>,
@@ -124,6 +130,7 @@ export function buildInspectTarget(
     return decInspect(side, id, label ?? node?.qualifiedName ?? fn?.name ?? loc.file, toCoreLoc(loc));
 }
 
+// @topic anchor-resolution
 export function resolveAnchorTarget(
     data: ReviewViewsData,
     nodesById: ReadonlyMap<string, NodeDelta>,

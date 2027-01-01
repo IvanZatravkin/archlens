@@ -1,3 +1,5 @@
+// @feature runtime-profile-attribution
+
 import {
     buildConnectorResult,
     buildContentCheck,
@@ -22,6 +24,7 @@ const B64_LOOKUP = new Int8Array(128).fill(-1);
     }
 }
 
+// @topic source-map-runtime
 export interface CpuProfileCallFrame {
     functionName: string;
     scriptId: string;
@@ -30,6 +33,7 @@ export interface CpuProfileCallFrame {
     columnNumber: number;
 }
 
+// @topic source-map-runtime
 export interface CpuProfileNode {
     id: number;
     callFrame: CpuProfileCallFrame;
@@ -37,6 +41,7 @@ export interface CpuProfileNode {
     children?: number[];
 }
 
+// @topic source-map-runtime
 export interface CpuProfileData {
     nodes: CpuProfileNode[];
     startTime?: number;
@@ -45,24 +50,28 @@ export interface CpuProfileData {
     timeDeltas?: number[];
 }
 
+// @topic source-map-runtime
 export interface V8CoverageRange {
     startOffset: number;
     endOffset: number;
     count: number;
 }
 
+// @topic source-map-runtime
 export interface V8FunctionCoverage {
     functionName: string;
     ranges: V8CoverageRange[];
     isBlockCoverage?: boolean;
 }
 
+// @topic source-map-runtime
 export interface V8ScriptCoverage {
     scriptId: string;
     url: string;
     functions: V8FunctionCoverage[];
 }
 
+// @topic source-map-runtime
 export interface DecodedSourceMapSegment {
     generatedColumn: number;
     sourceIndex: number;
@@ -71,6 +80,7 @@ export interface DecodedSourceMapSegment {
     nameIndex?: number;
 }
 
+// @topic source-map-runtime
 export interface ParsedSourceMap {
     version: 3;
     file?: string;
@@ -80,6 +90,7 @@ export interface ParsedSourceMap {
     lines: DecodedSourceMapSegment[][];
 }
 
+// @topic source-map-runtime
 export interface ParsedRuntimeBundle {
     bundlePath: string;
     sourceMapPath?: string;
@@ -88,6 +99,7 @@ export interface ParsedRuntimeBundle {
     sourceMap?: ParsedSourceMap;
 }
 
+// @topic source-map-runtime
 export interface RuntimeInputFacts {
     schemaVersion: 1;
     manifest: RuntimeManifest;
@@ -98,6 +110,7 @@ export interface RuntimeInputFacts {
     sourcePathMap: Record<string, string>;
 }
 
+// @topic source-map-runtime
 export interface RuntimeBundleRawInput {
     bundlePath: string;
     sourceMapPath?: string;
@@ -109,6 +122,7 @@ export interface RuntimeBundleRawInput {
     sourceMapBytes?: number;
 }
 
+// @topic source-map-runtime
 export interface RuntimeRawInput {
     manifest: RuntimeManifest;
     manifestPath?: string;
@@ -191,6 +205,7 @@ function decodeVlqMappings(mappings: string): DecodedSourceMapSegment[][] {
     return lines;
 }
 
+// @topic source-map-runtime
 export function parseSourceMapText(raw: string | Buffer): ParsedSourceMap {
     const text = typeof raw === 'string' ? raw : raw.toString('utf8');
     const json = JSON.parse(text) as Record<string, unknown>;
@@ -219,6 +234,7 @@ export function parseSourceMapText(raw: string | Buffer): ParsedSourceMap {
     };
 }
 
+// @topic source-map-runtime
 export function resolveSourceMapLocation(
     map: ParsedSourceMap,
     lineZeroBased: number,
@@ -241,6 +257,7 @@ export function resolveSourceMapLocation(
     return { source, line: seg.originalLine + 1, column: seg.originalColumn };
 }
 
+// @topic line-offset-indexing
 export function computeLineStarts(text: string): number[] {
     const starts = [0];
     for (let i = 0; i < text.length; i++) {
@@ -249,6 +266,7 @@ export function computeLineStarts(text: string): number[] {
     return starts;
 }
 
+// @topic line-offset-indexing
 export function offsetToLineCol(lineStarts: readonly number[], offset: number): [number, number] {
     let lo = 0;
     let hi = lineStarts.length - 1;
@@ -446,6 +464,7 @@ function checkRuntimeContent(
     };
 }
 
+// @topic source-map-runtime
 export function parseRuntimeInputs(
     input: RuntimeRawInput,
     context?: CaptureContext,

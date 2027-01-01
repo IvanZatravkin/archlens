@@ -408,6 +408,7 @@ frame:
         - { resource: peak-buf, mode: load-write, version: v0 }
 `),
         bundle,
+        { previewOnFault: true },
     );
     assert.equal(multiWrite.ok, false);
     assert.ok(
@@ -416,6 +417,10 @@ frame:
         ),
         renderFindingsText(multiWrite.findings),
     );
+    const conflictingWrite = multiWrite.model.frame.steps.find((s) => s.id === 'fft-spectrum').writes[1];
+    assert.equal(conflictingWrite.proof, 'fault');
+    assert.equal(conflictingWrite.hazard, true);
+    assert.match(conflictingWrite.proofDetail, /write loadOp "load" contradicts gpu-frame loadOp "clear"/);
 });
 
 test('multi-row frameSvg wraps rows dynamically to stay within the 2:1 aspect ratio ceiling', async () => {

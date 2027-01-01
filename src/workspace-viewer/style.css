@@ -2717,6 +2717,32 @@ body.ws-image-mode > :not(.ws-review-image) {
 }
 
 /* Slice 2: authored paired before/after flows and bounded hidden IR evidence picker. */
+.ws-change-unread {
+    grid-column: 1/-1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    background: var(--al-surface);
+    border: 1px solid var(--al-caution);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--al-ink);
+    font-size: 13px;
+    line-height: 1.45;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+.ws-change-unread p {
+    margin: 0;
+    font-size: 13px;
+    flex: 1 1 320px;
+}
+.ws-change-unread button {
+    flex: none;
+    white-space: nowrap;
+}
 .ws-flow-rejected {
     grid-column: 1/-1;
     background: var(--al-surface);

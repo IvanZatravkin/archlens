@@ -1,13 +1,17 @@
+// @feature checked-change-reports
+
 export const PIN_CLEARANCE = 14;
 export const PARALLEL_WIRE_GAP = 8;
 export const MIN_WIRE_CLEARANCE = 5;
 export const MIN_BUNDLE_WIRE_CLEARANCE = 6;
 
+// @topic rect-geometry
 export interface RoutePoint {
     x: number;
     y: number;
 }
 
+// @topic rect-geometry
 export interface RouteRect extends RoutePoint {
     w: number;
     h: number;
@@ -28,10 +32,12 @@ export interface LabelPlacement<TLine extends LabelLineSpec = LabelLineSpec> {
     proofPill?: RouteRect & { text: string; cls: string };
 }
 
+// @topic rect-geometry
 export function rectsOverlap(a: RouteRect, b: RouteRect): boolean {
     return a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
 }
 
+// @topic rect-geometry
 export function segmentCrossesRect(r: RouteRect, p: RoutePoint, q: RoutePoint): boolean {
     if (Math.abs(p.y - q.y) <= 0.5) {
         const [a, b] = [Math.min(p.x, q.x), Math.max(p.x, q.x)];
@@ -41,6 +47,7 @@ export function segmentCrossesRect(r: RouteRect, p: RoutePoint, q: RoutePoint): 
     return p.x > r.x + 0.5 && p.x < r.x + r.w - 0.5 && a < r.y + r.h - 0.5 && b > r.y + 0.5;
 }
 
+// @topic rect-geometry
 export function lineTightRect(t: LabelLineSpec, fontSize: number): RouteRect {
     return {
         x: t.x,
@@ -50,6 +57,7 @@ export function lineTightRect(t: LabelLineSpec, fontSize: number): RouteRect {
     };
 }
 
+// @topic rect-geometry
 export function lineHitRect(t: LabelLineSpec, fontSize: number): RouteRect {
     return {
         x: t.x - 1,
@@ -59,6 +67,7 @@ export function lineHitRect(t: LabelLineSpec, fontSize: number): RouteRect {
     };
 }
 
+// @topic orthogonal-edge-routing
 export function pointsToSegments(points: readonly RoutePoint[]): RouteSegment[] {
     const out: RouteSegment[] = [];
     for (let i = 1; i < points.length; i++) {
@@ -67,6 +76,7 @@ export function pointsToSegments(points: readonly RoutePoint[]): RouteSegment[] 
     return out;
 }
 
+// @topic orthogonal-edge-routing
 /** Parses `M`/`L` orthogonal rail commands from bundle bracket SVG path strings. */
 export function parseBracketSegments(bracketPaths: readonly string[]): RouteSegment[] {
     const segs: RouteSegment[] = [];
@@ -91,6 +101,7 @@ export interface GapBounds {
     maxX: number;
 }
 
+// @topic orthogonal-edge-routing
 /**
  * Separates y-overlapping vertical segments of distinct cross-lane routes by at least `PARALLEL_WIRE_GAP`
  * horizontally while keeping every moved segment inside its lane-gap clearance bounds.
@@ -178,6 +189,7 @@ export function separateVerticalSegments(
     }
 }
 
+// @topic orthogonal-edge-routing
 export function gapSegmentY(points: readonly RoutePoint[], gapMid: number): number {
     for (let i = 1; i < points.length; i++) {
         const p = points[i - 1]!;
@@ -202,6 +214,7 @@ export interface InLaneCallRouteInput {
     centerOffset?: number;
 }
 
+// @topic orthogonal-edge-routing
 /** Routes one in-lane call orthogonally, using a dedicated turnaround channel `gapY` for EAST↔WEST pin edges. */
 export function routeInLaneCall(input: InLaneCallRouteInput): RoutePoint[] {
     const { from, to, down, between, leftGutter, rightGutter, fromPin, toPin, gapY, centerOffset } = input;
@@ -249,6 +262,7 @@ export interface InLaneBundleRouteInput {
     gapY?: number;
 }
 
+// @topic orthogonal-edge-routing
 /** Routes one in-lane bundle, emitting both bracket rail paths and its orthogonal trunk points. */
 export function routeInLaneBundle(input: InLaneBundleRouteInput): { points: RoutePoint[]; bracketPaths: string[] } {
     const { fromFrame, toFrame, down, leftGutter, rightGutter, srcPins, dstPins, gapY } = input;
@@ -389,6 +403,7 @@ function segmentIntersectsClosedRect(r: RouteRect, a: RoutePoint, b: RoutePoint)
     return t0 <= t1;
 }
 
+// @topic rect-geometry
 export function rectDistToSegments(r: RouteRect, segs: readonly RouteSegment[]): number {
     let best = Infinity;
     for (const [a, b] of segs) {
@@ -448,6 +463,7 @@ function collisionScore(
     return score;
 }
 
+// @topic orthogonal-edge-routing
 /**
  * Places a wire or bundle label (plus optional proof pill) in Pass 2 after all wire and rail segments are routed.
  * Searches bounded offsets around the preferred anchor and the label's own route segments (never crossing lane
@@ -669,6 +685,7 @@ export function placeLabelClear<TLine extends LabelLineSpec>(
     return chosen.placed;
 }
 
+// @topic orthogonal-edge-routing
 /** Collapses redundant intermediate collinear vertices from an orthogonal polyline while preserving endpoints. */
 export function simplifyOrthogonal(points: readonly RoutePoint[]): RoutePoint[] {
     const dedup: RoutePoint[] = [];
@@ -704,6 +721,7 @@ export interface CrossLaneRouteInput {
     crossed: ReadonlyArray<{ y: number; nextGapMidX?: number }>;
 }
 
+// @topic orthogonal-edge-routing
 /** Builds a clean orthogonal cross-lane polyline through zero or more crossed-lane horizontal corridors. */
 export function buildCrossLaneRoute(input: CrossLaneRouteInput): RoutePoint[] {
     const { srcPin, dstPin, srcJogX, dstJogX, crossed } = input;

@@ -1,27 +1,43 @@
+// @feature local-source-review
+
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { compilerIdentity as engineCompilerIdentity } from 'arch-engine/engine';
 import type { Engine, EngineProvider, Limit, StoreCache, typescript } from 'arch-engine/engine';
-import type { DeclRef, QueryContext, SourceTreeFacts } from 'arch-engine/querying';
+import type { DeclRef } from 'arch-engine/querying';
 import type { Snapshot as EngineSnapshot } from 'arch-engine/snapshot';
 
 export type {
+    CompilerDiagnostic,
     CompilerNode,
+    CompilerNode as NativeCompilerNode,
+    CompilerSignature,
+    CompilerSymbol,
+    CompilerType,
     DeclarationEvidence,
     DeclarationKind,
     DeclRef,
     ModuleObservation,
     ModuleTarget,
+    QueryContext,
+    QuerySession,
     ReviewSourceTree,
+    SignatureParts,
     Source,
+    Source as NativeSource,
+    SourceTreeFacts,
     Span,
+    SymbolLocation,
     SymbolObservation,
+    TypeGroup,
+    TypeLocation,
+    TypeMembers,
     TypeScriptCollection,
+    TypeScriptCollection as NativeTypeScriptCollection,
     TypeScriptEvidence,
 } from 'arch-engine/querying';
-
-export type TypeScriptProject = NonNullable<QueryContext['project']>;
-export type { SourceTreeFacts };
+export type { TypeScriptScope, TypeScriptScopeOptions } from 'arch-engine/engine';
 
 export type TypeScriptProviderOptions = Parameters<typeof typescript>[0];
 
@@ -65,13 +81,30 @@ export const idOf = (ref: DeclRef): string => `${ref.file}#${ref.kind}:${ref.qua
 
 const requireFromHere = createRequire(__filename);
 
+function manifestName(name: string, ownerManifest: string): string {
+    if (name !== 'arch-engine') return name;
+    const owner = JSON.parse(readFileSync(ownerManifest, 'utf8')) as { dependencies?: Record<string, string> };
+    const spec = owner.dependencies?.[name];
+    if (!spec?.startsWith('npm:')) return name;
+    const alias = /^npm:(@[^/@\s]+\/arch-engine)(?:@[^\s]+)?$/.exec(spec);
+    if (!alias?.[1]) throw new Error(`Invalid arch-engine dependency: ${spec}`);
+    return alias[1];
+}
+
+// @topic ts-compiler-adapter
 /** Walk up from a resolved package entry file to its package.json directory. */
-export function resolvePackageRoot(name: string, entry: string): string {
+export function resolvePackageRoot(
+    name: string,
+    entry: string,
+    ownerManifest = join(__dirname, '../../package.json'),
+): string {
+    const expected = manifestName(name, ownerManifest);
     for (let directory = dirname(entry); ; directory = dirname(directory)) {
         const manifest = join(directory, 'package.json');
         if (existsSync(manifest)) {
             const data = JSON.parse(readFileSync(manifest, 'utf8')) as { name?: string };
-            if (data.name === name) return directory;
+            if (data.name === expected) return directory;
+            if (data.name) break;
         }
         const parent = dirname(directory);
         if (parent === directory) break;
@@ -86,17 +119,21 @@ function packageVersion(name: string, entry: string): string {
     throw new Error(`Cannot resolve installed package version: ${name}`);
 }
 
-/** Identifies every implementation and runtime dependency that can change cached analysis. */
-export function compilerIdentity(packageName = 'arch-engine'): string {
-    const engineEntry = realpathSync(requireFromHere.resolve(`${packageName}/engine`));
-    const engineRequire = createRequire(engineEntry);
-    const tsMorph = engineRequire('ts-morph') as { ts: { version: string } };
-    return [
-        `${packageName}/${packageVersion(packageName, engineEntry)}`,
-        `ts-morph/${packageVersion('ts-morph', realpathSync(engineRequire.resolve('ts-morph')))}`,
-        `typescript/${tsMorph.ts.version}`,
-        `yaml/${packageVersion('yaml', realpathSync(requireFromHere.resolve('yaml')))}`,
-        `minimatch/${packageVersion('minimatch', realpathSync(requireFromHere.resolve('minimatch')))}`,
-        'projection/1',
-    ].join(';');
+// @topic ts-compiler-adapter
+/** ArchLens projects engine evidence using its own config parser and path matcher. */
+export function compilerIdentity(packageName = 'arch-engine'): string | undefined {
+    try {
+        const compiler = engineCompilerIdentity();
+        if (!compiler) return undefined;
+        const engineEntry = realpathSync(requireFromHere.resolve(`${packageName}/engine`));
+        return [
+            `${packageName}/${packageVersion(packageName, engineEntry)}`,
+            compiler,
+            `yaml/${packageVersion('yaml', realpathSync(requireFromHere.resolve('yaml')))}`,
+            `minimatch/${packageVersion('minimatch', realpathSync(requireFromHere.resolve('minimatch')))}`,
+            'projection/3',
+        ].join(';');
+    } catch {
+        return undefined;
+    }
 }

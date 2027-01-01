@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 /**
  * Node host for the folder-tree review report (docs/review-tree-report.md): writes and reads `<out>/report/`
  * one record at a time, so no stage holds the whole review as one string.
@@ -13,6 +15,7 @@ import type { ReviewViewsData } from './model';
 
 const FORMAT = 'archlens-review-tree/1';
 const CHUNK = 4 * 1024 * 1024;
+// @topic review-tree-partitioning
 /** A review read back from its folder tree. `digest` is the report identity; `jsonChars` bounds its embedded JSON. */
 export interface StoredReview {
     data: ReviewViewsData;
@@ -32,6 +35,7 @@ const htmlChars = (json: string) => json.length + 5 * (json.match(/[<>&\u2028\u2
 const parentOf = (folder: string) => folder.slice(0, Math.max(0, folder.lastIndexOf('/')));
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object';
 
+// @topic review-tree-partitioning
 export function oldFormatError(file: string): Error {
     return new Error(
         `${file} is a single-file ArchLens review, the format before folder-tree reports. Run archlens-review again to regenerate it.`,
@@ -50,6 +54,7 @@ function recordLine(r: StoredRecord, folder: string): string {
     return `{"f":${JSON.stringify(r.f)}${side}${key},"i":${r.i},"v":${v}}`;
 }
 
+// @topic review-tree-partitioning
 /**
  * Write `<out>/report/` (and history.json, and review.html when it fits one browser string), never overwriting.
  * `replace` removes an earlier report first; only fixture scripts that regenerate their own output use it.
@@ -125,6 +130,7 @@ export function writeReviewReport(
     return { ...stored, ...(htmlRefused ? { htmlRefused } : {}) };
 }
 
+// @topic review-tree-partitioning
 /** Write review.html when the whole page fits one engine string. Returns why it was not written, if it was not. */
 export function writeReviewHtml(
     out: string,
@@ -176,6 +182,7 @@ function validManifest(m: Partial<Manifest> | null): m is Manifest {
     );
 }
 
+// @topic review-tree-partitioning
 /** Read and verify a folder-tree report written by writeReviewReport, given its `--out` directory or its report/ folder. */
 export function readReviewReport(given: string): StoredReview {
     if (!fs.statSync(given).isDirectory()) throw oldFormatError(given);

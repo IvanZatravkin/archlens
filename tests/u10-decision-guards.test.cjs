@@ -53,10 +53,10 @@ function inspectSource(sourceText, inspect) {
                         key: probeKey,
                         collect(context) {
                             const collection = context.typescript;
-                            const compiler = collection.compiler;
-                            const checker = context.project.getTypeChecker().compilerObject;
+                            const session = context.session;
+                            const compiler = session.ast;
                             const source = collection.sourceFor('a.ts');
-                            output = inspect({ collection, compiler, checker, source });
+                            output = inspect({ collection, session, compiler, source });
                             return [output];
                         },
                     },
@@ -207,9 +207,10 @@ test('gates retain nested branch and region evidence and enforce the 120-gate ca
     );
 });
 
-test('writes invalidate only known parameter roots and unresolved targets stay absent', () => {
+test('writes invalidate only known parameter roots and unresolved or ambiguous targets stay absent', () => {
     assert.deepEqual([...invalidatedInputs([{ position: 0 }, { position: 2 }, { position: 0 }])], [0, 2]);
     assert.equal(resolvedWriteTarget(true, [undefined, 'declaration-1']), 'declaration-1');
+    assert.equal(resolvedWriteTarget(true, ['declaration-1', 'declaration-2']), undefined);
     assert.equal(resolvedWriteTarget(false, ['declaration-1']), undefined);
     assert.equal(resolvedWriteTarget(true, [undefined]), undefined);
 });
@@ -246,7 +247,7 @@ test('compiler-backed helpers detect var loop/body parameter writes while keepin
         '}',
     ].join('\n');
 
-    const observed = inspectSource(sourceText, ({ collection, compiler, checker, source }) => {
+    const observed = inspectSource(sourceText, ({ collection, session, compiler, source }) => {
         function findFn(name) {
             for (const stmt of source.statements) {
                 if (compiler.isFunctionDeclaration(stmt) && stmt.name?.text === name) return stmt;
@@ -269,20 +270,29 @@ test('compiler-backed helpers detect var loop/body parameter writes while keepin
             const byDeclaration = new Map();
             fn.parameters.forEach((param, index) => {
                 if (compiler.isIdentifier(param.name)) {
-                    const sym = checker.getSymbolAtLocation(param.name);
+                    const [sym] = session.symbols([param.name]);
                     if (sym) bindings.set(sym, { position: index });
                     byDeclaration.set(param, { position: index });
                 }
             });
-            const positionForSymbol = (symbol) =>
-                (bindings.get(symbol) ?? symbol.declarations?.map((d) => byDeclaration.get(d)).find(Boolean))?.position;
+            const positionForSymbol = (symbol) => {
+                const direct = bindings.get(symbol);
+                if (direct) return direct.position;
+                const declarations = session.symbolDeclarations([symbol])[0] ?? [];
+                if (declarations.some((d) => d === undefined)) return undefined;
+                for (const d of declarations) {
+                    const match = byDeclaration.get(d);
+                    if (match) return match.position;
+                }
+                return undefined;
+            };
             const access = (node) => {
                 if (!compiler.isIdentifier(node)) return undefined;
-                const symbol = checker.getSymbolAtLocation(node);
+                const [symbol] = session.symbols([node]);
                 const position = symbol ? positionForSymbol(symbol) : undefined;
                 return position === undefined ? undefined : { position };
             };
-            return [...collectParameterWrites({ compiler, checker, body: fn.body, access, positionForSymbol })].sort();
+            return [...collectParameterWrites({ compiler, session, body: fn.body, access, positionForSymbol })].sort();
         }
 
         const exitsFn = findFn('exitsCheck');
@@ -296,6 +306,10 @@ test('compiler-backed helpers detect var loop/body parameter writes while keepin
             node.forEachChild(visitDefs);
         };
         visitDefs(source);
+        const partialHandleSession = {
+            symbols: (nodes) => session.symbols(nodes),
+            symbolDeclarations: (symbols) => session.symbolDeclarations(symbols).map((group) => [...group, undefined]),
+        };
 
         return {
             varLoop: writesFor('varLoop'),
@@ -304,9 +318,10 @@ test('compiler-backed helpers detect var loop/body parameter writes while keepin
             nestedVar: writesFor('nestedVar'),
             destructuringAndElement: writesFor('destructuringAndElement'),
             exits,
-            resolvedWrite: writtenDeclarationId(compiler, checker, propWrite, (d) => definitions.get(d)),
-            compoundWrite: writtenDeclarationId(compiler, checker, compoundWrite, (d) => definitions.get(d)),
-            unresolvedWrite: writtenDeclarationId(compiler, checker, localWrite, (d) => definitions.get(d)),
+            resolvedWrite: writtenDeclarationId(compiler, session, propWrite, (d) => definitions.get(d)),
+            partialWrite: writtenDeclarationId(compiler, partialHandleSession, propWrite, (d) => definitions.get(d)),
+            compoundWrite: writtenDeclarationId(compiler, session, compoundWrite, (d) => definitions.get(d)),
+            unresolvedWrite: writtenDeclarationId(compiler, session, localWrite, (d) => definitions.get(d)),
             letDisplay: operationDisplayText(
                 compiler,
                 letDeclStmt.declarationList.declarations[0],
@@ -328,6 +343,7 @@ test('compiler-backed helpers detect var loop/body parameter writes while keepin
     assert.deepEqual(observed.destructuringAndElement, [0, 1]);
     assert.deepEqual(observed.exits, [true, false]);
     assert.equal(observed.resolvedWrite, 'a.ts#property:W.data');
+    assert.equal(observed.partialWrite, undefined);
     assert.equal(observed.compoundWrite, undefined);
     assert.equal(observed.unresolvedWrite, undefined);
     assert.equal(observed.letDisplay, 'let local = 1');

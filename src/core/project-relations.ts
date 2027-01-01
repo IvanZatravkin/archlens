@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import type { DeclRef, TypeScriptEvidence } from 'arch-engine/querying';
 import type { Analysis, EdgeKind, Location, SourceNode, Unknown } from './model';
 import { stable } from './util';
@@ -18,6 +20,7 @@ function packageName(specifier: string): string {
     return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? specifier);
 }
 
+// @topic ts-compiler-adapter
 /** Project canonical symbol observations and dynamic boundaries into an ArchLens analysis without reopening source. */
 export function projectRelations(
     facts: TypeScriptEvidence,
@@ -27,6 +30,7 @@ export function projectRelations(
     const nodes = new Map(analysis.nodes.map((node) => [node.id, node]));
     const edges = new Map(analysis.edges.map((edge) => [edge.id, edge]));
     const packages = new Map<string, Set<string>>();
+    const unknowns: Unknown[] = [];
     let calls = 0;
     let resolvedCalls = 0;
 
@@ -44,11 +48,27 @@ export function projectRelations(
 
     for (const observation of facts.symbolSites) {
         const kind: EdgeKind = observation.kind;
-        if (kind === 'call' || kind === 'construct') calls++;
+        const isCall = kind === 'call' || kind === 'construct';
+        if (isCall) calls++;
         if (observation.externalPackage && observation.owner) {
             attributePackage(resolveId(observation.owner), observation.externalPackage);
         }
-        if (!observation.target) continue;
+        if (!observation.target) {
+            const { span, operand, candidates, reason, selectedSignature } = observation;
+            if (isCall || reason || candidates) {
+                unknowns.push({
+                    file: span.file,
+                    line: span.line,
+                    kind: isCall ? 'unresolved-call' : 'unresolved-reference',
+                    detail: operand.slice(0, 160),
+                    ...(reason || candidates || selectedSignature ? { location: { ...span } } : {}),
+                    ...(reason ? { reason } : {}),
+                    ...(candidates ? { candidates: candidates.map((candidate) => ({ ...candidate })) } : {}),
+                    ...(selectedSignature ? { selectedSignature: { ...selectedSignature } } : {}),
+                });
+            }
+            continue;
+        }
 
         const source = observation.owner ? resolveId(observation.owner) : fileId(observation.span.file);
         const target = resolveId(observation.target);
@@ -77,7 +97,7 @@ export function projectRelations(
             fingerprint: observation.fingerprint,
             ...(observation.route ? { route: { ...observation.route } } : {}),
         });
-        if (kind === 'call' || kind === 'construct') resolvedCalls++;
+        if (isCall) resolvedCalls++;
     }
 
     const exportedPackages = new Map<string, Set<string>>();
@@ -99,17 +119,6 @@ export function projectRelations(
         }
     }
 
-    const unknowns: Unknown[] = [];
-    for (const site of facts.symbolSites) {
-        if ((site.kind === 'call' || site.kind === 'construct') && !site.target) {
-            unknowns.push({
-                file: site.span.file,
-                line: site.span.line,
-                kind: 'unresolved-call',
-                detail: site.operand.slice(0, 160),
-            });
-        }
-    }
     for (const boundary of facts.dynamicBoundaries) {
         unknowns.push({
             file: boundary.span.file,

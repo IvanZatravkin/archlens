@@ -1,7 +1,10 @@
+// @feature workspace-review-viewer
+
 import { LayoutService } from '../atlas-viewer/layout';
 import type { Projection, VisualNode, Bundle } from '../atlas/model';
 import type { Status } from '../core/model';
 import { element, button } from '../atlas-viewer/dom';
+// @topic viewer-dom-inspection
 export interface Card {
     id: string;
     title: string;
@@ -11,6 +14,7 @@ export interface Card {
     selected?: boolean;
     action: () => void;
 }
+// @topic viewer-dom-inspection
 export interface Link {
     id: string;
     source: string;
@@ -28,6 +32,7 @@ function svg<K extends keyof SVGElementTagNameMap>(
     for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
     return n;
 }
+// @topic viewer-dom-inspection
 export async function diagram(
     host: HTMLElement,
     cards: Card[],
@@ -44,58 +49,13 @@ export async function diagram(
     const narrow = measuredWidth < 620;
     // Preserve a small, readable diagram, not an unbounded canvas scaled into a postage stamp.
     const width = narrow ? 254 : 248;
-    const nodes: VisualNode[] = cards.map((c) => ({
-        id: c.id,
-        kind: 'file',
-        label: c.title,
-        detail: c.detail,
-        status: c.status ?? 'unchanged',
-        expanded: false,
-        childIds: [],
-        hidden: 0,
-        internal: 0,
-        width,
-        height: 104,
-    }));
-    const bundles: Bundle[] = links.map((e) => ({
-        id: e.id,
-        source: e.source,
-        target: e.target,
-        memberIds: [e.id],
-        depth: { min: 0, max: 0 },
-    }));
-    const projection: Projection = {
-        nodes,
-        roots: cards.map((c) => c.id),
-        bundles,
-        omittedEntities: 0,
-        unrepresentedRelations: 0,
-        layoutBundleIds: links.map((e) => e.id),
-        key: JSON.stringify([cards.map((c) => [c.id, c.title]), links, narrow]),
-    };
+    const projection = diagramProjection(cards, links, narrow, width);
     // ELK's stock projection is a right-directed flat graph. For narrow screens use an equivalent
     // top-down geometric transform after layout, with cards kept upright and readable.
     const service = new LayoutService();
     try {
         const layout = await service.run(projection);
-        const g = svg('svg', { role: 'img', 'aria-label': label, class: 'focused-graph' });
-        const title = svg('title');
-        title.textContent = label;
-        g.append(title);
-        const defs = svg('defs'),
-            marker = svg('marker', {
-                id: 'arrow-' + host.id,
-                viewBox: '0 0 10 10',
-                refX: 9,
-                refY: 5,
-                markerWidth: 6,
-                markerHeight: 6,
-                orient: 'auto-start-reverse',
-            }),
-            tri = svg('path', { d: 'M0 0 L10 5 L0 10 Z', fill: 'currentColor' });
-        marker.append(tri);
-        defs.append(marker);
-        g.append(defs);
+        const g = diagramSvg(host, label);
         // Keep coordinates literal. On small screens prefer a compact vertical linked-card view
         // generated from the same evidence, instead of shrinking this graph or requiring panning.
         if (narrow || measuredWidth / (layout.width + 18) < 0.8) {
@@ -105,12 +65,7 @@ export async function diagram(
         for (const e of links) {
             const pts = layout.edges[e.id];
             if (!pts?.length) continue;
-            const path = svg('path', {
-                d: pts.map((p, i) => (i ? 'L' : 'M') + p.x + ',' + p.y).join(' '),
-                class: 'connection' + (e.changed ? ' changed' : ''),
-                'marker-end': `url(#arrow-${host.id})`,
-                'data-edge': e.id,
-            });
+            const path = connectionPath(host, e, pts);
             g.append(path);
             if (e.action) {
                 const hit = svg('path', {
@@ -129,47 +84,12 @@ export async function diagram(
                 });
                 g.append(hit);
             }
-            const segments = pts
-                .slice(1)
-                .map((p, i) => ({ a: pts[i]!, b: p }))
-                .sort((a, b) => Math.hypot(b.a.x - b.b.x, b.a.y - b.b.y) - Math.hypot(a.a.x - a.b.x, a.a.y - a.b.y));
-            const segment = segments[0];
-            const middle = segment
-                ? { x: (segment.a.x + segment.b.x) / 2, y: (segment.a.y + segment.b.y) / 2 }
-                : pts[0]!;
-            const t = svg('text', {
-                x: middle.x,
-                y: middle.y - 9,
-                class: 'edge-label',
-                'text-anchor': 'middle',
-            });
-            t.textContent = e.label.replace(/ links$/, '');
-            const tip = svg('title');
-            tip.textContent = e.label;
-            t.append(tip);
-            g.append(t);
+            g.append(connectionLabel(e, pts));
         }
         for (const c of cards) {
             const r = layout.nodes[c.id];
             if (!r) continue;
-            const group = svg('g', {
-                class: 'graph-card ' + (c.status ?? 'unchanged') + (c.selected ? ' chosen' : ''),
-                transform: `translate(${r.x} ${r.y})`,
-                tabindex: 0,
-                role: 'button',
-                'aria-label': `${c.title}. ${c.detail}. ${c.footer}`,
-                'data-card': c.id,
-            });
-            group.append(svg('rect', { width: r.width, height: r.height, rx: 10 }));
-            const lines = [c.title, c.detail, c.footer];
-            lines.forEach((text, i) => {
-                const t = svg('text', { x: 14, y: 26 + i * 28, class: i === 0 ? 'card-title' : 'card-detail' });
-                t.textContent = text.length > 34 ? text.slice(0, 31) + '…' : text;
-                const tip = svg('title');
-                tip.textContent = text;
-                t.append(tip);
-                group.append(t);
-            });
+            const group = graphCard(c, r);
             group.addEventListener('click', c.action);
             group.addEventListener('keydown', (ev) => {
                 if (ev.key === 'Enter' || ev.key === ' ') {
@@ -201,6 +121,106 @@ export async function diagram(
             renderVertical(host, cards, links, label, false, mode);
         }
     }
+}
+function diagramProjection(cards: Card[], links: Link[], narrow: boolean, width: number): Projection {
+    const nodes: VisualNode[] = cards.map((c) => ({
+        id: c.id,
+        kind: 'file',
+        label: c.title,
+        detail: c.detail,
+        status: c.status ?? 'unchanged',
+        expanded: false,
+        childIds: [],
+        hidden: 0,
+        internal: 0,
+        width,
+        height: 104,
+    }));
+    const bundles: Bundle[] = links.map((e) => ({
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        memberIds: [e.id],
+        depth: { min: 0, max: 0 },
+    }));
+    return {
+        nodes,
+        roots: cards.map((c) => c.id),
+        bundles,
+        omittedEntities: 0,
+        unrepresentedRelations: 0,
+        layoutBundleIds: links.map((e) => e.id),
+        key: JSON.stringify([cards.map((c) => [c.id, c.title]), links, narrow]),
+    };
+}
+function diagramSvg(host: HTMLElement, label: string): SVGSVGElement {
+    const g = svg('svg', { role: 'img', 'aria-label': label, class: 'focused-graph' });
+    const title = svg('title');
+    title.textContent = label;
+    g.append(title);
+    const defs = svg('defs'),
+        marker = svg('marker', {
+            id: 'arrow-' + host.id,
+            viewBox: '0 0 10 10',
+            refX: 9,
+            refY: 5,
+            markerWidth: 6,
+            markerHeight: 6,
+            orient: 'auto-start-reverse',
+        }),
+        tri = svg('path', { d: 'M0 0 L10 5 L0 10 Z', fill: 'currentColor' });
+    marker.append(tri);
+    defs.append(marker);
+    g.append(defs);
+    return g;
+}
+function connectionPath(host: HTMLElement, link: Link, points: { x: number; y: number }[]): SVGPathElement {
+    return svg('path', {
+        d: points.map((p, i) => (i ? 'L' : 'M') + p.x + ',' + p.y).join(' '),
+        class: 'connection' + (link.changed ? ' changed' : ''),
+        'marker-end': `url(#arrow-${host.id})`,
+        'data-edge': link.id,
+    });
+}
+function connectionLabel(link: Link, points: { x: number; y: number }[]): SVGTextElement {
+    const segments = points
+        .slice(1)
+        .map((p, i) => ({ a: points[i]!, b: p }))
+        .sort((a, b) => Math.hypot(b.a.x - b.b.x, b.a.y - b.b.y) - Math.hypot(a.a.x - a.b.x, a.a.y - a.b.y));
+    const segment = segments[0];
+    const middle = segment ? { x: (segment.a.x + segment.b.x) / 2, y: (segment.a.y + segment.b.y) / 2 } : points[0]!;
+    const t = svg('text', {
+        x: middle.x,
+        y: middle.y - 9,
+        class: 'edge-label',
+        'text-anchor': 'middle',
+    });
+    t.textContent = link.label.replace(/ links$/, '');
+    const tip = svg('title');
+    tip.textContent = link.label;
+    t.append(tip);
+    return t;
+}
+function graphCard(card: Card, rect: { x: number; y: number; width: number; height: number }): SVGGElement {
+    const group = svg('g', {
+        class: 'graph-card ' + (card.status ?? 'unchanged') + (card.selected ? ' chosen' : ''),
+        transform: `translate(${rect.x} ${rect.y})`,
+        tabindex: 0,
+        role: 'button',
+        'aria-label': `${card.title}. ${card.detail}. ${card.footer}`,
+        'data-card': card.id,
+    });
+    group.append(svg('rect', { width: rect.width, height: rect.height, rx: 10 }));
+    const lines = [card.title, card.detail, card.footer];
+    lines.forEach((text, i) => {
+        const t = svg('text', { x: 14, y: 26 + i * 28, class: i === 0 ? 'card-title' : 'card-detail' });
+        t.textContent = text.length > 34 ? text.slice(0, 31) + '…' : text;
+        const tip = svg('title');
+        tip.textContent = text;
+        t.append(tip);
+        group.append(t);
+    });
+    return group;
 }
 function renderVertical(
     host: HTMLElement,

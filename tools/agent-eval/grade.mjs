@@ -2,66 +2,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import {
-    assertOutsideRepo,
-    cleanToken,
-    extractAnswerTokens,
-    matchWeight,
-    median,
-    parseAnswers,
-    parseIdSelector,
-    parseWeightSpec,
-    splitDelimitedItems,
-    stripLinks,
-} from './common.mjs';
+import { assertOutsideRepo, cleanToken, extractAnswerTokens, median, parseAnswers, stripLinks } from './common.mjs';
+import { extractOrderedTokens, inferQuestionSpec, parseNumberValue } from './question-spec.mjs';
+import { loadKeyFile } from './typed-key.mjs';
 
 export { assertOutsideRepo, median, parseAnswers, stripLinks };
-
-const MONTH_RE = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/i;
+export { inferQuestionSpec };
+export { loadKey, parseTypedKey, loadKeyFile } from './typed-key.mjs';
 
 function escapeRegex(s) {
     return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function extractOrderedTokens(text, { stripSrc = false } = {}) {
-    const cleaned = String(text ?? '')
-        .replace(/\([^()]*\s[^()]*\)/g, ' ')
-        .trim();
-    if (!cleaned || /^(?:unknown|n\/a|none)$/i.test(cleaned)) return [];
-
-    const bracketMatch = /\[([^[\]]+)\]/.exec(cleaned) ?? /\{([^{}]+)\}/.exec(cleaned);
-    let rawItems;
-    if (bracketMatch) {
-        rawItems = bracketMatch[1]
-            .split(/\s*(?:,|;|->|→|>)\s*/)
-            .map((s) => s.trim())
-            .filter(Boolean);
-    } else if (/(?:^|\s)\d+[.)]\s+/.test(cleaned)) {
-        rawItems = cleaned
-            .split(/(?:^|\s)\d+[.)]\s+/)
-            .map((s) => s.trim())
-            .filter(Boolean);
-    } else if (/[,;]|->|→|>/.test(cleaned)) {
-        rawItems = cleaned
-            .split(/\s*(?:,|;|->|→|>)\s*/)
-            .map((s) => s.trim())
-            .filter(Boolean);
-    } else {
-        rawItems = cleaned.split(/\s+/).filter(Boolean);
-    }
-
-    return rawItems
-        .map((item) => cleanToken(item, { stripSrc }))
-        .filter((tok) => tok && !/^(?:cards\/|materials\/)|(?:\.txt|\.png|\.md)$/i.test(tok));
-}
-
-function parseNumberValue(raw) {
-    if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
-    const s = String(raw ?? '')
-        .replace(/(?<=\d)[,\s](?=\d{3}\b)/g, '')
-        .trim();
-    const m = /-?\d+(?:\.\d+)?/.exec(s);
-    return m ? Number(m[0]) : null;
 }
 
 function kendallScore(expList, gotList) {
@@ -79,341 +29,6 @@ function kendallScore(expList, gotList) {
         }
     }
     return total ? concordant / total : 1;
-}
-
-export function inferQuestionSpec(rawExpected, id = '', defaults = {}) {
-    const exp = String(rawExpected ?? '').trim();
-    const exactSet = parseIdSelector(defaults.exact);
-    const weightsMap = parseWeightSpec(defaults.weights);
-    const surface = exactSet?.has(id) ? 'exact' : (defaults.surface ?? 'fuzzy');
-    const weight = matchWeight(id, weightsMap) ?? defaults.weight ?? 1.0;
-    const defaultTol = Number.isFinite(defaults.tolerance) ? defaults.tolerance : 0;
-    const base = { id, surface, weight };
-
-    const numTol = /^(-?\d+(?:\.\d+)?)\s*±\s*(\d+(?:\.\d+)?)(%)?$/.exec(exp);
-    if (numTol) {
-        return {
-            ...base,
-            type: 'number',
-            expected: Number(numTol[1]),
-            tolerance: Number(numTol[2]) / (numTol[3] ? 100 : 1),
-            toleranceMode: numTol[3] ? 'rel' : 'abs',
-        };
-    }
-    if (/^-?\d+(?:\.\d+)?$/.test(exp)) {
-        return {
-            ...base,
-            type: 'number',
-            expected: Number(exp),
-            tolerance: defaultTol,
-            toleranceMode: 'abs',
-        };
-    }
-    if (/^(yes|no)$/i.test(exp)) {
-        return { ...base, type: 'enum', expected: exp.toLowerCase(), choices: ['yes', 'no'], caseInsensitive: true };
-    }
-    if (/^[A-F]$/.test(exp)) {
-        return {
-            ...base,
-            type: 'enum',
-            expected: exp,
-            choices: ['A', 'B', 'C', 'D', 'E', 'F'],
-            caseInsensitive: false,
-        };
-    }
-    if (MONTH_RE.test(exp)) {
-        return {
-            ...base,
-            type: 'enum',
-            expected: exp,
-            choices: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-            caseInsensitive: true,
-        };
-    }
-    const anyM = /^ANY\w*\{(.*)\}\s*k=(\d+)$/.exec(exp);
-    if (anyM) {
-        return {
-            ...base,
-            type: 'set',
-            expected: splitDelimitedItems(anyM[1]).map((t) => cleanToken(t)),
-            k: Number.parseInt(anyM[2], 10),
-            partial: true,
-        };
-    }
-    if (exp.startsWith('{') && exp.endsWith('}')) {
-        return {
-            ...base,
-            type: 'set',
-            expected: splitDelimitedItems(exp.slice(1, -1)).map((t) => cleanToken(t)),
-            k: null,
-            partial: true,
-        };
-    }
-    if (exp.startsWith('[') && exp.endsWith(']')) {
-        return {
-            ...base,
-            type: 'ranked_list',
-            expected: exp
-                .slice(1, -1)
-                .split(/\s*(?:,|;|->|→|>)\s*/)
-                .map((t) => cleanToken(t))
-                .filter(Boolean),
-            rankMode: 'exact',
-        };
-    }
-    return { ...base, type: 'set', expected: [cleanToken(exp)], k: null, partial: false };
-}
-
-function parseTagOptions(tagStr, id, defaults) {
-    const exactSet = parseIdSelector(defaults.exact);
-    const weightsMap = parseWeightSpec(defaults.weights);
-    const opts = {
-        surface: exactSet?.has(id) ? 'exact' : (defaults.surface ?? 'fuzzy'),
-        weight: matchWeight(id, weightsMap) ?? defaults.weight ?? 1.0,
-        tolerance: Number.isFinite(defaults.tolerance) ? defaults.tolerance : 0,
-        toleranceMode: 'abs',
-    };
-    if (!tagStr) return opts;
-    for (const raw of tagStr.split(',')) {
-        const part = raw.trim();
-        if (!part) continue;
-        if (part === 'fuzzy' || part === 'exact') {
-            opts.surface = part;
-        } else if (/^w\s*=\s*[\d.]+$/i.test(part)) {
-            opts.weight = Number(part.split('=')[1]);
-        } else if (/^number(?:\s*±\s*[\d.]+%?)?$/i.test(part)) {
-            opts.type = 'number';
-            const tm = /±\s*([\d.]+)(%)?/.exec(part);
-            if (tm) {
-                opts.tolerance = Number(tm[1]) / (tm[2] ? 100 : 1);
-                opts.toleranceMode = tm[2] ? 'rel' : 'abs';
-            }
-        } else if (/^set(?:\((exact|partial)\))?$/i.test(part)) {
-            opts.type = 'set';
-            const m = /\((exact|partial)\)/i.exec(part);
-            if (m) opts.partial = m[1].toLowerCase() === 'partial';
-        } else if (/^ranked_list(?:\((exact|positional|kendall)\))?$/i.test(part)) {
-            opts.type = 'ranked_list';
-            const m = /\((exact|positional|kendall)\)/i.exec(part);
-            if (m) opts.rankMode = m[1].toLowerCase();
-        } else if (/^enum(?:\(([^)]+)\))?$/i.test(part)) {
-            opts.type = 'enum';
-            const m = /\(([^)]+)\)/.exec(part);
-            if (m)
-                opts.choices = m[1]
-                    .split(/[|/]/)
-                    .map((c) => c.trim())
-                    .filter(Boolean);
-        }
-    }
-    return opts;
-}
-
-function buildSpecFromFields(id, fields, defaults) {
-    const inferred = inferQuestionSpec(fields.ans, id, defaults);
-    const type = fields.type ?? inferred.type;
-    const exactSet = parseIdSelector(defaults.exact);
-    const weightsMap = parseWeightSpec(defaults.weights);
-    const surface = fields.surface ?? (exactSet?.has(id) ? 'exact' : (defaults.surface ?? inferred.surface));
-    const weight = fields.weight ?? matchWeight(id, weightsMap) ?? defaults.weight ?? inferred.weight;
-
-    if (type === 'number') {
-        const expected = typeof fields.expected === 'number' ? fields.expected : parseNumberValue(fields.ans);
-        return {
-            id,
-            type: 'number',
-            expected,
-            tolerance: fields.tolerance ?? inferred.tolerance ?? defaults.tolerance ?? 0,
-            toleranceMode: fields.toleranceMode ?? inferred.toleranceMode ?? 'abs',
-            surface,
-            weight,
-            derive: fields.derive ?? null,
-        };
-    }
-    if (type === 'enum') {
-        return {
-            id,
-            type: 'enum',
-            expected: String(fields.expected ?? fields.ans ?? '').trim(),
-            choices: fields.choices ?? inferred.choices ?? null,
-            caseInsensitive: fields.caseInsensitive ?? inferred.caseInsensitive ?? true,
-            surface,
-            weight,
-            derive: fields.derive ?? null,
-        };
-    }
-    if (type === 'ranked_list') {
-        const expected = Array.isArray(fields.expected)
-            ? fields.expected.map((t) => cleanToken(t))
-            : extractOrderedTokens(fields.ans);
-        return {
-            id,
-            type: 'ranked_list',
-            expected,
-            rankMode: fields.rankMode ?? inferred.rankMode ?? 'exact',
-            surface,
-            weight,
-            derive: fields.derive ?? null,
-        };
-    }
-    const anyMatch = /^ANY\w*\{(.*)\}\s*k=(\d+)$/.exec(String(fields.ans ?? '').trim());
-    const expected = Array.isArray(fields.expected)
-        ? fields.expected.map((t) => cleanToken(t))
-        : anyMatch
-          ? splitDelimitedItems(anyMatch[1]).map((t) => cleanToken(t))
-          : fields.type === 'set'
-            ? splitDelimitedItems(String(fields.ans ?? '').replace(/^\{|\}$/g, '')).map((t) => cleanToken(t))
-            : inferred.type === 'set'
-              ? inferred.expected
-              : splitDelimitedItems(String(fields.ans ?? '').replace(/^\{|\}$/g, '')).map((t) => cleanToken(t));
-    const defaultPartial =
-        fields.type === 'set' || Array.isArray(fields.expected) ? expected.length > 1 : inferred.partial;
-    return {
-        id,
-        type: 'set',
-        expected,
-        k: fields.k ?? (anyMatch ? Number.parseInt(anyMatch[2], 10) : inferred.k) ?? null,
-        partial: fields.partial ?? defaultPartial,
-        surface,
-        weight,
-        derive: fields.derive ?? null,
-    };
-}
-
-export function loadKey(text) {
-    const out = {};
-    let q = null;
-    for (const raw of String(text).split(/\r?\n/)) {
-        const line = raw.trim();
-        const k = /^Q(\d+[ab]?)(?:\s*\[[^\]]*\])?:\s*(.+)$/.exec(line);
-        if (k && !(k[1] in out)) {
-            out[k[1]] = { ans: k[2].trim() };
-            q = null;
-            continue;
-        }
-        const m = /^##+\s*Q(\d+[ab]?)\b/.exec(line);
-        if (m) {
-            q = m[1];
-            out[q] = out[q] ?? {};
-        } else if (q && /^(?:\*\*)?Answer:(?:\*\*)?\s*(.+)$/i.test(line)) {
-            out[q].ans = line.replace(/^(?:\*\*)?Answer:(?:\*\*)?\s*/i, '').trim();
-        }
-    }
-    return out;
-}
-
-export function parseTypedKey(text, defaults = {}, format = 'md') {
-    const trimmed = String(text ?? '').trim();
-    if (format === 'json' || trimmed.startsWith('{') || trimmed.startsWith('[')) {
-        const parsed = JSON.parse(trimmed);
-        const meta = Array.isArray(parsed) ? {} : (parsed.meta ?? {});
-        const mergedDefaults = {
-            ...defaults,
-            exact: defaults.exact ?? meta.exact,
-            weights: defaults.weights ?? meta.weights,
-            tolerance: defaults.tolerance ?? meta.tolerance,
-            ref: defaults.ref ?? meta.refArm ?? meta.ref,
-        };
-        const rawEntries = Array.isArray(parsed)
-            ? parsed.map((q) => [String(q.id), q])
-            : Object.entries(parsed.questions ?? parsed);
-        const questions = {};
-        for (const [rawId, spec] of rawEntries) {
-            if (rawId === 'meta') continue;
-            const id = rawId.replace(/^Q/i, '');
-            const ans = Array.isArray(spec.expected)
-                ? spec.expected.join(', ')
-                : String(spec.expected ?? spec.ans ?? '');
-            questions[id] = buildSpecFromFields(id, { ...spec, ans }, mergedDefaults);
-        }
-        return { meta, questions };
-    }
-
-    const meta = {};
-    const rawMap = {};
-    let q = null;
-    for (const raw of String(text).split(/\r?\n/)) {
-        const line = raw.trim();
-        if (!line) continue;
-        if (!q && !Object.keys(rawMap).length) {
-            const hm = /^(Exact|Weights|Tolerance|Ref):\s*(.+)$/i.exec(line);
-            if (hm) {
-                const keyName = hm[1].toLowerCase();
-                meta[keyName] = keyName === 'tolerance' ? Number(hm[2]) : hm[2].trim();
-                continue;
-            }
-        }
-        const inline = /^Q(\d+[ab]?)(?:\s*\[([^\]]+)\])?:\s*(.+)$/.exec(line);
-        if (inline && !(inline[1] in rawMap)) {
-            const id = inline[1];
-            const tagOpts = parseTagOptions(inline[2], id, { ...meta, ...defaults });
-            rawMap[id] = { ...tagOpts, ans: inline[3].trim() };
-            q = null;
-            continue;
-        }
-        const heading = /^##+\s*Q(\d+[ab]?)\b/.exec(line);
-        if (heading) {
-            q = heading[1];
-            rawMap[q] = rawMap[q] ?? {};
-            continue;
-        }
-        if (q) {
-            const field =
-                /^(?:\*\*)?(Type|Surface|Weight|Tolerance|Choices|Mode|Derive|Answer):(?:\*\*)?\s*(.+)$/i.exec(line);
-            if (field) {
-                const kName = field[1].toLowerCase();
-                const val = field[2].trim();
-                if (kName === 'answer') rawMap[q].ans = val;
-                else if (kName === 'type') rawMap[q].type = val.toLowerCase();
-                else if (kName === 'surface') rawMap[q].surface = val.toLowerCase();
-                else if (kName === 'weight') rawMap[q].weight = Number(val);
-                else if (kName === 'tolerance') {
-                    const tm = /^([\d.]+)(%)?$/.exec(val);
-                    if (tm) {
-                        rawMap[q].tolerance = Number(tm[1]) / (tm[2] ? 100 : 1);
-                        rawMap[q].toleranceMode = tm[2] ? 'rel' : 'abs';
-                    }
-                } else if (kName === 'choices') {
-                    rawMap[q].choices = val.split(/\s*[,|/]\s*/).filter(Boolean);
-                } else if (kName === 'mode') {
-                    rawMap[q].rankMode = val.toLowerCase();
-                } else if (kName === 'derive') {
-                    rawMap[q].derive = JSON.parse(val);
-                }
-            }
-        }
-    }
-
-    const mergedDefaults = {
-        ...defaults,
-        exact: defaults.exact ?? meta.exact,
-        weights: defaults.weights ?? meta.weights,
-        tolerance: defaults.tolerance ?? meta.tolerance,
-    };
-    const questions = {};
-    for (const [id, fields] of Object.entries(rawMap)) {
-        if (fields.ans === undefined && fields.expected === undefined) continue;
-        questions[id] = buildSpecFromFields(id, fields, mergedDefaults);
-    }
-    return { meta, questions };
-}
-
-export function loadKeyFile(keysDir, view, defaults = {}) {
-    const dir = assertOutsideRepo(keysDir, 'keys directory');
-    const candidates = [
-        `key-${view}.json`,
-        `${view}.json`,
-        'key.json',
-        'keys.json',
-        `key-${view}.md`,
-        `${view}.md`,
-        'key.md',
-        'keys.md',
-    ];
-    const file = candidates.map((n) => path.join(dir, n)).find((p) => fs.existsSync(p));
-    if (!file) throw new Error(`Missing key file for view "${view}" in ${dir}`);
-    const format = file.endsWith('.json') ? 'json' : 'md';
-    return parseTypedKey(fs.readFileSync(file, 'utf8'), defaults, format);
 }
 
 export function scoreAnswer(specOrString, gotText, options = {}) {
@@ -513,22 +128,7 @@ function loadRoundConfig(roundDir) {
     return JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
 }
 
-export function gradeRound({ roundDir, runsDir, keysDir, outFile, exact, weights, tolerance, ref }) {
-    const resolvedKeys = assertOutsideRepo(keysDir, 'keys directory');
-    const resolvedRound = path.resolve(roundDir);
-    const resolvedRuns = path.resolve(runsDir ?? path.join(resolvedRound, 'runs'));
-    const roundCfg = loadRoundConfig(resolvedRound);
-    const keyDefaults = {
-        exact: exact ?? roundCfg.exact,
-        weights: weights ?? roundCfg.weights,
-        tolerance: tolerance ?? roundCfg.tolerance,
-        ref: ref ?? roundCfg.refArm ?? roundCfg.ref,
-    };
-
-    const files = fs
-        .readdirSync(resolvedRuns)
-        .filter((f) => f.endsWith('.json') && f !== 'scores.json')
-        .sort();
+function scoreRoundFiles(files, resolvedRuns, resolvedKeys, keyDefaults) {
     const keys = new Map();
     const rows = [];
     const unparsed = [];
@@ -586,6 +186,26 @@ export function gradeRound({ roundDir, runsDir, keysDir, outFile, exact, weights
         }
         rows.push(rec);
     }
+    return { keys, rows, unparsed, resolvedRef };
+}
+
+export function gradeRound({ roundDir, runsDir, keysDir, outFile, exact, weights, tolerance, ref }) {
+    const resolvedKeys = assertOutsideRepo(keysDir, 'keys directory');
+    const resolvedRound = path.resolve(roundDir);
+    const resolvedRuns = path.resolve(runsDir ?? path.join(resolvedRound, 'runs'));
+    const roundCfg = loadRoundConfig(resolvedRound);
+    const keyDefaults = {
+        exact: exact ?? roundCfg.exact,
+        weights: weights ?? roundCfg.weights,
+        tolerance: tolerance ?? roundCfg.tolerance,
+        ref: ref ?? roundCfg.refArm ?? roundCfg.ref,
+    };
+
+    const files = fs
+        .readdirSync(resolvedRuns)
+        .filter((f) => f.endsWith('.json') && f !== 'scores.json')
+        .sort();
+    const { keys, rows, unparsed, resolvedRef } = scoreRoundFiles(files, resolvedRuns, resolvedKeys, keyDefaults);
 
     const summary = {};
     let refLabel = resolvedRef ?? 'R';

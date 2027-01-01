@@ -1,0 +1,18 @@
+[package]
+name = "archlens-lang-ts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+archlens-engine.workspace = true
+archlens-tsrs.workspace = true
+archlens-types.workspace = true
+indexmap.workspace = true
+regex.workspace = true
+rustc-hash.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+serde.workspace = true

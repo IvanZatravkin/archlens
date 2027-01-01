@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import { readLimits, type Engine } from 'arch-engine/engine';
 import {
     wgslFactsKey,
@@ -21,7 +23,7 @@ import {
 } from '../connectors/model';
 import type { FrameCallShapeConfig } from '../core/model';
 import { asMeasuredList, type FlowSide } from '../review/model';
-import { nagaAccessToFrameModes, parseWgslSlot } from './contract-proof';
+import { FRAME_READ_MODES, FRAME_WRITE_MODES, nagaModeCompatibility, parseWgslSlot } from './contract-proof';
 import type { ReportFacts } from './facts';
 import type {
     CodeSnippet,
@@ -59,8 +61,6 @@ type ExploreFn = (rs: ResolvedAnchor[]) => ExploreItem[];
 
 const DEFAULT_VERSION = 'v0';
 const SEEDED_VERSIONS = new Set([DEFAULT_VERSION, 'in', 'prior-frame']);
-const READ_MODES = new Set<FrameAccessMode>(['sample', 'storage-read', 'blit-read']);
-const WRITE_MODES = new Set<FrameAccessMode>(['clear-write', 'load-write', 'storage-write', 'cpu-upload']);
 
 const KEYS = {
     frame: ['title', 'caption', 'side', 'source', 'resources', 'steps'],
@@ -127,15 +127,18 @@ const BUILTIN_CALL_SHAPES: Record<FrameAccessMode, readonly string[]> = {
 
 const COALESCING_TOKENS = ['while ', 'while(', 'for ', 'begin_render_pass', 'beginRenderPass'] as const;
 
+// @topic report-claim-checking
 export interface FrameCheckOptions {
     getEngine?: (side: FlowSide) => Engine | undefined;
     fault?: Report;
 }
 
+// @topic report-claim-checking
 export interface CheckedAccessInfo {
     proof: FrameProofLevel;
     proofDetail: string;
     anchors: ResolvedAnchor[];
+    conflicts?: string[];
 }
 
 interface ExtractedWgslFrameFile {
@@ -212,7 +215,7 @@ function checkFrameAccessWgsl(
     anchors: readonly ResolvedAnchor[],
     stepAnchors: readonly ResolvedAnchor[],
     getWgslSide: () => LoadedWgslFrameSide | undefined,
-): { status: 'ir-wgsl' | 'fault'; detail: string } | undefined {
+): { status: 'ir-wgsl' | 'fault' | 'unsupported'; detail: string } | undefined {
     const accWgslFiles = [...new Set(anchors.filter((a) => a.file.endsWith('.wgsl')).map((a) => a.file))];
     const stepWgslFiles = [...new Set(stepAnchors.filter((a) => a.file.endsWith('.wgsl')).map((a) => a.file))];
     const slotInfo = parseWgslSlot(acc.slot ?? '');
@@ -276,11 +279,17 @@ function checkFrameAccessWgsl(
             matches[0]!;
         const { wf, b } = matched;
         const entryAccess = findEntryAccess(wf, b.group, b.binding);
-        const accessCheck = nagaAccessToFrameModes(b.resourceClass, b.storageAccess, entryAccess);
-        if (accessCheck.contradicts(acc.mode)) {
+        const compatibility = nagaModeCompatibility(b.resourceClass, b.storageAccess, entryAccess, acc.mode);
+        if (compatibility === 'contradiction') {
             return {
                 status: 'fault',
                 detail: `frame access mode "${acc.mode}" contradicts Naga ${b.resourceClass} (${b.storageAccess ?? entryAccess ?? 'read'}) at @group(${b.group}) @binding(${b.binding})`,
+            };
+        }
+        if (compatibility === 'unsupported') {
+            return {
+                status: 'unsupported',
+                detail: `frame access mode "${acc.mode}" is unsupported by Naga ${b.resourceClass} at @group(${b.group}) @binding(${b.binding})`,
             };
         }
         return {
@@ -297,11 +306,17 @@ function checkFrameAccessWgsl(
         const b = wf.bindings.find((x) => spanOverlaps(x.start, x.end, anchor.line, anchor.endLine));
         if (b) {
             const entryAccess = findEntryAccess(wf, b.group, b.binding);
-            const accessCheck = nagaAccessToFrameModes(b.resourceClass, b.storageAccess, entryAccess);
-            if (accessCheck.contradicts(acc.mode)) {
+            const compatibility = nagaModeCompatibility(b.resourceClass, b.storageAccess, entryAccess, acc.mode);
+            if (compatibility === 'contradiction') {
                 return {
                     status: 'fault',
                     detail: `frame access mode "${acc.mode}" contradicts Naga ${b.resourceClass} (${b.storageAccess ?? entryAccess ?? 'read'}) at @group(${b.group}) @binding(${b.binding})`,
+                };
+            }
+            if (compatibility === 'unsupported') {
+                return {
+                    status: 'unsupported',
+                    detail: `frame access mode "${acc.mode}" is unsupported by Naga ${b.resourceClass} at @group(${b.group}) @binding(${b.binding})`,
                 };
             }
             return {
@@ -313,19 +328,22 @@ function checkFrameAccessWgsl(
         if (ep && ep.accesses.length > 0) {
             let hasCompatible = false;
             let allContradict = true;
+            let hasUnsupported = false;
             for (const access of ep.accesses) {
                 const binding = wf.bindings.find((x) => x.group === access.group && x.binding === access.binding);
                 if (!binding) {
                     allContradict = false;
                     continue;
                 }
-                const check = nagaAccessToFrameModes(binding.resourceClass, binding.storageAccess, access.access);
-                if (check.compatible.includes(acc.mode) && !check.contradicts(acc.mode)) {
-                    hasCompatible = true;
-                }
-                if (!check.contradicts(acc.mode)) {
-                    allContradict = false;
-                }
+                const compatibility = nagaModeCompatibility(
+                    binding.resourceClass,
+                    binding.storageAccess,
+                    access.access,
+                    acc.mode,
+                );
+                if (compatibility === 'compatible') hasCompatible = true;
+                if (compatibility !== 'contradiction') allContradict = false;
+                if (compatibility === 'unsupported') hasUnsupported = true;
             }
             if (hasCompatible) {
                 return {
@@ -333,10 +351,19 @@ function checkFrameAccessWgsl(
                     detail: `verified WGSL entry "${ep.name}" access (${acc.mode}) via Naga IR`,
                 };
             }
-            if (allContradict && acc.mode === 'storage-write') {
+            if (allContradict) {
                 return {
                     status: 'fault',
-                    detail: `frame access mode "${acc.mode}" contradicts read-only WGSL bindings in entry "${ep.name}"`,
+                    detail:
+                        acc.mode === 'storage-write'
+                            ? `frame access mode "${acc.mode}" contradicts read-only WGSL bindings in entry "${ep.name}"`
+                            : `frame access mode "${acc.mode}" contradicts WGSL bindings in entry "${ep.name}"`,
+                };
+            }
+            if (hasUnsupported) {
+                return {
+                    status: 'unsupported',
+                    detail: `frame access mode "${acc.mode}" is unsupported by WGSL bindings in entry "${ep.name}"`,
                 };
             }
         }
@@ -345,6 +372,7 @@ function checkFrameAccessWgsl(
     return undefined;
 }
 
+// @topic report-claim-checking
 export interface FrameCheckState {
     side: FlowSide;
     resourceAnchors: Map<ReportFrameResourceSpec, ResolvedAnchor[]>;
@@ -441,6 +469,7 @@ function checkAnchoredCallShape(
     return {};
 }
 
+// @topic report-claim-checking
 export function formatScenarioSummary(scenario: GpuFrameScenario): string {
     const entries = Object.entries(scenario);
     if (!entries.length) return 'unspecified';
@@ -476,6 +505,7 @@ function formatPassCountWords(recordedOps: number | undefined, encodedPasses: nu
     return `${rec} → ${enc}`;
 }
 
+// @topic report-claim-checking
 export function checkFrame(
     spec: ReportFrameSpec,
     f: ReportFacts,
@@ -736,11 +766,11 @@ export function checkFrame(
                     fail(awhat, `mode must be one of ${FRAME_ACCESS_MODES.join(', ')}`);
                     continue;
                 }
-                if (direction === 'read' && !READ_MODES.has(acc.mode)) {
+                if (direction === 'read' && !FRAME_READ_MODES.has(acc.mode)) {
                     fail(awhat, `read access cannot use write mode "${acc.mode}"`);
                     continue;
                 }
-                if (direction === 'write' && !WRITE_MODES.has(acc.mode)) {
+                if (direction === 'write' && !FRAME_WRITE_MODES.has(acc.mode)) {
                     fail(awhat, `write access cannot use read mode "${acc.mode}"`);
                     continue;
                 }
@@ -781,6 +811,10 @@ export function checkFrame(
                     proof = 'fault';
                     proofDetail = wgslCheck.detail;
                     faultFail(awhat, wgslCheck.detail);
+                } else if (wgslCheck?.status === 'unsupported') {
+                    proof = 'authored';
+                    proofDetail = wgslCheck.detail;
+                    authoredAccessCount++;
                 } else if (observedInTrace) {
                     proof = 'measured';
                     proofDetail = 'observed in gpu-frame resourceAccesses';
@@ -822,10 +856,11 @@ export function checkFrame(
                 const implied =
                     w.loadOp ?? (w.mode === 'clear-write' ? 'clear' : w.mode === 'load-write' ? 'load' : undefined);
                 if (implied && implied !== m.pass.loadOp) {
-                    faultFail(
-                        what,
-                        `write loadOp "${implied}" contradicts gpu-frame loadOp "${m.pass.loadOp}" (${m.res.checks.inputs[0]?.path ?? m.pass.id})`,
-                    );
+                    const message = `write loadOp "${implied}" contradicts gpu-frame loadOp "${m.pass.loadOp}" (${m.res.checks.inputs[0]?.path ?? m.pass.id})`;
+                    faultFail(what, message);
+                    const access = state.accesses.get(w)!;
+                    const conflicts = [...(access.conflicts ?? []), message];
+                    state.accesses.set(w, { ...access, proof: 'fault', proofDetail: conflicts.join('; '), conflicts });
                 }
             }
         }
@@ -878,6 +913,7 @@ export function checkFrame(
     return state;
 }
 
+// @topic report-claim-checking
 export function resolveFrame(
     spec: ReportFrameSpec,
     checked: FrameCheckState,
@@ -1023,13 +1059,13 @@ export function resolveFrame(
             const rSpec = resSpecById.get(acc.resource)!;
             const resourceTitle = rSpec.title ?? rSpec.id;
             const panelId = `frame-acc-${step.id}-${direction[0]}-${idx}`.replace(/[^a-zA-Z0-9_-]/g, '_');
-            const accessHazard = checked.hazards.some(
-                (h) =>
-                    h.stepId === step.id &&
-                    h.resource === acc.resource &&
-                    h.version === version &&
-                    (h.kind === 'same-pass-read-write' || direction === 'read'),
+            const relatedHazards = checked.hazards.filter(
+                (h) => h.stepId === step.id && h.resource === acc.resource && h.version === version,
             );
+            const accessHazard =
+                Boolean(info.conflicts?.length) ||
+                relatedHazards.some((h) => h.kind === 'same-pass-read-write' || direction === 'read');
+            const hazardDetail = [...(info.conflicts ?? []), ...relatedHazards.map((h) => h.message)].join('; ');
             panels.push({
                 id: panelId,
                 kind: 'frame',
@@ -1046,17 +1082,7 @@ export function resolveFrame(
                     ...(acc.loadOp ? { loadOp: acc.loadOp } : {}),
                     ...(acc.storeOp ? { storeOp: acc.storeOp } : {}),
                     ...(acc.slot ? { slot: acc.slot } : {}),
-                    ...(accessHazard
-                        ? {
-                              hazard: checked.hazards
-                                  .filter(
-                                      (h) =>
-                                          h.stepId === step.id && h.resource === acc.resource && h.version === version,
-                                  )
-                                  .map((h) => h.message)
-                                  .join('; '),
-                          }
-                        : {}),
+                    ...(accessHazard ? { hazard: hazardDetail } : {}),
                 },
                 code: info.anchors.map((r) => snippet(r.side, r.file, r.line, r.endLine, undefined, r.quote)),
                 explore: explore(info.anchors),

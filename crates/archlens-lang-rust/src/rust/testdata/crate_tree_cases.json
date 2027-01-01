@@ -1,0 +1,2497 @@
+[
+  {
+    "name": "mixed",
+    "files": {
+      "Cargo.toml": "[workspace]\nmembers = [\"crates/*\", \"tools/cli\"]\nexclude = [\"crates/old\"]\n[workspace.dependencies]\ncore-lib = { path = \"crates/core\", package = \"my-core\" }\nserde = \"1\"\n[patch.crates-io]\nserde = { path = \"vendor/serde\" }\n",
+      "crates/core/Cargo.toml": "[package]\nname = \"my-core\"\n[features]\ndefault = [\"fast\"]\nfast = [\"dep:serde\"]\n[dependencies]\nserde = { workspace = true, optional = true }\n[[test]]\nname = \"deep\"\npath = \"checks/deep.rs\"\n",
+      "crates/core/checks/common/mod.rs": "use my_core::prelude::*;\n",
+      "crates/core/checks/deep.rs": "use my_core::{shapes::{Shape, inner::Inner}, shape};\nmod common;\n",
+      "crates/core/examples/show/main.rs": "use my_core::First;\n",
+      "crates/core/src/helpers/sub.rs": "use super::help;\n",
+      "crates/core/src/helpers/util_impl/sub.rs": "use super::help;\n",
+      "crates/core/src/helpers/util_impl.rs": "pub fn help() {}\npub fn r#type() {}\nmod sub;\n",
+      "crates/core/src/lib.rs": "//! docs\n#[macro_use]\nmod macros;\npub mod shapes;\npub mod prelude {\n    pub use crate::shapes::{self, Shape, Shape::*};\n    pub use super::util::*;\n}\n#[path = \"helpers/util_impl.rs\"]\nmod util;\npub(crate) mod naïve;\nthread_local! { static X: u8 = 1; }\npub enum Kind { A, B(u8) }\npub use Kind::A as First;\n",
+      "crates/core/src/macros.rs": "#[macro_export]\nmacro_rules! shape { () => {}; }\n",
+      "crates/core/src/naïve.rs": "use std::fmt; use serde::Serialize; use ::my_core::Kind; use tokio::spawn;\n",
+      "crates/core/src/shapes/inner.rs": "use crate::{shape, Kind, prelude::*, prelude::Shape as S, prelude::Unknown};\nuse super::super::util::help as h;\npub struct Inner;\n",
+      "crates/core/src/shapes/mod.rs": "pub enum Shape { Round, Flat }\nmod inner;\npub use self::inner::Inner;\nuse super::Kind::{A, B, C};\nimpl Shape { fn f() { use crate::util::{help, r#type}; #[cfg(test)] { use crate::nothing; } } }\n",
+      "crates/old/Cargo.toml": "[package]\nname = \"old\"\n",
+      "crates/old/src/lib.rs": "use my_core::Kind;\n",
+      "tools/cli/Cargo.toml": "[package]\nname = \"cli\"\n[target.'cfg(unix)'.dependencies]\ncore-lib.workspace = true\n[dev-dependencies]\nmy-core = { path = \"../../crates/core\" }\nmissing.workspace = true\n[[bin]]\nname = \"cli\"\n[[bin]]\nname = \"extra\"\n",
+      "tools/cli/src/args.rs": "pub struct Args;\n#[cfg(all(unix, feature = \"x\"))]\npub use crate::main as go;\npub use core_lib::prelude;\nuse prelude::Shape::Round;\n",
+      "tools/cli/src/bin/extra.rs": "use cli::nothing; use cli_missing::x;\n",
+      "tools/cli/src/main.rs": "extern crate core_lib;\nuse core_lib::shapes::Shape;\nuse my_core::Kind::{self, B};\nmod args;\nfn main() { use args::Args as Z; use Z::parse; }\n",
+      "tools/cli/src/orphan.rs": "use crate::x;\n"
+    },
+    "inventory": [
+      "Cargo.toml",
+      "crates/core/Cargo.toml",
+      "crates/core/checks/common/mod.rs",
+      "crates/core/checks/deep.rs",
+      "crates/core/examples/show/main.rs",
+      "crates/core/src/helpers/sub.rs",
+      "crates/core/src/helpers/util_impl.rs",
+      "crates/core/src/helpers/util_impl/sub.rs",
+      "crates/core/src/lib.rs",
+      "crates/core/src/macros.rs",
+      "crates/core/src/naïve.rs",
+      "crates/core/src/shapes/inner.rs",
+      "crates/core/src/shapes/mod.rs",
+      "crates/old/Cargo.toml",
+      "crates/old/src/lib.rs",
+      "tools/cli/Cargo.toml",
+      "tools/cli/src/args.rs",
+      "tools/cli/src/bin/extra.rs",
+      "tools/cli/src/main.rs",
+      "tools/cli/src/orphan.rs"
+    ],
+    "expected": {
+      "workspaces": [
+        {
+          "manifest": "Cargo.toml",
+          "members": [
+            "crates/*",
+            "tools/cli"
+          ]
+        }
+      ],
+      "crates": [
+        {
+          "external": 1,
+          "id": "my-core",
+          "line": 2,
+          "manifest": "crates/core/Cargo.toml",
+          "name": "my-core",
+          "workspace": "Cargo.toml"
+        },
+        {
+          "external": 0,
+          "id": "cli",
+          "line": 2,
+          "manifest": "tools/cli/Cargo.toml",
+          "name": "cli",
+          "workspace": "Cargo.toml"
+        }
+      ],
+      "dependencies": [
+        {
+          "from": "cli",
+          "to": "my-core",
+          "dependencyKind": "dev",
+          "anchor": {
+            "file": "tools/cli/Cargo.toml",
+            "line": 6
+          }
+        },
+        {
+          "from": "cli",
+          "to": "my-core",
+          "dependencyKind": "normal",
+          "platform": "cfg(unix)",
+          "anchor": {
+            "file": "tools/cli/Cargo.toml",
+            "line": 4
+          }
+        }
+      ],
+      "modules": [
+        {
+          "id": "my-core",
+          "crate": "my-core",
+          "target": "lib",
+          "path": [],
+          "kind": "root",
+          "file": "crates/core/src/lib.rs",
+          "anchor": {
+            "file": "crates/core/src/lib.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "my-core::macros",
+          "crate": "my-core",
+          "target": "lib",
+          "path": [
+            "macros"
+          ],
+          "kind": "file",
+          "parent": "my-core",
+          "file": "crates/core/src/macros.rs",
+          "anchor": {
+            "file": "crates/core/src/lib.rs",
+            "line": 3
+          }
+        },
+        {
+          "id": "my-core::shapes",
+          "crate": "my-core",
+          "target": "lib",
+          "path": [
+            "shapes"
+          ],
+          "kind": "file",
+          "parent": "my-core",
+          "file": "crates/core/src/shapes/mod.rs",
+          "anchor": {
+            "file": "crates/core/src/lib.rs",
+            "line": 4
+          }
+        },
+        {
+          "id": "my-core::shapes::inner",
+          "crate": "my-core",
+          "target": "lib",
+          "path": [
+            "shapes",
+            "inner"
+          ],
+          "kind": "file",
+          "parent": "my-core::shapes",
+          "file": "crates/core/src/shapes/inner.rs",
+          "anchor": {
+            "file": "crates/core/src/shapes/mod.rs",
+            "line": 2
+          }
+        },
+        {
+          "id": "my-core::prelude",
+          "crate": "my-core",
+          "target": "lib",
+          "path": [
+            "prelude"
+          ],
+          "kind": "inline",
+          "parent": "my-core",
+          "file": "crates/core/src/lib.rs",
+          "anchor": {
+            "file": "crates/core/src/lib.rs",
+            "line": 5
+          }
+        },
+        {
+          "id": "my-core::util",
+          "crate": "my-core",
+          "target": "lib",
+          "path": [
+            "util"
+          ],
+          "kind": "file",
+          "parent": "my-core",
+          "file": "crates/core/src/helpers/util_impl.rs",
+          "anchor": {
+            "file": "crates/core/src/lib.rs",
+            "line": 10
+          }
+        },
+        {
+          "id": "my-core::util::sub",
+          "crate": "my-core",
+          "target": "lib",
+          "path": [
+            "util",
+            "sub"
+          ],
+          "kind": "file",
+          "parent": "my-core::util",
+          "file": "crates/core/src/helpers/util_impl/sub.rs",
+          "anchor": {
+            "file": "crates/core/src/helpers/util_impl.rs",
+            "line": 3
+          }
+        },
+        {
+          "id": "my-core::naïve",
+          "crate": "my-core",
+          "target": "lib",
+          "path": [
+            "naïve"
+          ],
+          "kind": "file",
+          "parent": "my-core",
+          "file": "crates/core/src/naïve.rs",
+          "anchor": {
+            "file": "crates/core/src/lib.rs",
+            "line": 11
+          }
+        },
+        {
+          "id": "my-core/test:deep",
+          "crate": "my-core",
+          "target": "test:deep",
+          "path": [],
+          "kind": "root",
+          "file": "crates/core/checks/deep.rs",
+          "anchor": {
+            "file": "crates/core/checks/deep.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "my-core/test:deep::common",
+          "crate": "my-core",
+          "target": "test:deep",
+          "path": [
+            "common"
+          ],
+          "kind": "file",
+          "parent": "my-core/test:deep",
+          "file": "crates/core/checks/common/mod.rs",
+          "anchor": {
+            "file": "crates/core/checks/deep.rs",
+            "line": 2
+          }
+        },
+        {
+          "id": "my-core/example:show",
+          "crate": "my-core",
+          "target": "example:show",
+          "path": [],
+          "kind": "root",
+          "file": "crates/core/examples/show/main.rs",
+          "anchor": {
+            "file": "crates/core/examples/show/main.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "cli/bin:cli",
+          "crate": "cli",
+          "target": "bin:cli",
+          "path": [],
+          "kind": "root",
+          "file": "tools/cli/src/main.rs",
+          "anchor": {
+            "file": "tools/cli/src/main.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "cli/bin:cli::args",
+          "crate": "cli",
+          "target": "bin:cli",
+          "path": [
+            "args"
+          ],
+          "kind": "file",
+          "parent": "cli/bin:cli",
+          "file": "tools/cli/src/args.rs",
+          "anchor": {
+            "file": "tools/cli/src/main.rs",
+            "line": 4
+          }
+        },
+        {
+          "id": "cli/bin:extra",
+          "crate": "cli",
+          "target": "bin:extra",
+          "path": [],
+          "kind": "root",
+          "file": "tools/cli/src/bin/extra.rs",
+          "anchor": {
+            "file": "tools/cli/src/bin/extra.rs",
+            "line": 1
+          }
+        }
+      ],
+      "uses": [
+        {
+          "from": "my-core/test:deep::common",
+          "fromCrate": "my-core",
+          "to": "my-core::prelude",
+          "toCrate": "my-core",
+          "path": "my_core::prelude::*",
+          "anchor": {
+            "file": "crates/core/checks/common/mod.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "my-core/test:deep",
+          "fromCrate": "my-core",
+          "to": "my-core::shapes",
+          "toCrate": "my-core",
+          "path": "my_core::shapes::Shape",
+          "anchor": {
+            "file": "crates/core/checks/deep.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "my-core/test:deep",
+          "fromCrate": "my-core",
+          "to": "my-core::shapes::inner",
+          "toCrate": "my-core",
+          "path": "my_core::shapes::inner::Inner",
+          "anchor": {
+            "file": "crates/core/checks/deep.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "my-core/test:deep",
+          "fromCrate": "my-core",
+          "to": "my-core",
+          "toCrate": "my-core",
+          "path": "my_core::shape",
+          "anchor": {
+            "file": "crates/core/checks/deep.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "my-core/example:show",
+          "fromCrate": "my-core",
+          "to": "my-core",
+          "toCrate": "my-core",
+          "path": "my_core::First",
+          "anchor": {
+            "file": "crates/core/examples/show/main.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "my-core::util::sub",
+          "fromCrate": "my-core",
+          "to": "my-core::util",
+          "toCrate": "my-core",
+          "path": "super::help",
+          "anchor": {
+            "file": "crates/core/src/helpers/util_impl/sub.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "my-core",
+          "fromCrate": "my-core",
+          "to": "my-core",
+          "toCrate": "my-core",
+          "path": "Kind::A",
+          "pub": true,
+          "anchor": {
+            "file": "crates/core/src/lib.rs",
+            "line": 14
+          }
+        },
+        {
+          "from": "my-core::naïve",
+          "fromCrate": "my-core",
+          "to": "my-core",
+          "toCrate": "my-core",
+          "path": "::my_core::Kind",
+          "anchor": {
+            "file": "crates/core/src/naïve.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "my-core::shapes::inner",
+          "fromCrate": "my-core",
+          "to": "my-core",
+          "toCrate": "my-core",
+          "path": "crate::shape",
+          "anchor": {
+            "file": "crates/core/src/shapes/inner.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "my-core::shapes::inner",
+          "fromCrate": "my-core",
+          "to": "my-core",
+          "toCrate": "my-core",
+          "path": "crate::Kind",
+          "anchor": {
+            "file": "crates/core/src/shapes/inner.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "my-core::shapes::inner",
+          "fromCrate": "my-core",
+          "to": "my-core::prelude",
+          "toCrate": "my-core",
+          "path": "crate::prelude::*",
+          "anchor": {
+            "file": "crates/core/src/shapes/inner.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "my-core::shapes::inner",
+          "fromCrate": "my-core",
+          "to": "my-core::prelude",
+          "toCrate": "my-core",
+          "path": "crate::prelude::Shape",
+          "anchor": {
+            "file": "crates/core/src/shapes/inner.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "my-core::shapes::inner",
+          "fromCrate": "my-core",
+          "to": "my-core::prelude",
+          "toCrate": "my-core",
+          "path": "crate::prelude::Unknown",
+          "anchor": {
+            "file": "crates/core/src/shapes/inner.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "my-core::shapes::inner",
+          "fromCrate": "my-core",
+          "to": "my-core::util",
+          "toCrate": "my-core",
+          "path": "super::super::util::help",
+          "anchor": {
+            "file": "crates/core/src/shapes/inner.rs",
+            "line": 2
+          }
+        },
+        {
+          "from": "my-core::shapes",
+          "fromCrate": "my-core",
+          "to": "my-core::shapes::inner",
+          "toCrate": "my-core",
+          "path": "self::inner::Inner",
+          "pub": true,
+          "anchor": {
+            "file": "crates/core/src/shapes/mod.rs",
+            "line": 3
+          }
+        },
+        {
+          "from": "my-core::shapes",
+          "fromCrate": "my-core",
+          "to": "my-core",
+          "toCrate": "my-core",
+          "path": "super::Kind::A",
+          "anchor": {
+            "file": "crates/core/src/shapes/mod.rs",
+            "line": 4
+          }
+        },
+        {
+          "from": "my-core::shapes",
+          "fromCrate": "my-core",
+          "to": "my-core",
+          "toCrate": "my-core",
+          "path": "super::Kind::B",
+          "anchor": {
+            "file": "crates/core/src/shapes/mod.rs",
+            "line": 4
+          }
+        },
+        {
+          "from": "my-core::shapes",
+          "fromCrate": "my-core",
+          "to": "my-core::util",
+          "toCrate": "my-core",
+          "path": "crate::util::help",
+          "anchor": {
+            "file": "crates/core/src/shapes/mod.rs",
+            "line": 5
+          }
+        },
+        {
+          "from": "my-core::shapes",
+          "fromCrate": "my-core",
+          "to": "my-core::util",
+          "toCrate": "my-core",
+          "path": "crate::util::r#type",
+          "anchor": {
+            "file": "crates/core/src/shapes/mod.rs",
+            "line": 5
+          }
+        },
+        {
+          "from": "my-core::shapes",
+          "fromCrate": "my-core",
+          "to": "my-core",
+          "toCrate": "my-core",
+          "path": "crate::nothing",
+          "cfg": "cfg(test)",
+          "anchor": {
+            "file": "crates/core/src/shapes/mod.rs",
+            "line": 5
+          }
+        },
+        {
+          "from": "cli/bin:cli::args",
+          "fromCrate": "cli",
+          "to": "cli/bin:cli",
+          "toCrate": "cli",
+          "path": "crate::main",
+          "pub": true,
+          "cfg": "cfg(all(unix, feature = \"x\"))",
+          "anchor": {
+            "file": "tools/cli/src/args.rs",
+            "line": 3
+          }
+        },
+        {
+          "from": "cli/bin:cli::args",
+          "fromCrate": "cli",
+          "to": "my-core::prelude",
+          "toCrate": "my-core",
+          "path": "core_lib::prelude",
+          "pub": true,
+          "anchor": {
+            "file": "tools/cli/src/args.rs",
+            "line": 4
+          }
+        },
+        {
+          "from": "cli/bin:cli::args",
+          "fromCrate": "cli",
+          "to": "my-core::prelude",
+          "toCrate": "my-core",
+          "path": "prelude::Shape::Round",
+          "anchor": {
+            "file": "tools/cli/src/args.rs",
+            "line": 5
+          }
+        },
+        {
+          "from": "cli/bin:cli",
+          "fromCrate": "cli",
+          "to": "my-core::shapes",
+          "toCrate": "my-core",
+          "path": "core_lib::shapes::Shape",
+          "anchor": {
+            "file": "tools/cli/src/main.rs",
+            "line": 2
+          }
+        },
+        {
+          "from": "cli/bin:cli",
+          "fromCrate": "cli",
+          "to": "my-core",
+          "toCrate": "my-core",
+          "path": "my_core::Kind::self",
+          "anchor": {
+            "file": "tools/cli/src/main.rs",
+            "line": 3
+          }
+        },
+        {
+          "from": "cli/bin:cli",
+          "fromCrate": "cli",
+          "to": "my-core",
+          "toCrate": "my-core",
+          "path": "my_core::Kind::B",
+          "anchor": {
+            "file": "tools/cli/src/main.rs",
+            "line": 3
+          }
+        },
+        {
+          "from": "cli/bin:cli",
+          "fromCrate": "cli",
+          "to": "cli/bin:cli::args",
+          "toCrate": "cli",
+          "path": "args::Args",
+          "anchor": {
+            "file": "tools/cli/src/main.rs",
+            "line": 5
+          }
+        },
+        {
+          "from": "my-core::prelude",
+          "fromCrate": "my-core",
+          "to": "my-core::shapes",
+          "toCrate": "my-core",
+          "path": "crate::shapes::self",
+          "pub": true,
+          "anchor": {
+            "file": "crates/core/src/lib.rs",
+            "line": 6
+          }
+        },
+        {
+          "from": "my-core::prelude",
+          "fromCrate": "my-core",
+          "to": "my-core::shapes",
+          "toCrate": "my-core",
+          "path": "crate::shapes::Shape",
+          "pub": true,
+          "anchor": {
+            "file": "crates/core/src/lib.rs",
+            "line": 6
+          }
+        },
+        {
+          "from": "my-core::prelude",
+          "fromCrate": "my-core",
+          "to": "my-core::shapes",
+          "toCrate": "my-core",
+          "path": "crate::shapes::Shape::*",
+          "pub": true,
+          "anchor": {
+            "file": "crates/core/src/lib.rs",
+            "line": 6
+          }
+        },
+        {
+          "from": "my-core::prelude",
+          "fromCrate": "my-core",
+          "to": "my-core::util",
+          "toCrate": "my-core",
+          "path": "super::util::*",
+          "pub": true,
+          "anchor": {
+            "file": "crates/core/src/lib.rs",
+            "line": 7
+          }
+        }
+      ],
+      "limits": [
+        {
+          "file": "tools/cli/Cargo.toml",
+          "line": 7,
+          "kind": "unsupported-key",
+          "detail": "missing inherits from [workspace.dependencies], which has no such entry"
+        },
+        {
+          "file": "Cargo.toml",
+          "line": 7,
+          "kind": "unsupported-key",
+          "detail": "[patch] can redirect dependencies; its effect is not applied"
+        },
+        {
+          "file": "crates/core/src/helpers/sub.rs",
+          "kind": "unreachable-file",
+          "detail": "WHAT: Rust source crates/core/src/helpers/sub.rs is not reachable from any crate root.\nWHY: Without a `mod` path from lib.rs, main.rs or a tests/bin/bench/example file, its `crate::` and `super::` paths cannot be resolved.\nHOW: Declare the module with `mod` from a reachable module, or exclude it from capture."
+        },
+        {
+          "file": "crates/old/src/lib.rs",
+          "kind": "unreachable-file",
+          "detail": "WHAT: Rust source crates/old/src/lib.rs is not reachable from any crate root.\nWHY: Without a `mod` path from lib.rs, main.rs or a tests/bin/bench/example file, its `crate::` and `super::` paths cannot be resolved.\nHOW: Declare the module with `mod` from a reachable module, or exclude it from capture."
+        },
+        {
+          "file": "tools/cli/src/orphan.rs",
+          "kind": "unreachable-file",
+          "detail": "WHAT: Rust source tools/cli/src/orphan.rs is not reachable from any crate root.\nWHY: Without a `mod` path from lib.rs, main.rs or a tests/bin/bench/example file, its `crate::` and `super::` paths cannot be resolved.\nHOW: Declare the module with `mod` from a reachable module, or exclude it from capture."
+        },
+        {
+          "file": "crates/core/src/naïve.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"tokio::spawn\" from my-core::naïve"
+        },
+        {
+          "file": "crates/core/src/shapes/mod.rs",
+          "line": 4,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"super::Kind::C\" from my-core::shapes (C is not a variant of enum Kind)"
+        },
+        {
+          "file": "tools/cli/src/bin/extra.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"cli::nothing\" from cli/bin:extra"
+        },
+        {
+          "file": "tools/cli/src/bin/extra.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"cli_missing::x\" from cli/bin:extra"
+        },
+        {
+          "file": "tools/cli/src/main.rs",
+          "line": 5,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"Z::parse\" from cli/bin:cli (Args::parse is not a known module or enum)"
+        },
+        {
+          "file": "crates/core/src/lib.rs",
+          "kind": "use-unverified",
+          "detail": "my-core::prelude: 1 name not checked: glob re-export (Unknown)"
+        },
+        {
+          "file": "crates/core/src/lib.rs",
+          "kind": "use-unverified",
+          "detail": "my-core: 1 name not checked: item-making macro (nothing)"
+        }
+      ]
+    }
+  },
+  {
+    "name": "altpath",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"sys\"\n[lib]\nname = \"sys_lib\"\ncrate-type = [\"cdylib\", \"rlib\"]\n[[example]]\nname = \"demo\"\ncrate-type = [\"staticlib\"]\n",
+      "examples/demo.rs": "use sys::events::Ev; use sys::Flags; mod util; fn main() {}\n",
+      "examples/util.rs": "use super::Ev;\n",
+      "src/a/b.rs": "pub struct Deep; use super::x;\n",
+      "src/a/c_impl.rs": "pub struct C;\n",
+      "src/events/ev.rs": "pub struct Ev;\n",
+      "src/events/mod.rs": "pub struct Ev;\n",
+      "src/events.rs": "mod ev; pub use ev::Ev;\nuse sys_lib::Handle; use sys::Handle as H;\n",
+      "src/fast.rs": "pub struct Go;\n",
+      "src/lib.rs": "#![allow(dead_code)]\n/// docs\n#[cfg(unix)]\n#[path = \"unix.rs\"]\nmod imp;\n#[cfg_attr(windows, path = \"windows.rs\")]\n#[cfg(windows)]\nmod imp;\n#[cfg(target_arch = \"wasm32\")]\n#[path = \"wasm/mod.rs\"] // browser\nmod imp;\npub use imp::*;\nmod a { pub mod b; #[path = \"c_impl.rs\"] pub mod c; pub(super) fn x() {} }\n#[path = \"odd\"]\nmod d { mod e; use super::a::b::Deep; use super::a::{x, c::C}; }\npub mod events;\nbitflags! { pub struct Flags: u32 { const A = 1; } }\ncfg_if::cfg_if! { if #[cfg(unix)] { mod fast; pub use fast::Go; } else { mod slow; } }\npub fn f() { fn g() { use crate::events::Ev; } use Flags as F; }\n",
+      "src/odd/e.rs": "use super::super::Flags; use crate::fast::Go;\n",
+      "src/unix.rs": "use crate::events::Ev; pub struct Handle;\n",
+      "src/wasm/js.rs": "use super::*; use crate::imp::Handle;\n",
+      "src/wasm/mod.rs": "mod js; use crate::events::{Ev, Gone};\n",
+      "src/windows.rs": "use crate::events::Ev as E; pub struct Handle;\n",
+      "tests/it.rs": "#[path = \"../examples/util.rs\"] mod util; use sys::imp::Handle; use sys::Handle;\n"
+    },
+    "inventory": [
+      "Cargo.toml",
+      "examples/demo.rs",
+      "examples/util.rs",
+      "src/a/b.rs",
+      "src/a/c_impl.rs",
+      "src/events.rs",
+      "src/events/ev.rs",
+      "src/events/mod.rs",
+      "src/fast.rs",
+      "src/lib.rs",
+      "src/odd/e.rs",
+      "src/unix.rs",
+      "src/wasm/js.rs",
+      "src/wasm/mod.rs",
+      "src/windows.rs",
+      "tests/it.rs"
+    ],
+    "expected": {
+      "workspaces": [],
+      "crates": [
+        {
+          "external": 0,
+          "id": "sys",
+          "line": 2,
+          "manifest": "Cargo.toml",
+          "name": "sys"
+        }
+      ],
+      "dependencies": [],
+      "modules": [
+        {
+          "id": "sys",
+          "crate": "sys",
+          "target": "lib",
+          "path": [],
+          "kind": "root",
+          "file": "src/lib.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "sys::imp",
+          "crate": "sys",
+          "target": "lib",
+          "path": [
+            "imp"
+          ],
+          "kind": "file",
+          "parent": "sys",
+          "file": "src/wasm/mod.rs",
+          "cfg": "cfg(target_arch = \"wasm32\")",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 11
+          }
+        },
+        {
+          "id": "sys::imp::js",
+          "crate": "sys",
+          "target": "lib",
+          "path": [
+            "imp",
+            "js"
+          ],
+          "kind": "file",
+          "parent": "sys::imp",
+          "file": "src/wasm/js.rs",
+          "cfg": "cfg(target_arch = \"wasm32\")",
+          "anchor": {
+            "file": "src/wasm/mod.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "sys::a",
+          "crate": "sys",
+          "target": "lib",
+          "path": [
+            "a"
+          ],
+          "kind": "inline",
+          "parent": "sys",
+          "file": "src/lib.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 13
+          }
+        },
+        {
+          "id": "sys::a::b",
+          "crate": "sys",
+          "target": "lib",
+          "path": [
+            "a",
+            "b"
+          ],
+          "kind": "file",
+          "parent": "sys::a",
+          "file": "src/a/b.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 13
+          }
+        },
+        {
+          "id": "sys::a::c",
+          "crate": "sys",
+          "target": "lib",
+          "path": [
+            "a",
+            "c"
+          ],
+          "kind": "file",
+          "parent": "sys::a",
+          "file": "src/a/c_impl.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 13
+          }
+        },
+        {
+          "id": "sys::d",
+          "crate": "sys",
+          "target": "lib",
+          "path": [
+            "d"
+          ],
+          "kind": "inline",
+          "parent": "sys",
+          "file": "src/lib.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 15
+          }
+        },
+        {
+          "id": "sys::d::e",
+          "crate": "sys",
+          "target": "lib",
+          "path": [
+            "d",
+            "e"
+          ],
+          "kind": "file",
+          "parent": "sys::d",
+          "file": "src/odd/e.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 15
+          }
+        },
+        {
+          "id": "sys/test:it",
+          "crate": "sys",
+          "target": "test:it",
+          "path": [],
+          "kind": "root",
+          "file": "tests/it.rs",
+          "anchor": {
+            "file": "tests/it.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "sys/test:it::util",
+          "crate": "sys",
+          "target": "test:it",
+          "path": [
+            "util"
+          ],
+          "kind": "file",
+          "parent": "sys/test:it",
+          "file": "examples/util.rs",
+          "anchor": {
+            "file": "tests/it.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "sys/example:demo",
+          "crate": "sys",
+          "target": "example:demo",
+          "path": [],
+          "kind": "root",
+          "file": "examples/demo.rs",
+          "anchor": {
+            "file": "examples/demo.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "sys/example:demo::util",
+          "crate": "sys",
+          "target": "example:demo",
+          "path": [
+            "util"
+          ],
+          "kind": "file",
+          "parent": "sys/example:demo",
+          "file": "examples/util.rs",
+          "anchor": {
+            "file": "examples/demo.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "sys/example:util",
+          "crate": "sys",
+          "target": "example:util",
+          "path": [],
+          "kind": "root",
+          "file": "examples/util.rs",
+          "anchor": {
+            "file": "examples/util.rs",
+            "line": 1
+          }
+        }
+      ],
+      "uses": [
+        {
+          "from": "sys/example:demo",
+          "fromCrate": "sys",
+          "to": "sys",
+          "toCrate": "sys",
+          "path": "sys::Flags",
+          "anchor": {
+            "file": "examples/demo.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "sys::a::b",
+          "fromCrate": "sys",
+          "to": "sys::a",
+          "toCrate": "sys",
+          "path": "super::x",
+          "anchor": {
+            "file": "src/a/b.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "sys",
+          "fromCrate": "sys",
+          "to": "sys::imp",
+          "toCrate": "sys",
+          "path": "imp::*",
+          "pub": true,
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 12
+          }
+        },
+        {
+          "from": "sys::d::e",
+          "fromCrate": "sys",
+          "to": "sys",
+          "toCrate": "sys",
+          "path": "super::super::Flags",
+          "anchor": {
+            "file": "src/odd/e.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "sys::imp::js",
+          "fromCrate": "sys",
+          "to": "sys::imp",
+          "toCrate": "sys",
+          "path": "super::*",
+          "cfg": "cfg(target_arch = \"wasm32\")",
+          "anchor": {
+            "file": "src/wasm/js.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "sys/test:it",
+          "fromCrate": "sys",
+          "to": "sys",
+          "toCrate": "sys",
+          "path": "sys::Handle",
+          "anchor": {
+            "file": "tests/it.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "sys::d",
+          "fromCrate": "sys",
+          "to": "sys::a::b",
+          "toCrate": "sys",
+          "path": "super::a::b::Deep",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 15
+          }
+        },
+        {
+          "from": "sys::d",
+          "fromCrate": "sys",
+          "to": "sys::a",
+          "toCrate": "sys",
+          "path": "super::a::x",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 15
+          }
+        },
+        {
+          "from": "sys::d",
+          "fromCrate": "sys",
+          "to": "sys::a::c",
+          "toCrate": "sys",
+          "path": "super::a::c::C",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 15
+          }
+        }
+      ],
+      "limits": [
+        {
+          "file": "src/events/mod.rs",
+          "kind": "unreachable-file",
+          "detail": "WHAT: Rust source src/events/mod.rs is not reachable from any crate root.\nWHY: Without a `mod` path from lib.rs, main.rs or a tests/bin/bench/example file, its `crate::` and `super::` paths cannot be resolved.\nHOW: Declare the module with `mod` from a reachable module, or exclude it from capture."
+        },
+        {
+          "file": "src/fast.rs",
+          "kind": "unreachable-file",
+          "detail": "WHAT: Rust source src/fast.rs is not reachable from any crate root.\nWHY: Without a `mod` path from lib.rs, main.rs or a tests/bin/bench/example file, its `crate::` and `super::` paths cannot be resolved.\nHOW: Declare the module with `mod` from a reachable module, or exclude it from capture."
+        },
+        {
+          "file": "src/windows.rs",
+          "kind": "unreachable-file",
+          "detail": "WHAT: Rust source src/windows.rs is not reachable from any crate root.\nWHY: Without a `mod` path from lib.rs, main.rs or a tests/bin/bench/example file, its `crate::` and `super::` paths cannot be resolved.\nHOW: Declare the module with `mod` from a reachable module, or exclude it from capture."
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 5,
+          "kind": "cfg-module",
+          "detail": "#[cfg(unix)] on mod imp; cfg conditions are not evaluated"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 8,
+          "kind": "cfg-module",
+          "detail": "#[cfg_attr(windows, path = \"windows.rs\") && cfg(windows)] on mod imp; cfg conditions are not evaluated"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 11,
+          "kind": "cfg-module",
+          "detail": "#[cfg(target_arch = \"wasm32\")] on mod imp; cfg conditions are not evaluated"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 16,
+          "kind": "unsupported-module",
+          "detail": "ambiguous mod events in src/lib.rs: both src/events.rs and src/events/mod.rs exist"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 18,
+          "kind": "macro-module",
+          "detail": "macro invocation may generate mod or use items; macros are not expanded"
+        },
+        {
+          "file": "examples/demo.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"sys::events::Ev\" from sys/example:demo (unsupported-module: ambiguous mod events in src/lib.rs: both src/events.rs and src/events/mod.rs exist)"
+        },
+        {
+          "file": "examples/util.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"super::Ev\" from sys/example:demo::util (Ev is not a known module or item)"
+        },
+        {
+          "file": "examples/util.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"super::Ev\" from sys/example:util"
+        },
+        {
+          "file": "examples/util.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"super::Ev\" from sys/test:it::util (Ev is not a known module or item)"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 19,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"crate::events::Ev\" from sys (unsupported-module: ambiguous mod events in src/lib.rs: both src/events.rs and src/events/mod.rs exist)"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 19,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"Flags\" from sys"
+        },
+        {
+          "file": "src/odd/e.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"crate::fast::Go\" from sys::d::e (macro-module at src/lib.rs:18)"
+        },
+        {
+          "file": "src/unix.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"crate::events::Ev\" from sys::imp (unsupported-module: ambiguous mod events in src/lib.rs: both src/events.rs and src/events/mod.rs exist)"
+        },
+        {
+          "file": "src/wasm/js.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"crate::imp::Handle\" from sys::imp::js (Handle is not a known module or item)"
+        },
+        {
+          "file": "src/wasm/mod.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"crate::events::Ev\" from sys::imp (unsupported-module: ambiguous mod events in src/lib.rs: both src/events.rs and src/events/mod.rs exist)"
+        },
+        {
+          "file": "src/wasm/mod.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"crate::events::Gone\" from sys::imp (unsupported-module: ambiguous mod events in src/lib.rs: both src/events.rs and src/events/mod.rs exist)"
+        },
+        {
+          "file": "tests/it.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"sys::imp::Handle\" from sys/test:it (Handle is not a known module or item)"
+        },
+        {
+          "file": "src/lib.rs",
+          "kind": "use-unverified",
+          "detail": "sys: 2 names not checked: item-making macro and glob re-export (Flags, Handle)"
+        }
+      ]
+    }
+  },
+  {
+    "name": "manifests3",
+    "files": {
+      "Cargo.toml": "[workspace]\r\nmembers = [\"./one/\", \"two/**\", \".\"]\r\ndefault-members = [\"one\"]\r\nresolver = \"2\"\r\n[workspace.package]\r\nversion = \"1.0.0\"\r\nedition = \"2021\"\r\n[package]\r\nname = \"root\"\r\nversion.workspace = true\r\n[dependencies.one]\r\npath = \"one\"\r\noptional = true\r\n[dependencies]\r\n\"two-b\" = { path = \"two/b\", default-features = false }\r\n[features]\r\nz = [\"one\"]\r\na = [\"dep:one\", \"one/x\", \"two-b?/q\"]\r\n",
+      "four/Cargo.toml": "[package]\nname = \"one\"\n[dependencies]\nsix = { path = \"../six\" }\n",
+      "four/src/main.rs": "use six::A; fn main() {}\n",
+      "one/build.rs": "fn main() {}\n",
+      "one/Cargo.toml": "package.name = \"one\"\npackage.metadata.release = 2024-01-01\npackage.metadata.big = 9223372036854775807\n[dependencies]\nanyhow = \"1\"\nroot = { path = \"..\" }\nrenamed = { package = \"two-b\", path = \"../two/b\" }\nwrong = { path = \"../two/b\" }\nfar = { path = \"../../far\" }\nbroken = { path = \"../three\" }\n[build-dependencies]\ncc = \"1\"\n[target.x86_64-unknown-linux-gnu.dependencies]\nlibc = \"0.2\"\n[target.\"cfg(windows)\".dev-dependencies]\ntwo-b = { path = \"../two/b\" }\n",
+      "one/src/lib.rs": "pub struct Thing; use renamed::Other; use wrong::Other as W; use broken::X; use anyhow::Result; use cc::Build; use root::sub; use libc::c_int; use far::Y;\n",
+      "six/Cargo.toml": "[package]\nname = \"six\"\n",
+      "src/lib.rs": "use one::Thing;\r\nuse two_b::Other;\r\nmod sub;\r\n",
+      "src/sub.rs": "﻿use super::*;\r\nuse one::Thing;\r\n",
+      "three/Cargo.toml": "[package]\nname = \"three\"\n",
+      "three/src/lib.rs": "pub struct X;\n",
+      "two/b/benches/speed.rs": "use two_b::Other;\n",
+      "two/b/Cargo.toml": "[package]\nname = \"two-b\"\n[lib]\npath = \"lib.rs\"\n[[bin]]\nname = \"tool\"\npath = \"tool.rs\"\n[[bin]]\nname = \"ghost\"\npath = \"ghost.rs\"\n[[bench]]\nname = \"speed\"\nharness = false\n",
+      "two/b/inner.rs": "use crate::Other; use std::{fmt, collections::HashMap};\n",
+      "two/b/lib.rs": "pub struct Other; mod inner;\n",
+      "two/b/tool.rs": "use two_b::Other; mod inner;\n"
+    },
+    "inventory": [
+      "Cargo.toml",
+      "four/Cargo.toml",
+      "four/src/main.rs",
+      "one/Cargo.toml",
+      "one/build.rs",
+      "one/src/lib.rs",
+      "six/Cargo.toml",
+      "src/lib.rs",
+      "src/sub.rs",
+      "three/Cargo.toml",
+      "three/src/lib.rs",
+      "two/b/Cargo.toml",
+      "two/b/benches/speed.rs",
+      "two/b/inner.rs",
+      "two/b/lib.rs",
+      "two/b/tool.rs"
+    ],
+    "expected": {
+      "workspaces": [
+        {
+          "manifest": "Cargo.toml",
+          "members": [
+            "./one/",
+            "two/**",
+            "."
+          ]
+        }
+      ],
+      "crates": [
+        {
+          "external": 0,
+          "id": "root",
+          "line": 9,
+          "manifest": "Cargo.toml",
+          "name": "root",
+          "workspace": "Cargo.toml"
+        },
+        {
+          "external": 4,
+          "id": "one@one",
+          "line": 1,
+          "manifest": "one/Cargo.toml",
+          "name": "one",
+          "workspace": "Cargo.toml"
+        },
+        {
+          "external": 0,
+          "id": "two-b",
+          "line": 2,
+          "manifest": "two/b/Cargo.toml",
+          "name": "two-b",
+          "workspace": "Cargo.toml"
+        },
+        {
+          "external": 0,
+          "id": "one@four",
+          "line": 2,
+          "manifest": "four/Cargo.toml",
+          "name": "one"
+        },
+        {
+          "external": 0,
+          "id": "six",
+          "line": 2,
+          "manifest": "six/Cargo.toml",
+          "name": "six"
+        },
+        {
+          "external": 0,
+          "id": "three",
+          "line": 2,
+          "manifest": "three/Cargo.toml",
+          "name": "three"
+        }
+      ],
+      "dependencies": [
+        {
+          "from": "root",
+          "to": "one@one",
+          "dependencyKind": "normal",
+          "optional": {
+            "features": [
+              "z",
+              "a"
+            ]
+          },
+          "anchor": {
+            "file": "Cargo.toml",
+            "line": 11
+          }
+        },
+        {
+          "from": "root",
+          "to": "two-b",
+          "dependencyKind": "normal",
+          "anchor": {
+            "file": "Cargo.toml",
+            "line": 15
+          }
+        },
+        {
+          "from": "one@one",
+          "to": "root",
+          "dependencyKind": "normal",
+          "anchor": {
+            "file": "one/Cargo.toml",
+            "line": 6
+          }
+        },
+        {
+          "from": "one@one",
+          "to": "two-b",
+          "dependencyKind": "normal",
+          "anchor": {
+            "file": "one/Cargo.toml",
+            "line": 7
+          }
+        },
+        {
+          "from": "one@one",
+          "to": "two-b",
+          "dependencyKind": "dev",
+          "platform": "cfg(windows)",
+          "anchor": {
+            "file": "one/Cargo.toml",
+            "line": 16
+          }
+        },
+        {
+          "from": "one@four",
+          "to": "six",
+          "dependencyKind": "normal",
+          "anchor": {
+            "file": "four/Cargo.toml",
+            "line": 4
+          }
+        }
+      ],
+      "modules": [
+        {
+          "id": "root",
+          "crate": "root",
+          "target": "lib",
+          "path": [],
+          "kind": "root",
+          "file": "src/lib.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "root::sub",
+          "crate": "root",
+          "target": "lib",
+          "path": [
+            "sub"
+          ],
+          "kind": "file",
+          "parent": "root",
+          "file": "src/sub.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 3
+          }
+        },
+        {
+          "id": "one@one",
+          "crate": "one@one",
+          "target": "lib",
+          "path": [],
+          "kind": "root",
+          "file": "one/src/lib.rs",
+          "anchor": {
+            "file": "one/src/lib.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "two-b",
+          "crate": "two-b",
+          "target": "lib",
+          "path": [],
+          "kind": "root",
+          "file": "two/b/lib.rs",
+          "anchor": {
+            "file": "two/b/lib.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "two-b::inner",
+          "crate": "two-b",
+          "target": "lib",
+          "path": [
+            "inner"
+          ],
+          "kind": "file",
+          "parent": "two-b",
+          "file": "two/b/inner.rs",
+          "anchor": {
+            "file": "two/b/lib.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "two-b/bin:tool",
+          "crate": "two-b",
+          "target": "bin:tool",
+          "path": [],
+          "kind": "root",
+          "file": "two/b/tool.rs",
+          "anchor": {
+            "file": "two/b/tool.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "two-b/bin:tool::inner",
+          "crate": "two-b",
+          "target": "bin:tool",
+          "path": [
+            "inner"
+          ],
+          "kind": "file",
+          "parent": "two-b/bin:tool",
+          "file": "two/b/inner.rs",
+          "anchor": {
+            "file": "two/b/tool.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "two-b/bench:speed",
+          "crate": "two-b",
+          "target": "bench:speed",
+          "path": [],
+          "kind": "root",
+          "file": "two/b/benches/speed.rs",
+          "anchor": {
+            "file": "two/b/benches/speed.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "one@four",
+          "crate": "one@four",
+          "target": "bin:main",
+          "path": [],
+          "kind": "root",
+          "file": "four/src/main.rs",
+          "anchor": {
+            "file": "four/src/main.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "three",
+          "crate": "three",
+          "target": "lib",
+          "path": [],
+          "kind": "root",
+          "file": "three/src/lib.rs",
+          "anchor": {
+            "file": "three/src/lib.rs",
+            "line": 1
+          }
+        }
+      ],
+      "uses": [
+        {
+          "from": "one@four",
+          "fromCrate": "one@four",
+          "to": "six",
+          "toCrate": "six",
+          "path": "six::A",
+          "anchor": {
+            "file": "four/src/main.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "one@one",
+          "fromCrate": "one@one",
+          "to": "two-b",
+          "toCrate": "two-b",
+          "path": "renamed::Other",
+          "anchor": {
+            "file": "one/src/lib.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "one@one",
+          "fromCrate": "one@one",
+          "to": "root::sub",
+          "toCrate": "root",
+          "path": "root::sub",
+          "anchor": {
+            "file": "one/src/lib.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "root",
+          "fromCrate": "root",
+          "to": "one@one",
+          "toCrate": "one@one",
+          "path": "one::Thing",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "root",
+          "fromCrate": "root",
+          "to": "two-b",
+          "toCrate": "two-b",
+          "path": "two_b::Other",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 2
+          }
+        },
+        {
+          "from": "root::sub",
+          "fromCrate": "root",
+          "to": "root",
+          "toCrate": "root",
+          "path": "super::*",
+          "anchor": {
+            "file": "src/sub.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "root::sub",
+          "fromCrate": "root",
+          "to": "one@one",
+          "toCrate": "one@one",
+          "path": "one::Thing",
+          "anchor": {
+            "file": "src/sub.rs",
+            "line": 2
+          }
+        },
+        {
+          "from": "two-b/bench:speed",
+          "fromCrate": "two-b",
+          "to": "two-b",
+          "toCrate": "two-b",
+          "path": "two_b::Other",
+          "anchor": {
+            "file": "two/b/benches/speed.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "two-b::inner",
+          "fromCrate": "two-b",
+          "to": "two-b",
+          "toCrate": "two-b",
+          "path": "crate::Other",
+          "anchor": {
+            "file": "two/b/inner.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "two-b/bin:tool::inner",
+          "fromCrate": "two-b",
+          "to": "two-b/bin:tool",
+          "toCrate": "two-b",
+          "path": "crate::Other",
+          "anchor": {
+            "file": "two/b/inner.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "two-b/bin:tool",
+          "fromCrate": "two-b",
+          "to": "two-b",
+          "toCrate": "two-b",
+          "path": "two_b::Other",
+          "anchor": {
+            "file": "two/b/tool.rs",
+            "line": 1
+          }
+        }
+      ],
+      "limits": [
+        {
+          "file": "one/Cargo.toml",
+          "line": 8,
+          "kind": "unsupported-key",
+          "detail": "wrong path dependency names wrong, but resolves to two-b"
+        },
+        {
+          "file": "one/Cargo.toml",
+          "line": 10,
+          "kind": "unsupported-key",
+          "detail": "broken path dependency names broken, but resolves to three"
+        },
+        {
+          "file": "two/b/ghost.rs",
+          "kind": "module-missing",
+          "detail": "Rust target root two/b/ghost.rs is missing from the source inventory"
+        },
+        {
+          "file": "one/build.rs",
+          "kind": "unreachable-file",
+          "detail": "WHAT: Rust source one/build.rs is not reachable from any crate root.\nWHY: Without a `mod` path from lib.rs, main.rs or a tests/bin/bench/example file, its `crate::` and `super::` paths cannot be resolved.\nHOW: Declare the module with `mod` from a reachable module, or exclude it from capture."
+        },
+        {
+          "file": "one/src/lib.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"wrong::Other\" from one@one"
+        },
+        {
+          "file": "one/src/lib.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"broken::X\" from one@one"
+        }
+      ]
+    }
+  },
+  {
+    "name": "misc",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"misc\"\nedition = \"2024\"\n",
+      "src/async.rs": "pub fn run() {} pub enum Run { A } use self::Run::*; use Run::A; pub use Run::A as Zed;\n",
+      "src/lib.rs": "#![cfg_attr(docsrs, feature(doc_cfg))]\nfn hidden() { #[macro_export] macro_rules! inner { () => {} } }\nmod user;\n#[cfg(any(feature = \"a\", all(unix, not(test))))]\npub mod r#async;\n#[cfg(feature = \"a\")] #[doc(hidden)] pub mod gate { #[cfg(test)] mod deep { use super::super::user::U; } }\npub mod errors { pub use thiserror::Error; pub type Result<T> = std::result::Result<T, Error>; }\npub use errors::{Error, Result as R};\npub use user::{self as people, U};\npub use self::r#async::run as go;\nuse crate::user as usr; use usr::U as V;\npub trait Tr {} pub union Un { a: u8 } pub static ST: u8 = 1; pub const CO: u8 = 1; extern \"C\" { fn ext(); }\n",
+      "src/user.rs": "use crate::inner; use crate::{Tr, Un, ST, CO, ext, hidden, people, go, R, errors::Result};\npub struct U; use super::errors::{*, Missing}; use crate::r#async::{run, Run}; use {std::io, crate::usr};\n"
+    },
+    "inventory": [
+      "Cargo.toml",
+      "src/async.rs",
+      "src/lib.rs",
+      "src/user.rs"
+    ],
+    "expected": {
+      "workspaces": [],
+      "crates": [
+        {
+          "external": 0,
+          "id": "misc",
+          "line": 2,
+          "manifest": "Cargo.toml",
+          "name": "misc"
+        }
+      ],
+      "dependencies": [],
+      "modules": [
+        {
+          "id": "misc",
+          "crate": "misc",
+          "target": "lib",
+          "path": [],
+          "kind": "root",
+          "file": "src/lib.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "misc::user",
+          "crate": "misc",
+          "target": "lib",
+          "path": [
+            "user"
+          ],
+          "kind": "file",
+          "parent": "misc",
+          "file": "src/user.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 3
+          }
+        },
+        {
+          "id": "misc::r#async",
+          "crate": "misc",
+          "target": "lib",
+          "path": [
+            "r#async"
+          ],
+          "kind": "file",
+          "parent": "misc",
+          "file": "src/async.rs",
+          "cfg": "cfg(any(feature = \"a\", all(unix, not(test))))",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 5
+          }
+        },
+        {
+          "id": "misc::gate",
+          "crate": "misc",
+          "target": "lib",
+          "path": [
+            "gate"
+          ],
+          "kind": "inline",
+          "parent": "misc",
+          "file": "src/lib.rs",
+          "cfg": "cfg(feature = \"a\")",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 6
+          }
+        },
+        {
+          "id": "misc::gate::deep",
+          "crate": "misc",
+          "target": "lib",
+          "path": [
+            "gate",
+            "deep"
+          ],
+          "kind": "inline",
+          "parent": "misc::gate",
+          "file": "src/lib.rs",
+          "cfg": "cfg(feature = \"a\") && cfg(test)",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 6
+          }
+        },
+        {
+          "id": "misc::errors",
+          "crate": "misc",
+          "target": "lib",
+          "path": [
+            "errors"
+          ],
+          "kind": "inline",
+          "parent": "misc",
+          "file": "src/lib.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 7
+          }
+        }
+      ],
+      "uses": [
+        {
+          "from": "misc::r#async",
+          "fromCrate": "misc",
+          "to": "misc::r#async",
+          "toCrate": "misc",
+          "path": "self::Run::*",
+          "cfg": "cfg(any(feature = \"a\", all(unix, not(test))))",
+          "anchor": {
+            "file": "src/async.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "misc::r#async",
+          "fromCrate": "misc",
+          "to": "misc::r#async",
+          "toCrate": "misc",
+          "path": "Run::A",
+          "cfg": "cfg(any(feature = \"a\", all(unix, not(test))))",
+          "anchor": {
+            "file": "src/async.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "misc",
+          "fromCrate": "misc",
+          "to": "misc::errors",
+          "toCrate": "misc",
+          "path": "errors::Result",
+          "pub": true,
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 8
+          }
+        },
+        {
+          "from": "misc",
+          "fromCrate": "misc",
+          "to": "misc::user",
+          "toCrate": "misc",
+          "path": "user::self",
+          "pub": true,
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 9
+          }
+        },
+        {
+          "from": "misc",
+          "fromCrate": "misc",
+          "to": "misc::user",
+          "toCrate": "misc",
+          "path": "user::U",
+          "pub": true,
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 9
+          }
+        },
+        {
+          "from": "misc",
+          "fromCrate": "misc",
+          "to": "misc::r#async",
+          "toCrate": "misc",
+          "path": "self::r#async::run",
+          "pub": true,
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 10
+          }
+        },
+        {
+          "from": "misc",
+          "fromCrate": "misc",
+          "to": "misc::user",
+          "toCrate": "misc",
+          "path": "crate::user",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 11
+          }
+        },
+        {
+          "from": "misc",
+          "fromCrate": "misc",
+          "to": "misc::user",
+          "toCrate": "misc",
+          "path": "usr::U",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 11
+          }
+        },
+        {
+          "from": "misc::user",
+          "fromCrate": "misc",
+          "to": "misc",
+          "toCrate": "misc",
+          "path": "crate::inner",
+          "anchor": {
+            "file": "src/user.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "misc::user",
+          "fromCrate": "misc",
+          "to": "misc",
+          "toCrate": "misc",
+          "path": "crate::Tr",
+          "anchor": {
+            "file": "src/user.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "misc::user",
+          "fromCrate": "misc",
+          "to": "misc",
+          "toCrate": "misc",
+          "path": "crate::Un",
+          "anchor": {
+            "file": "src/user.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "misc::user",
+          "fromCrate": "misc",
+          "to": "misc",
+          "toCrate": "misc",
+          "path": "crate::ST",
+          "anchor": {
+            "file": "src/user.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "misc::user",
+          "fromCrate": "misc",
+          "to": "misc",
+          "toCrate": "misc",
+          "path": "crate::CO",
+          "anchor": {
+            "file": "src/user.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "misc::user",
+          "fromCrate": "misc",
+          "to": "misc",
+          "toCrate": "misc",
+          "path": "crate::hidden",
+          "anchor": {
+            "file": "src/user.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "misc::user",
+          "fromCrate": "misc",
+          "to": "misc::user",
+          "toCrate": "misc",
+          "path": "crate::people",
+          "anchor": {
+            "file": "src/user.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "misc::user",
+          "fromCrate": "misc",
+          "to": "misc",
+          "toCrate": "misc",
+          "path": "crate::go",
+          "anchor": {
+            "file": "src/user.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "misc::user",
+          "fromCrate": "misc",
+          "to": "misc",
+          "toCrate": "misc",
+          "path": "crate::R",
+          "anchor": {
+            "file": "src/user.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "misc::user",
+          "fromCrate": "misc",
+          "to": "misc::errors",
+          "toCrate": "misc",
+          "path": "crate::errors::Result",
+          "anchor": {
+            "file": "src/user.rs",
+            "line": 1
+          }
+        },
+        {
+          "from": "misc::user",
+          "fromCrate": "misc",
+          "to": "misc::errors",
+          "toCrate": "misc",
+          "path": "super::errors::*",
+          "anchor": {
+            "file": "src/user.rs",
+            "line": 2
+          }
+        },
+        {
+          "from": "misc::user",
+          "fromCrate": "misc",
+          "to": "misc::r#async",
+          "toCrate": "misc",
+          "path": "crate::r#async::run",
+          "anchor": {
+            "file": "src/user.rs",
+            "line": 2
+          }
+        },
+        {
+          "from": "misc::user",
+          "fromCrate": "misc",
+          "to": "misc::r#async",
+          "toCrate": "misc",
+          "path": "crate::r#async::Run",
+          "anchor": {
+            "file": "src/user.rs",
+            "line": 2
+          }
+        },
+        {
+          "from": "misc::user",
+          "fromCrate": "misc",
+          "to": "misc::user",
+          "toCrate": "misc",
+          "path": "crate::usr",
+          "anchor": {
+            "file": "src/user.rs",
+            "line": 2
+          }
+        },
+        {
+          "from": "misc::gate::deep",
+          "fromCrate": "misc",
+          "to": "misc::user",
+          "toCrate": "misc",
+          "path": "super::super::user::U",
+          "cfg": "cfg(feature = \"a\") && cfg(test)",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 6
+          }
+        }
+      ],
+      "limits": [
+        {
+          "file": "src/lib.rs",
+          "line": 5,
+          "kind": "cfg-module",
+          "detail": "#[cfg(any(feature = \"a\", all(unix, not(test))))] on mod r#async; cfg conditions are not evaluated"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 6,
+          "kind": "cfg-module",
+          "detail": "#[cfg(feature = \"a\")] on mod gate; cfg conditions are not evaluated"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 6,
+          "kind": "cfg-module",
+          "detail": "#[cfg(test)] on mod deep; cfg conditions are not evaluated"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 8,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"errors::Error\" from misc (Error is not a known module or item)"
+        },
+        {
+          "file": "src/user.rs",
+          "line": 1,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"crate::ext\" from misc::user (ext is not a known module or item)"
+        },
+        {
+          "file": "src/user.rs",
+          "line": 2,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"super::errors::Missing\" from misc::user (Missing is not a known module or item)"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 7,
+          "kind": "use-unresolved",
+          "detail": "cannot resolve use path \"thiserror::Error\" from misc::errors"
+        }
+      ]
+    }
+  },
+  {
+    "name": "inline",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"clock\"\nversion = \"0.1.0\"\n",
+      "src/lib.rs": "pub mod ticks;\npub mod wide;\n#[cfg(unix)]\nmod imp {\n    use crate::ticks::Ticks;\n    pub fn now() -> Ticks { Ticks }\n}\n#[cfg(windows)]\nmod imp {\n    use crate::wide::Wide;\n    pub fn now() -> Wide { Wide }\n}\npub use imp::now;\n",
+      "src/ticks.rs": "pub struct Ticks;\n",
+      "src/wide.rs": "pub struct Wide;\n"
+    },
+    "inventory": [
+      "Cargo.toml",
+      "src/lib.rs",
+      "src/ticks.rs",
+      "src/wide.rs"
+    ],
+    "expected": {
+      "workspaces": [],
+      "crates": [
+        {
+          "external": 0,
+          "id": "clock",
+          "line": 2,
+          "manifest": "Cargo.toml",
+          "name": "clock"
+        }
+      ],
+      "dependencies": [],
+      "modules": [
+        {
+          "id": "clock",
+          "crate": "clock",
+          "target": "lib",
+          "path": [],
+          "kind": "root",
+          "file": "src/lib.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "clock::ticks",
+          "crate": "clock",
+          "target": "lib",
+          "path": [
+            "ticks"
+          ],
+          "kind": "file",
+          "parent": "clock",
+          "file": "src/ticks.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "clock::wide",
+          "crate": "clock",
+          "target": "lib",
+          "path": [
+            "wide"
+          ],
+          "kind": "file",
+          "parent": "clock",
+          "file": "src/wide.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 2
+          }
+        },
+        {
+          "id": "clock::imp",
+          "crate": "clock",
+          "target": "lib",
+          "path": [
+            "imp"
+          ],
+          "kind": "inline",
+          "parent": "clock",
+          "file": "src/lib.rs",
+          "cfg": "cfg(windows)",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 9
+          }
+        }
+      ],
+      "uses": [
+        {
+          "from": "clock",
+          "fromCrate": "clock",
+          "to": "clock::imp",
+          "toCrate": "clock",
+          "path": "imp::now",
+          "pub": true,
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 13
+          }
+        },
+        {
+          "from": "clock::imp",
+          "fromCrate": "clock",
+          "to": "clock::wide",
+          "toCrate": "clock",
+          "path": "crate::wide::Wide",
+          "cfg": "cfg(windows)",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 10
+          }
+        }
+      ],
+      "limits": [
+        {
+          "file": "src/lib.rs",
+          "line": 4,
+          "kind": "cfg-module",
+          "detail": "#[cfg(unix)] on mod imp; cfg conditions are not evaluated"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 9,
+          "kind": "cfg-module",
+          "detail": "#[cfg(windows)] on mod imp; cfg conditions are not evaluated"
+        }
+      ]
+    }
+  },
+  {
+    "name": "lint2",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"l2\"\n[lints.clippy]\nall = { level = \"warn\", priority = -1 }\npedantic = 3\nx = { level = \"loud\" }\n[lints.rust]\nunused = \"alow\"\n",
+      "src/lib.rs": "pub fn a() {}\n"
+    },
+    "inventory": [
+      "Cargo.toml",
+      "src/lib.rs"
+    ],
+    "expected": {
+      "workspaces": [],
+      "crates": [
+        {
+          "external": 0,
+          "id": "l2",
+          "line": 2,
+          "manifest": "Cargo.toml",
+          "name": "l2"
+        }
+      ],
+      "dependencies": [],
+      "modules": [
+        {
+          "id": "l2",
+          "crate": "l2",
+          "target": "lib",
+          "path": [],
+          "kind": "root",
+          "file": "src/lib.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 1
+          }
+        }
+      ],
+      "uses": [],
+      "limits": [
+        {
+          "file": "Cargo.toml",
+          "line": 5,
+          "kind": "manifest-unparsed",
+          "detail": "[lints.clippy.pedantic] must be a lint level string or table"
+        },
+        {
+          "file": "Cargo.toml",
+          "line": 6,
+          "kind": "manifest-unparsed",
+          "detail": "[lints.clippy.x] has invalid or missing lint level"
+        },
+        {
+          "file": "Cargo.toml",
+          "line": 8,
+          "kind": "manifest-unparsed",
+          "detail": "[lints.rust.unused] has invalid lint level \"alow\""
+        }
+      ]
+    }
+  },
+  {
+    "name": "lints",
+    "files": {
+      "app/Cargo.toml": "[package]\nname = \"app\"\n[lints]\nworkspace = true\n[dependencies]\nstore = { path = \"../store\" }\n",
+      "app/src/main.rs": "use store::Row;\nfn main() { let _ = Row; }\n",
+      "Cargo.toml": "[workspace]\nmembers = [\"app\"]\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n",
+      "store/Cargo.toml": "[package]\nname = \"store\"\n[lints]\nworkspace = true\n",
+      "store/src/lib.rs": "pub struct Row;\n"
+    },
+    "inventory": [
+      "Cargo.toml",
+      "app/Cargo.toml",
+      "app/src/main.rs",
+      "store/Cargo.toml",
+      "store/src/lib.rs"
+    ],
+    "expected": {
+      "workspaces": [
+        {
+          "manifest": "Cargo.toml",
+          "members": [
+            "app"
+          ]
+        }
+      ],
+      "crates": [
+        {
+          "external": 0,
+          "id": "app",
+          "line": 2,
+          "manifest": "app/Cargo.toml",
+          "name": "app",
+          "workspace": "Cargo.toml"
+        },
+        {
+          "external": 0,
+          "id": "store",
+          "line": 2,
+          "manifest": "store/Cargo.toml",
+          "name": "store"
+        }
+      ],
+      "dependencies": [
+        {
+          "from": "app",
+          "to": "store",
+          "dependencyKind": "normal",
+          "anchor": {
+            "file": "app/Cargo.toml",
+            "line": 6
+          }
+        }
+      ],
+      "modules": [
+        {
+          "id": "app",
+          "crate": "app",
+          "target": "bin:main",
+          "path": [],
+          "kind": "root",
+          "file": "app/src/main.rs",
+          "anchor": {
+            "file": "app/src/main.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "store",
+          "crate": "store",
+          "target": "lib",
+          "path": [],
+          "kind": "root",
+          "file": "store/src/lib.rs",
+          "anchor": {
+            "file": "store/src/lib.rs",
+            "line": 1
+          }
+        }
+      ],
+      "uses": [
+        {
+          "from": "app",
+          "fromCrate": "app",
+          "to": "store",
+          "toCrate": "store",
+          "path": "store::Row",
+          "anchor": {
+            "file": "app/src/main.rs",
+            "line": 1
+          }
+        }
+      ],
+      "limits": [
+        {
+          "file": "store/Cargo.toml",
+          "line": 4,
+          "kind": "unsupported-key",
+          "detail": "[lints] inherits from [workspace.lints], which is missing or uncaptured"
+        }
+      ]
+    }
+  },
+  {
+    "name": "bom",
+    "files": {
+      "Cargo.toml": "﻿[package]\nname = \"win\"\n",
+      "src/a.rs": "pub struct T;\n",
+      "src/lib.rs": "mod a;\nuse a::T;\n"
+    },
+    "inventory": [
+      "Cargo.toml",
+      "src/a.rs",
+      "src/lib.rs"
+    ],
+    "expected": {
+      "workspaces": [],
+      "crates": [],
+      "dependencies": [],
+      "modules": [],
+      "uses": [],
+      "limits": [
+        {
+          "file": "Cargo.toml",
+          "line": 1,
+          "kind": "manifest-unparsed",
+          "detail": "Unexpected character"
+        }
+      ]
+    }
+  },
+  {
+    "name": "order",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"gen\"\n",
+      "src/lib.rs": "#[cfg(test)]\nmod tests { use super::*; }\n#[cfg(feature = \"net\")]\nmod net;\ninclude!(\"generated.rs\");\nmod gone;\n",
+      "src/net.rs": "pub fn get() {}\n"
+    },
+    "inventory": [
+      "Cargo.toml",
+      "src/lib.rs",
+      "src/net.rs"
+    ],
+    "expected": {
+      "workspaces": [],
+      "crates": [
+        {
+          "external": 0,
+          "id": "gen",
+          "line": 2,
+          "manifest": "Cargo.toml",
+          "name": "gen"
+        }
+      ],
+      "dependencies": [],
+      "modules": [
+        {
+          "id": "gen",
+          "crate": "gen",
+          "target": "lib",
+          "path": [],
+          "kind": "root",
+          "file": "src/lib.rs",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 1
+          }
+        },
+        {
+          "id": "gen::tests",
+          "crate": "gen",
+          "target": "lib",
+          "path": [
+            "tests"
+          ],
+          "kind": "inline",
+          "parent": "gen",
+          "file": "src/lib.rs",
+          "cfg": "cfg(test)",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 2
+          }
+        },
+        {
+          "id": "gen::net",
+          "crate": "gen",
+          "target": "lib",
+          "path": [
+            "net"
+          ],
+          "kind": "file",
+          "parent": "gen",
+          "file": "src/net.rs",
+          "cfg": "cfg(feature = \"net\")",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 4
+          }
+        }
+      ],
+      "uses": [
+        {
+          "from": "gen::tests",
+          "fromCrate": "gen",
+          "to": "gen",
+          "toCrate": "gen",
+          "path": "super::*",
+          "cfg": "cfg(test)",
+          "anchor": {
+            "file": "src/lib.rs",
+            "line": 2
+          }
+        }
+      ],
+      "limits": [
+        {
+          "file": "src/lib.rs",
+          "line": 2,
+          "kind": "cfg-module",
+          "detail": "#[cfg(test)] on mod tests; cfg conditions are not evaluated"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 4,
+          "kind": "cfg-module",
+          "detail": "#[cfg(feature = \"net\")] on mod net; cfg conditions are not evaluated"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 5,
+          "kind": "macro-module",
+          "detail": "include!(\"generated.rs\") may include mod or use items; file-including macros are not expanded"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 6,
+          "kind": "module-missing",
+          "detail": "mod gone in src/lib.rs has no source file (src/gone.rs or src/gone/mod.rs)"
+        }
+      ]
+    }
+  }
+]

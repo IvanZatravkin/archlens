@@ -1,3 +1,5 @@
+// @feature runtime-profile-attribution
+
 /**
  * Versioned, JSON-serializable runtime facts schema emitted by `src/runtime`
  * and consumed by agent summaries, the workspace radial tab, and review delta.
@@ -12,6 +14,7 @@ export interface RuntimeLandingFact {
     share: number;
 }
 
+// @topic source-map-runtime
 export interface RuntimeRouteFact {
     callerFolder: string;
     calleeFolder: string;
@@ -28,6 +31,7 @@ export interface RuntimeRouteFact {
     landings?: RuntimeLandingFact[];
 }
 
+// @topic source-map-runtime
 export interface RuntimeFolderFact {
     folder: string;
     /** Self time (ms) of samples whose top captured frame sits in this folder. */
@@ -61,6 +65,7 @@ export interface RuntimeFilePairFact {
     line?: number;
 }
 
+// @topic source-map-runtime
 export interface RuntimeFacts {
     schemaVersion: 1;
     view: 'runtime-routes';
@@ -86,6 +91,7 @@ export type RuntimeDeltaVerdict = 'hotter' | 'cooler' | 'within-noise' | 'snapsh
 export type RuntimeAncestryStatus = 'ancestor' | 'not-ancestor' | 'unchecked';
 export type RuntimeScenarioStatus = 'matched' | 'mismatch' | 'unchecked';
 
+// @topic source-map-runtime
 export interface RuntimeDeltaThreshold {
     /** Minimum absolute share delta in [0, 1] inside max(absFloor, relativeFactor * max(base, head)). */
     absFloor: number;
@@ -141,6 +147,7 @@ export interface RuntimeDeltaProfileSummary {
     statusLines: string[];
 }
 
+// @topic source-map-runtime
 export interface RuntimeDeltaFacts {
     schemaVersion: 1;
     view: 'runtime-delta';
@@ -168,6 +175,7 @@ export interface SourceMapLookupEntry {
     originalColumn?: number;
 }
 
+// @topic source-map-runtime
 /** Pure injected source-map lookup from generated (0-based line, 0-based column) to original source. */
 export type SourceMapLookup = (scriptUrl: string, line0: number, column0: number) => SourceMapLookupEntry | null;
 
@@ -185,6 +193,7 @@ export interface CpuProfileNode {
     children?: number[];
 }
 
+// @topic source-map-runtime
 export interface CpuProfile {
     nodes: CpuProfileNode[];
     samples: number[];
@@ -211,6 +220,7 @@ export interface V8CoverageScript {
     functions: V8CoverageFunction[];
 }
 
+// @topic source-map-runtime
 export interface V8Coverage {
     result: V8CoverageScript[];
 }
@@ -223,6 +233,7 @@ export interface RuntimeBundleSpec {
     text?: string;
 }
 
+// @topic source-map-runtime
 export interface RuntimeCapturedGraph {
     capturedFiles: ReadonlySet<string>;
     /** Directed file links (`${callerFile}\0${calleeFile}`) at the captured head revision. */
@@ -237,6 +248,7 @@ export interface RuntimeCapturedGraph {
     fileHashes?: Readonly<Record<string, string>>;
 }
 
+// @topic source-map-runtime
 export interface RuntimeAnalyzeInput {
     cpuProfile: CpuProfile;
     coverage?: V8Coverage;

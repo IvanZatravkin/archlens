@@ -1,4 +1,6 @@
-import type { TypeScriptCollection } from 'arch-engine/querying';
+// @feature decision-and-execution-analysis
+
+import type { NativeTypeScriptCollection as TypeScriptCollection } from '../core/engine-contract';
 import {
     defaultAstKey,
     evaluateCall,
@@ -9,6 +11,7 @@ import {
     localDeclarationOf,
     memberName,
     moduleOrigin,
+    primaryDeclarationOf,
     procForDeclaration,
     propertyNameText,
     recordBindings,
@@ -21,9 +24,9 @@ import {
     type CallExpressionNode,
     type CompilerNode,
     type DeclarationNode,
-    type ExecutionChecker,
     type ExecutionCompiler,
     type ExecutionEvaluatorRuntime,
+    type ExecutionSession,
     type IdOf,
     type NativeSymbol,
     type NewExpressionNode,
@@ -36,9 +39,9 @@ export type {
     CallExpressionNode,
     CompilerNode,
     DeclarationNode,
-    ExecutionChecker,
     ExecutionCompiler,
     ExecutionEvaluatorRuntime,
+    ExecutionSession,
     IdOf,
     NativeSymbol,
     NewExpressionNode,
@@ -55,6 +58,7 @@ export {
     localDeclarationOf,
     memberName,
     moduleOrigin,
+    primaryDeclarationOf,
     procForDeclaration,
     propertyNameText,
     recordBindings,
@@ -63,7 +67,7 @@ export {
     unwrapExpression,
 };
 
-export type BoundEvaluatorRuntime = Omit<ExecutionEvaluatorRuntime, 'compiler' | 'checker' | 'idOf'>;
+export type BoundEvaluatorRuntime = Omit<ExecutionEvaluatorRuntime, 'compiler' | 'session' | 'idOf'>;
 
 function resolveEnvKey(
     node: CompilerNode,
@@ -73,10 +77,11 @@ function resolveEnvKey(
     astKey: (node: CompilerNode) => string,
 ): string {
     if (deps.envKey) return deps.envKey(node, context);
-    const symbol = deps.checker.getSymbolAtLocation(node);
+    const symbol = deps.session.symbols([node])[0];
     return symbol ? deps.key(context, symKey(symbol)) : deps.key(context, 'syntax', astKey(node));
 }
 
+// @topic points-to-execution
 export function applyAssignments(
     leftRaw: CompilerNode,
     right: Set<string>,
@@ -85,10 +90,10 @@ export function applyAssignments(
     deps: ExecutionEvaluatorRuntime,
     depth = 0,
 ): void {
-    const { compiler, checker, values, key, relative } = deps;
+    const { compiler, session, values, key, relative } = deps;
     const astKey = deps.astKey ?? ((n: CompilerNode) => defaultAstKey(n, deps.file));
-    const symKey = deps.symKey ?? ((s: NativeSymbol) => resolveSymbolKey(s, deps.file, key));
-    const isGlobal = (e: CompilerNode, name: string) => isGlobalSymbol(compiler, checker, e, name, relative);
+    const symKey = deps.symKey ?? ((s: NativeSymbol) => resolveSymbolKey(session, s, deps.file, key));
+    const isGlobal = (e: CompilerNode, name: string) => isGlobalSymbol(compiler, session, e, name, relative);
     const left = unwrapExpression(compiler, leftRaw);
 
     if (compiler.isIdentifier(left)) {
@@ -114,6 +119,7 @@ export function applyAssignments(
     }
 }
 
+// @topic points-to-execution
 export function evaluateExpression(
     raw: CompilerNode | undefined,
     invocation: Invocation,
@@ -125,10 +131,10 @@ export function evaluateExpression(
         return emptyValues();
     }
 
-    const { compiler, checker, values, key, relative } = deps;
+    const { compiler, session, values, key, relative } = deps;
     const astKey = deps.astKey ?? ((n: CompilerNode) => defaultAstKey(n, deps.file));
-    const symKey = deps.symKey ?? ((s: NativeSymbol) => resolveSymbolKey(s, deps.file, key));
-    const isGlobal = (e: CompilerNode, name: string) => isGlobalSymbol(compiler, checker, e, name, relative);
+    const symKey = deps.symKey ?? ((s: NativeSymbol) => resolveSymbolKey(session, s, deps.file, key));
+    const isGlobal = (e: CompilerNode, name: string) => isGlobalSymbol(compiler, session, e, name, relative);
     const evaluate = (expr: CompilerNode | undefined, inv: Invocation, nextDepth = depth + 1) =>
         evaluateExpression(expr, inv, deps, nextDepth);
     const expr = unwrapExpression(compiler, raw);
@@ -152,13 +158,13 @@ export function evaluateExpression(
     }
 
     if (compiler.isIdentifier(expr)) {
-        if (isNodeWorkerApi(compiler, checker, expr, 'parentPort')) return deps.localWorkerPort(invocation);
-        if (isNodeWorkerApi(compiler, checker, expr, 'workerData'))
+        if (isNodeWorkerApi(compiler, session, expr, 'parentPort')) return deps.localWorkerPort(invocation);
+        if (isNodeWorkerApi(compiler, session, expr, 'workerData'))
             return values.environment.get(key(invocation.context, 'node-worker-data')) ?? emptyValues();
         if (isGlobal(expr, 'self') || isGlobal(expr, 'globalThis')) return deps.localWorkerPort(invocation);
         let resolved =
             values.environment.get(resolveEnvKey(expr, invocation.context, deps, symKey, astKey)) ?? emptyValues();
-        const aliased = aliasedSymbol(compiler, checker, checker.getSymbolAtLocation(expr));
+        const aliased = aliasedSymbol(session, session.symbols([expr])[0]);
         if (aliased)
             resolved = mergeValues(
                 resolved,
@@ -171,8 +177,8 @@ export function evaluateExpression(
         return values.environment.get(key(invocation.context, 'this:' + invocation.procedure)) ?? emptyValues();
 
     if (compiler.isPropertyAccessExpression(expr) || compiler.isElementAccessExpression(expr)) {
-        if (isNodeWorkerApi(compiler, checker, expr, 'parentPort')) return deps.localWorkerPort(invocation);
-        if (isNodeWorkerApi(compiler, checker, expr, 'workerData'))
+        if (isNodeWorkerApi(compiler, session, expr, 'parentPort')) return deps.localWorkerPort(invocation);
+        if (isNodeWorkerApi(compiler, session, expr, 'workerData'))
             return values.environment.get(key(invocation.context, 'node-worker-data')) ?? emptyValues();
         const base = evaluate(expr.expression, invocation, depth + 1);
         const name = memberName(compiler, expr);
@@ -187,11 +193,7 @@ export function evaluateExpression(
             }
             return emptyValues();
         }
-        const declaration = localDeclarationOf(
-            compiler,
-            checker,
-            compiler.isPropertyAccessExpression(expr) ? expr.name : expr,
-        );
+        const declaration = localDeclarationOf(session, compiler.isPropertyAccessExpression(expr) ? expr.name : expr);
         if (declaration && compiler.isGetAccessorDeclaration(declaration)) {
             const target = procForDeclaration(declaration, deps);
             if (target) {
@@ -211,17 +213,15 @@ export function evaluateExpression(
                     values.field(objectValue, name, evaluate(property.initializer, invocation, depth + 1));
             } else if (compiler.isShorthandPropertyAssignment(property) && compiler.isIdentifier(property.name)) {
                 if (
-                    isNodeWorkerApi(compiler, checker, property.name, 'parentPort') ||
-                    isNodeWorkerApi(compiler, checker, property.name, 'workerData') ||
+                    isNodeWorkerApi(compiler, session, property.name, 'parentPort') ||
+                    isNodeWorkerApi(compiler, session, property.name, 'workerData') ||
                     isGlobal(property.name, 'self') ||
                     isGlobal(property.name, 'globalThis')
                 ) {
                     values.field(objectValue, property.name.text, evaluate(property.name, invocation, depth + 1));
                 } else {
-                    const rawSymbol = checker.getShorthandAssignmentValueSymbol(property);
-                    const resolvedSym = rawSymbol
-                        ? (aliasedSymbol(compiler, checker, rawSymbol) ?? rawSymbol)
-                        : undefined;
+                    const rawSymbol = session.shorthands([property])[0];
+                    const resolvedSym = rawSymbol ? (aliasedSymbol(session, rawSymbol) ?? rawSymbol) : undefined;
                     const incoming = rawSymbol
                         ? mergeValues(
                               values.environment.get(key(invocation.context, symKey(rawSymbol))) ?? emptyValues(),
@@ -236,7 +236,8 @@ export function evaluateExpression(
                 }
             } else if (compiler.isMethodDeclaration(property)) {
                 const id = procForDeclaration(property, deps);
-                const name = propertyNameText(compiler, property.name) ?? property.name.getText();
+                const name =
+                    propertyNameText(compiler, property.name) ?? property.name.getText(property.name.getSourceFile());
                 if (id) {
                     values.field(
                         objectValue,
@@ -308,6 +309,7 @@ export function evaluateExpression(
     return mergeValues(...sets);
 }
 
+// @topic points-to-execution
 export interface ExecutionEvaluators {
     readonly evaluateExpression: (
         expression: CompilerNode | undefined,
@@ -364,17 +366,18 @@ export interface ExecutionEvaluators {
     ) => Set<string>;
 }
 
+// @topic points-to-execution
 /** Compose compiler-bound expression, call, and construction evaluators over one shared compiler handle. */
 export function createExecutionEvaluators(
     compiler: ExecutionCompiler,
-    checker: ExecutionChecker,
+    session: ExecutionSession,
     idOf: IdOf,
     boundRuntime?: BoundEvaluatorRuntime,
 ): ExecutionEvaluators {
     const mergeRuntime = (runtime?: BoundEvaluatorRuntime): ExecutionEvaluatorRuntime => {
         const merged = runtime ? { ...boundRuntime, ...runtime } : boundRuntime;
         if (!merged) throw new Error('Execution evaluator runtime dependencies are required.');
-        return { ...(merged as BoundEvaluatorRuntime), compiler, checker, idOf };
+        return { ...(merged as BoundEvaluatorRuntime), compiler, session, idOf };
     };
 
     const runExpression = (
@@ -416,14 +419,14 @@ export function createExecutionEvaluators(
         recordBindings: (node, targets, args, invocation, runtime) =>
             recordBindings(node, targets, args, invocation, mergeRuntime(runtime)),
         isGlobal: (expression, name, relative = boundRuntime?.relative) =>
-            isGlobalSymbol(compiler, checker, expression, name, relative),
+            isGlobalSymbol(compiler, session, expression, name, relative),
         isUndefined: (expression, relative = boundRuntime?.relative) =>
-            isGlobalSymbol(compiler, checker, expression, 'undefined', relative),
-        nodeApi: (expression, name) => isNodeWorkerApi(compiler, checker, expression, name),
+            isGlobalSymbol(compiler, session, expression, 'undefined', relative),
+        nodeApi: (expression, name) => isNodeWorkerApi(compiler, session, expression, name),
         api: (expression, name, relative = boundRuntime?.relative) =>
-            isWorkerApi(compiler, checker, expression, name, relative),
-        origin: (expression) => moduleOrigin(compiler, checker, expression),
-        localDeclaration: (node) => localDeclarationOf(compiler, checker, node),
+            isWorkerApi(compiler, session, expression, name, relative),
+        origin: (expression) => moduleOrigin(compiler, session, expression),
+        localDeclaration: (node) => localDeclarationOf(session, node),
         procForDeclaration: (declaration, runtime) => procForDeclaration(declaration, mergeRuntime(runtime)),
         resolvedValues,
         createPromiseValue: (

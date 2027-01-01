@@ -1,12 +1,16 @@
+// @feature checked-change-reports
+
 import { parseWgslSlot, wgslTextureScalar, type WgslSlotInfo } from './contract-proof';
 import type { FrameCheckState } from './frame';
 import type { ArrowFlowCheck, PortModel, ReportFrameAccessSpec, ReportFrameSpec, ResolvedAnchor } from './model';
 
+// @topic report-claim-checking
 export interface GpuFlowInput {
     /** Producer port anchors, else the producer box anchors, on the picture side. */
     outPort?: PortModel;
     outAnchors: readonly ResolvedAnchor[];
     inPort: PortModel;
+    resolvedSlot?: WgslSlotInfo;
     inAnchors: readonly ResolvedAnchor[];
     /** Arrow anchors on the picture side; the host code that binds the consumer slot. */
     hostAnchors: readonly ResolvedAnchor[];
@@ -49,6 +53,7 @@ function rustHostSites(maskedRust: string): HostSite[] {
     return sites.sort((a, b) => a.offset - b.offset);
 }
 
+// @topic [report-claim-checking, wgsl-shader-analysis]
 /**
  * Flow verdict for a `gpu` arrow: the Rust host must bind the consumer slot, and the frame must link both ends
  * to one resource. Each rule returns at its first match.
@@ -65,7 +70,7 @@ export function checkGpuFlow(input: GpuFlowInput): ArrowFlowCheck {
             : unchecked('no-host-binding', 'no Rust host binding anchor on this arrow');
     }
 
-    const slot = parseWgslSlot(input.inPort.slot ?? '');
+    const slot = input.resolvedSlot ?? parseWgslSlot(input.inPort.slot ?? '');
     if (slot.binding === undefined) {
         return unchecked('no-consumer-slot', `consumer ${input.inPort.name} has no @binding slot`);
     }

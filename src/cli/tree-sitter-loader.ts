@@ -1,3 +1,5 @@
+// @feature rust-and-wgsl-analysis
+
 import {
     getTreeSitterTable,
     loadTreeSitterLanguage,
@@ -5,16 +7,19 @@ import {
     type TreeSitterLanguageRuntime,
 } from 'arch-engine/engine';
 
+// @topic syntax-tree-extraction
 export interface PreloadTreeSitterOptions {
     readonly unavailableLanguages?: Partial<Record<string, string>>;
     readonly wasmPaths?: Partial<Record<string, string>>;
 }
 
+// @topic syntax-tree-extraction
 export interface PreloadedTreeSitterRuntimes {
     readonly treeSitter: Partial<Record<string, TreeSitterLanguageRuntime>>;
     readonly unavailableLanguages: Partial<Record<string, string>>;
 }
 
+// @topic syntax-tree-extraction
 /** Preloads tree-sitter WASM runtimes for the given language ids, recording load failures as unavailable reasons. */
 export async function preloadTreeSitterRuntimes(
     languageIds: readonly string[],

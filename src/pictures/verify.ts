@@ -1,3 +1,5 @@
+// @feature review-picture-generation
+
 import type { RuntimeDeltaFacts, RuntimeFacts } from '../runtime/model';
 import { RUNTIME_TOP_FOLDERS, RUNTIME_TOP_ROUTES, selectRuntimeDeltaRows } from './encode';
 import { cmpCi, cmpStr } from './facts';
@@ -38,6 +40,7 @@ const unescapeXml = (s: string): string =>
         .replace(/&lt;/g, '<')
         .replace(/&amp;/g, '&');
 
+// @topic picture-verification
 export function readPngDimensions(png: Uint8Array): { width: number; height: number } {
     expect(png.byteLength >= 24, 'PNG buffer too short');
     const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -48,6 +51,7 @@ export function readPngDimensions(png: Uint8Array): { width: number; height: num
     return { width: view.getUint32(16, false), height: view.getUint32(20, false) };
 }
 
+// @topic picture-verification
 export function verifyPictureSidecar(
     svg: string,
     sidecar: PictureSidecar,
@@ -165,6 +169,7 @@ function recoverBarValues(sc: PictureSidecar): Map<string, number> {
     return gotBars;
 }
 
+// @topic picture-verification
 export function verifyLinkChanges(
     facts: LinkChangesFacts,
     text: string,
@@ -258,6 +263,7 @@ export function verifyLinkChanges(
     }
 }
 
+// @topic picture-verification
 export function verifyQuietChanges(
     facts: QuietChangesFacts,
     text: string,
@@ -439,6 +445,7 @@ export function verifyQuietChanges(
     }
 }
 
+// @topic picture-verification
 export function verifyCoverage(
     facts: CoverageFacts,
     text: string,
@@ -605,6 +612,7 @@ export function verifyCoverage(
     }
 }
 
+// @topic picture-verification
 export function verifyCoChange(
     facts: CoChangeFacts,
     text: string,
@@ -806,6 +814,7 @@ export function verifyCoChange(
     }
 }
 
+// @topic picture-verification
 export function verifyRuntimeRoutes(
     facts: RuntimeFacts,
     text: string,
@@ -908,6 +917,7 @@ export function verifyRuntimeRoutes(
     expect(totalCardRouteRows === facts.routes.length * 2, 'Runtime-routes total card route rows != 2 * routes');
 }
 
+// @topic picture-verification
 export function verifyRuntimeDelta(
     facts: RuntimeDeltaFacts,
     text: string,

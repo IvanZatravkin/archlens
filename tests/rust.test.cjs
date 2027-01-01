@@ -14,7 +14,8 @@ const { renderReportText } = require('../dist/report/text');
 const { assembleReviewBundle } = require('../dist/review/assemble');
 const { snapshotFromText } = require('../dist/review/build');
 const { readReviewDirectory } = require('../dist/review/snapshot');
-const { buildRustGraph, buildRustSide } = require('../dist/rust/cargo');
+const { buildRustGraph, buildRustGraphInWorker, buildRustSide } = require('../dist/rust/cargo');
+const rustModules = require('../dist/rust/modules');
 
 test('Cargo parser handles inheritance, cfg tables, optional features, renames, globs and limits', async () => {
     const baseFiles = {
@@ -1196,4 +1197,224 @@ pub struct Beta;
     const unresolved = side.limits.filter((l) => l.kind === 'use-unresolved');
     assert.equal(unresolved.length, 1, JSON.stringify(unresolved));
     assert.ok(unresolved[0].detail.includes('"crate::plain::Missing"'));
+});
+
+test('crates check requires evidence when either side of a changed use is production', async () => {
+    const baseFiles = {
+        'Cargo.toml': '[workspace]\nmembers = ["crates/*"]\n',
+        'crates/core/Cargo.toml': '[package]\nname = "core"\nversion = "0.1.0"\n',
+        'crates/core/src/lib.rs': 'pub mod api;\n',
+        'crates/core/src/api.rs': 'pub fn f() {}\n',
+        'crates/app/Cargo.toml':
+            '[package]\nname = "app"\nversion = "0.1.0"\n\n[dependencies]\ncore = { path = "../core" }\n',
+        'crates/app/src/lib.rs': 'pub mod ui;\n',
+        'crates/app/src/ui.rs': 'pub fn render() {}\n',
+    };
+    const headFiles = {
+        ...baseFiles,
+        'crates/app/src/lib.rs': 'pub mod ui;\n#[cfg(test)]\nmod tests {\n    use core::api::f;\n}\n',
+        'crates/app/tests/it.rs': 'use core::api::f;\n',
+    };
+    const productionFiles = {
+        ...headFiles,
+        'crates/app/src/ui.rs': 'use core::api::f;\npub fn render() { f(); }\n',
+    };
+    const productionUseFiles = {
+        ...baseFiles,
+        'crates/app/src/ui.rs': 'use core::api::f;\npub fn render() { f(); }\n',
+    };
+    const testUseFiles = {
+        ...baseFiles,
+        'crates/app/src/ui.rs': '#[cfg(test)]\nuse core::api::f;\npub fn render() {}\n',
+    };
+    const bundleOf = (base, head) =>
+        assembleReviewBundle(snapshotFromText(base, 'base'), snapshotFromText(head, 'head'), { title: 't' });
+    const yamlOf = (bundle, testUses) => `format: archlens-report/1
+baseRevision: directory
+headRevision: directory
+fingerprint: ${bundle.review.fingerprint}
+crates:
+${testUses ? '  testUses: true\n' : ''}  crates:
+    - { id: app }
+    - { id: core }
+  edges:
+    - { from: app, to: core }
+`;
+    const failures = (res) => res.findings.filter((f) => f.level === 'fail').map((f) => f.message);
+    const hiddenUses = (res) => failures(res).filter((m) => m.includes('is hidden behind drawn crate edge'));
+    const resultOf = async (base, head, testUses) => {
+        const bundle = await bundleOf(base, head);
+        return resolveReport(parseReportFile(yamlOf(bundle, testUses)), bundle);
+    };
+
+    const skipped = await resultOf(baseFiles, headFiles);
+    assert.equal(skipped.ok, true, failures(skipped).join('\n'));
+    assert.ok(
+        skipped.findings.some(
+            (f) =>
+                f.level === 'warn' &&
+                f.what === 'edge app → core' &&
+                f.message.startsWith('2 changed test-only use edge(s) not checked') &&
+                f.message.includes('crates/app/src/lib.rs:4') &&
+                f.message.includes('crates/app/tests/it.rs:1'),
+        ),
+        JSON.stringify(skipped.findings),
+    );
+
+    const checked = await resultOf(baseFiles, headFiles, true);
+    assert.equal(checked.ok, false);
+    assert.equal(hiddenUses(checked).length, 2);
+
+    const production = await resultOf(baseFiles, productionFiles);
+    const productionMsgs = hiddenUses(production);
+    assert.equal(productionMsgs.length, 1, productionMsgs.join('\n'));
+    assert.ok(productionMsgs[0].includes('crates/app/src/ui.rs:1'));
+
+    const productionToTestOnly = await resultOf(productionUseFiles, testUseFiles);
+    assert.equal(hiddenUses(productionToTestOnly).length, 1, failures(productionToTestOnly).join('\n'));
+
+    const testOnlyToProduction = await resultOf(testUseFiles, productionUseFiles);
+    assert.equal(hiddenUses(testOnlyToProduction).length, 1, failures(testOnlyToProduction).join('\n'));
+
+    const testOnlyModuleFiles = {
+        ...productionUseFiles,
+        'crates/app/src/lib.rs': '#[cfg(test)]\npub mod ui;\n',
+        'crates/app/src/ui.rs': 'pub fn render() {}\n',
+    };
+    const removedProductionUse = await resultOf(productionUseFiles, testOnlyModuleFiles);
+    assert.equal(hiddenUses(removedProductionUse).length, 1, failures(removedProductionUse).join('\n'));
+    assert.ok(hiddenUses(removedProductionUse)[0].includes('crates/app/src/ui.rs:1'));
+});
+
+test('buildRustGraph reuses identical source across both sides and disposes its cached tree', async () => {
+    const originalGetRustParser = rustModules.getRustParser;
+    const parser = await originalGetRustParser();
+    const parsed = [];
+    let disposed = 0;
+    rustModules.getRustParser = async () => ({
+        parse(source, ...args) {
+            parsed.push(source);
+            const tree = parser.parse(source, ...args);
+            const deleteTree = tree.delete.bind(tree);
+            return new Proxy(tree, {
+                get(target, key) {
+                    if (key === 'delete')
+                        return () => {
+                            disposed += 1;
+                            return deleteTree();
+                        };
+                    const value = Reflect.get(target, key, target);
+                    return typeof value === 'function' ? value.bind(target) : value;
+                },
+            });
+        },
+    });
+
+    try {
+        const files = {
+            'Cargo.toml': '[package]\nname = "app"\nversion = "0.1.0"\n',
+            'src/lib.rs': 'pub fn work() {}\n',
+        };
+        const base = { ...snapshotFromText(files, 'base'), revision: 'base' };
+        const head = { ...snapshotFromText(files, 'head'), revision: 'head' };
+        const graph = await buildRustGraph(base, head);
+
+        assert.ok(graph);
+        assert.equal(graph.base.crates.length, 1);
+        assert.equal(graph.head.crates.length, 1);
+        assert.deepEqual(graph.moduleChanges, []);
+        assert.deepEqual(parsed, [files['src/lib.rs']]);
+        assert.equal(disposed, 1);
+
+        // Same captured revision (same object and distinct clone) reuses one built side instead of building twice.
+        parsed.length = 0;
+        disposed = 0;
+        const sameRev = { ...snapshotFromText(files, 'same'), revision: 'same-sha' };
+        const sameRevClone = {
+            ...snapshotFromText({ ...files }, 'same-clone'),
+            revision: 'same-sha',
+            inventory: [...sameRev.inventory],
+        };
+        const sameGraph = await buildRustGraph(sameRev, sameRev);
+        const cloneGraph = await buildRustGraph(sameRev, sameRevClone);
+        assert.equal(sameGraph.base, sameGraph.head);
+        assert.equal(cloneGraph.base, cloneGraph.head);
+        assert.deepEqual(sameGraph, cloneGraph);
+        assert.deepEqual(sameGraph.changes, []);
+        assert.deepEqual(sameGraph.moduleChanges, []);
+        assert.deepEqual(sameGraph.useChanges, []);
+        assert.deepEqual(parsed, [files['src/lib.rs'], files['src/lib.rs']]);
+        assert.equal(disposed, 2);
+    } finally {
+        rustModules.getRustParser = originalGetRustParser;
+    }
+});
+
+test('buildRustGraphInWorker matches buildRustGraph output and skips non-Cargo inputs', async () => {
+    const empty = await buildRustGraphInWorker(
+        { revision: 'a', files: { 'README.md': 'no cargo\n' } },
+        { revision: 'b', files: { 'README.md': 'no cargo\n' } },
+    );
+    assert.equal(empty, undefined);
+
+    const baseFiles = {
+        'Cargo.toml': '[workspace]\nmembers = ["crates/*"]\n',
+        'crates/core/Cargo.toml': '[package]\nname = "core"\nversion = "0.1.0"\n',
+        'crates/core/src/lib.rs': 'pub fn old_api() {}\n',
+    };
+    const headFiles = {
+        ...baseFiles,
+        'crates/core/src/lib.rs': 'pub fn old_api() {}\npub fn new_api() {}\n',
+    };
+    const same = { ...snapshotFromText(baseFiles, 'same'), revision: 'same-sha' };
+    const head = { ...snapshotFromText(headFiles, 'head'), revision: 'head-sha' };
+    assert.deepEqual(await buildRustGraphInWorker(same, same), await buildRustGraph(same, same));
+    assert.deepEqual(await buildRustGraphInWorker(same, head), await buildRustGraph(same, head));
+});
+
+test('buildRustGraphInWorker restores null-prototype file dictionaries so prototype keys stay missing', async () => {
+    const manifest = '[package]\nname = "app"\nversion = "0.1.0"\n\n[lib]\npath = "constructor"\n';
+    const base = {
+        revision: 'proto-base',
+        files: Object.assign(Object.create(null), { 'Cargo.toml': manifest }),
+        inventory: ['Cargo.toml'],
+    };
+    const head = {
+        revision: 'proto-head',
+        files: Object.assign(Object.create(null), { 'Cargo.toml': manifest }),
+        inventory: ['Cargo.toml'],
+    };
+    const inProcess = await buildRustGraph(base, head);
+    const inWorker = await buildRustGraphInWorker(base, head);
+    assert.ok(inWorker?.base?.limits.some((l) => l.kind === 'module-missing' && l.file === 'constructor'));
+    assert.ok(inWorker?.head?.limits.some((l) => l.kind === 'module-missing' && l.file === 'constructor'));
+    assert.deepEqual(inWorker, inProcess);
+});
+
+test('buildRustGraphInWorker preserves thrown Error name and message from buildRustGraph', async () => {
+    const rev = {
+        revision: 'err1',
+        files: Object.assign(Object.create(null), {
+            'Cargo.toml': '[workspace]\nmembers = [{ toString = "x" }]\n',
+        }),
+        inventory: ['Cargo.toml'],
+    };
+    let inProcessError;
+    await assert.rejects(
+        () => buildRustGraph(rev, rev),
+        (err) => {
+            inProcessError = err;
+            return true;
+        },
+    );
+    assert.equal(inProcessError.name, 'TypeError');
+    await assert.rejects(
+        () => buildRustGraphInWorker(rev, rev),
+        (err) => {
+            assert.ok(err instanceof TypeError);
+            assert.equal(err.name, inProcessError.name);
+            assert.equal(err.message, inProcessError.message);
+            return true;
+        },
+    );
 });

@@ -9,6 +9,7 @@ One flag, `--inputs <manifest>`, replaces `--coverage` and `--coverage-root` on 
 - **`archlens-inputs.json` (`InputsManifest`):** Lists project inputs with `kind`, `path`, `sha256`, `revision`, `command`, `toolVersions` and `createdAt`.
 - **`runtime.json` (`RuntimeManifest`):** Produced by the capture kit for runtime profiles; lists `cpuProfilePath`, optional `coveragePath`, `bundles[]` (`.js` + `.js.map`), `sourceRoot` and SHA-256 digests. Can be passed directly via `--inputs runtime.json` or referenced as a `runtime` entry in `archlens-inputs.json`.
 - **`--allow-revision-mismatch`:** By default, any connector whose input revision disagrees with the capture head stops the run. Pass `--allow-revision-mismatch` to proceed while keeping the mismatch recorded in the check output.
+- **`--allow-external-inputs`:** In Rust `archlens report` and `archlens review`, `--inputs` and `--inputs-base` refuse files whose real path lies outside the manifest's own folder unless `--allow-external-inputs` is passed.
 
 Existing users of `--coverage` pass a one-line manifest instead:
 

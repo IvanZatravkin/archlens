@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 import type { ReviewViewsData } from '../review/model';
 import type { NodeDelta } from '../core/model';
 import { smallEdits, foldedFiles, type FoldedKind } from '../review/small-edit';
@@ -11,6 +13,7 @@ import { flowReview } from './flow-comparison';
 import { hasFlow } from './lazy';
 import type { Inspect } from './inspection';
 const FOLDED: FoldedKind[] = ['tests', 'docs', 'configuration', 're-export-only', 'generated'];
+// @topic viewer-dom-inspection
 /** A change that keeps its decision shape opens as its changed lines and callers; its flow stays one click away. */
 export function smallEditCard(data: ReviewViewsData, n: NodeDelta, inspect: Inspect): HTMLElement | undefined {
     const edits = smallEdits(data, (id) => hasFlow(data, id));

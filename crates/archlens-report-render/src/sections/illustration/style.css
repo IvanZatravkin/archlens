@@ -1,0 +1,121 @@
+.illustration { container-type:inline-size; font:17px/1.43 Arial,sans-serif; overflow-wrap:anywhere; width:100%; color:var(--al-ink) }
+.illustration:has(.cards-row) { font-size:16px }
+.rows-only h1 { font:bold 52px/1.08 Georgia,serif; letter-spacing:-.043em; margin:0 }
+main.rows-only { overflow-wrap:anywhere; container-type:inline-size; width:92%; max-width:1240px; padding:30px 0 18px; font:17px/1.43 Arial,sans-serif }
+main.rows-only:has(.cards-row) { font-size:16px }
+.rows-single .illustration .au-side { display:none }
+body.open main.rows-only { width:auto; margin-left:4%; padding-right:16px }
+.rows-only > .lead { font-size:20px; max-width:none; margin:10px 0 25px }
+.rows-only:has(.cards-row) { padding-bottom:22px }
+.rows-only:has(.cards-row) h1 { font-size:46px; letter-spacing:-.04em }
+.rows-only:has(.cards-row) > .lead { font-size:19px; margin:10px 0 24px }
+.rows-only:has(.cards-row) > .lead .au { display:none }
+.illustration figure,.illustration p { margin:0 }
+.illustration .credit { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; margin-top:24px; color:var(--al-ink-muted); font-size:14px }
+.illustration:has(.cards-row) .credit { margin-top:26px }
+.illustration ~ .query-bars { border-top:1px solid var(--al-untouched); margin-top:14px }
+.illustration .row+.row { border-top:1px solid var(--al-ink); padding-top:17px; margin-top:26px }
+.illustration:has(.cards-row) .row+.row { padding-top:20px; margin-top:28px }
+.illustration h2 { font:bold 34px/1.08 Georgia,serif; letter-spacing:-.043em; margin:0 0 14px }
+.illustration:has(.cards-row) h2 { font-size:32px; letter-spacing:-.04em }
+.illustration .layout { display:grid; gap:24px; grid-template-columns:minmax(0,1fr) }
+.illustration .strip { display:grid; gap:24px 22px; grid-template-columns:repeat(var(--n),minmax(0,1fr)); align-self:start }
+.illustration figure { min-width:0; display:grid; grid-template-rows:subgrid; grid-row:span 4; row-gap:0 }
+.illustration h3 { display:flex; align-items:center; gap:9px; margin:0 0 10px; font:bold 19px/1.22 Arial,sans-serif; letter-spacing:-.023em }
+.illustration b { background:var(--al-ink); color:var(--al-canvas); font-size:14px; border-radius:50%; width:24px; display:grid; place-items:center; height:24px; flex:none }
+.illustration .view { position:relative; width:100%; align-self:start; border-radius:5px; overflow:hidden }
+.illustration img { position:absolute; max-width:none; height:auto }
+.illustration code { display:block; min-width:0; font:15px/1.4 monospace; white-space:pre-wrap; overflow-wrap:anywhere }
+.illustration .source { display:flex; flex-direction:column; justify-content:space-between; gap:5px; min-width:0; background:var(--al-surface); margin-top:9px; padding:9px 12px; border-radius:5px }
+.illustration button.source-link { align-self:start; max-width:100%; text-align:left; padding:0; font:14px/1.4 monospace; text-decoration:underline; text-underline-offset:3px; color:var(--al-cat-1); overflow-wrap:anywhere }
+.illustration button { background:var(--al-surface); border:0; cursor:pointer; color:var(--al-ink) }
+.illustration button:hover,.illustration button:focus-visible { outline:2px solid var(--al-focus); outline-offset:2px }
+.illustration figcaption { margin-top:9px; font-size:16px }
+.illustration .annotations { display:grid; gap:20px; align-self:center }
+.illustration .margin { border-left:3px solid var(--al-untouched); padding-left:18px }
+.illustration .margin h3 { font-size:20px; margin-bottom:5px }
+.illustration .margin p { font-size:17px; line-height:1.48 }
+.illustration .cards { display:grid; align-items:stretch }
+.illustration .cards-row .seq-head { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px 20px; margin-bottom:12px }
+.illustration .cards-row h2 { margin:0 }
+.illustration .cards-row .note { color:var(--al-ink-muted); font-size:14px; margin:-6px 0 14px; max-width:92ch }
+.illustration .cards.n1 { grid-template-columns:minmax(0,1fr) }
+.illustration .cards.n2 { grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr) }
+.illustration .cards.n3 { grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr) 28px minmax(0,1fr) }
+.illustration .cards.n4 { grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr) 28px minmax(0,1fr) 28px minmax(0,1fr) }
+.illustration .cards > :nth-child(1) { grid-column:1 }
+.illustration .cards > :nth-child(2) { grid-column:2 }
+.illustration .cards > :nth-child(3) { grid-column:3 }
+.illustration .cards > :nth-child(4) { grid-column:4 }
+.illustration .cards > :nth-child(5) { grid-column:5 }
+.illustration .cards > :nth-child(6) { grid-column:6 }
+.illustration .cards > :nth-child(7) { grid-column:7 }
+.illustration .card { min-width:0; display:grid; grid-template-rows:subgrid; grid-row:1 / span var(--rows); row-gap:0; border:1px solid var(--al-untouched); border-radius:6px; background:var(--al-canvas); overflow:hidden }
+.illustration .card-head { min-width:0; display:flex; flex-direction:column; gap:5px; padding:12px 12px 10px }
+.illustration .card-title { display:flex; align-items:center; gap:8px; font:bold 17px/1.2 Arial,sans-serif; letter-spacing:-.02em; margin:0 }
+.illustration .card-title b { background:var(--al-ink); color:var(--al-on-badge); font-size:13px; border-radius:50%; width:22px; height:22px; display:grid; place-items:center; flex:none }
+.illustration .card-meta { color:var(--al-ink-muted); font-size:13px; line-height:1.3 }
+.illustration .card .view { border-top:1px solid var(--al-untouched); background:var(--al-surface); border-radius:0 }
+.illustration .cards-row dl,.illustration .cards-row dd { margin:0 }
+.illustration .cards-row code { font:13px/1.4 monospace }
+.illustration .cards-row button.source-link { font-size:13px }
+.illustration .fact { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr); align-items:baseline; gap:6px; min-width:0; padding:7px 12px 7px 6px; border-top:1px solid var(--al-untouched); border-left:2px solid transparent; font-size:14px; line-height:1.32 }
+.illustration .fact.changed { border-left-color:var(--al-modified) }
+.illustration .fact.fault { border-left-color:var(--al-fault) }
+.illustration .fact dt { display:grid; grid-template-columns:14px minmax(0,1fr); align-items:baseline; column-gap:4px; min-width:0; color:var(--al-ink-muted); font-size:13px }
+.illustration .fact .mark { width:14px; text-align:center; font-weight:700; line-height:1 }
+.illustration .fact.changed .mark { color:var(--al-modified) }
+.illustration .fact.fault .mark { color:var(--al-fault) }
+.illustration .fact dd { min-width:0; text-align:right; overflow-wrap:anywhere; color:var(--al-ink); font-variant-numeric:tabular-nums }
+.illustration .fact.changed dd { color:var(--al-modified); font-weight:700 }
+.illustration .fact.fault dd { color:var(--al-fault); font-weight:700 }
+.illustration .cards .source { margin-top:0; border-top:1px solid var(--al-untouched); border-radius:0; padding:10px 12px; gap:6px }
+.illustration .arrow { display:grid; place-items:center; color:var(--al-ink-muted); font-size:20px; line-height:1; user-select:none }
+.illustration .arrow .arrow-v { display:none }
+.illustration .legend { display:inline; margin:0; color:var(--al-ink-muted); font-size:13px; white-space:nowrap }
+.illustration .legend .mark-changed { color:var(--al-modified); font-weight:700 }
+.illustration .legend .mark-fault { color:var(--al-fault); font-weight:700 }
+.illustration .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0 }
+@container (min-width:1100px) {
+  .illustration .cards { grid-template-rows:repeat(var(--rows),auto) }
+  .illustration .cards .card { grid-row:1 / span var(--rows) }
+  .illustration .cards > .arrow { grid-row:1 / -1 }
+}
+@container (min-width:1100px) {
+  .illustration .n1 .layout.annotated,.illustration .n2 .layout.annotated { grid-template-columns:minmax(0,2.25fr) minmax(0,1fr); gap:34px }
+  .illustration .n3 .layout.annotated { grid-template-columns:minmax(0,3fr) minmax(0,1fr); gap:34px }
+  .illustration .n4 .annotations { grid-template-columns:repeat(auto-fit,minmax(270px,1fr)) }
+}
+@container (width < 1100px) {
+  .rows-only h1 { font-size:42px }
+  .rows-only:has(.cards-row) h1 { font-size:38px }
+  .illustration:has(.cards-row) h2 { font-size:28px }
+  .illustration .n4 .strip { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .illustration .cards,.illustration .cards.n1,.illustration .cards.n2,.illustration .cards.n3,.illustration .cards.n4 { grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr); grid-template-rows:auto auto auto }
+  .illustration .cards.n1 { grid-template-columns:minmax(0,1fr); grid-template-rows:auto }
+  .illustration .cards .card { display:flex; flex-direction:column; grid-row:auto }
+  .illustration .cards .source { margin-top:auto }
+  .illustration .cards.n3 > :nth-child(4),.illustration .cards.n4 > :nth-child(4) { grid-column:1 / -1; grid-row:2; padding:10px 0 }
+  .illustration .cards.n3 > :nth-child(5),.illustration .cards.n4 > :nth-child(5) { grid-column:1; grid-row:3 }
+  .illustration .cards.n4 > :nth-child(6) { grid-column:2; grid-row:3 }
+  .illustration .cards.n4 > :nth-child(7) { grid-column:3; grid-row:3 }
+  .illustration .arrow-2 .arrow-h { display:none }
+  .illustration .arrow-2 .arrow-v { display:inline }
+}
+@container (width < 830px) { .illustration .n3 .strip { grid-template-columns:1fr } }
+@container (width < 610px) {
+  .rows-only h1 { font-size:36px }
+  .rows-only > .lead { font-size:18px }
+  .rows-only:has(.cards-row) h1 { font-size:32px }
+  .rows-only:has(.cards-row) > .lead { font-size:17px }
+  .illustration h2 { font-size:29px }
+  .illustration:has(.cards-row) h2 { font-size:25px }
+  .illustration .layout .strip { grid-template-columns:1fr; row-gap:28px }
+  .illustration .cards,.illustration .cards.n1,.illustration .cards.n2,.illustration .cards.n3,.illustration .cards.n4 { grid-template-columns:minmax(0,1fr); grid-template-rows:none }
+  .illustration .cards > :nth-child(n) { grid-column:1; grid-row:auto }
+  .illustration .cards.n3 > :nth-child(n),.illustration .cards.n4 > :nth-child(n) { grid-column:1; grid-row:auto }
+  .illustration .cards .card { display:flex; flex-direction:column }
+  .illustration .arrow { padding:8px 0 }
+  .illustration .arrow .arrow-h { display:none }
+  .illustration .arrow .arrow-v { display:inline }
+}

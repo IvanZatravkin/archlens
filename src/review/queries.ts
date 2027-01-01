@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import type { EdgeDelta, NodeDelta } from '../core/model';
 import type { ReviewViewsData, Artifact } from './model';
 export function moduleOf(file: string, data?: ReviewViewsData): string {
@@ -56,6 +58,7 @@ export interface Usage {
     module: string;
     reason: string;
 }
+// @feature impact-depth-review
 export function usages(data: ReviewViewsData, id: string, mode: 'calls' | 'all' = 'calls'): Usage[] {
     const nodes = new Map(data.review.nodes.map((n) => [n.id, n]));
     const selected = nodes.get(id);

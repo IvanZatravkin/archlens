@@ -1,3 +1,5 @@
+// @feature standalone-code-atlas
+
 /** Pure, shared full-index queries. No DOM, filesystem, compiler or network dependencies. */
 import type { EdgeDelta, Occurrence, Review } from '../core/model';
 import type { AtlasData, Entity, QueryOptions, QueryPage, Revision, UsageGroup } from './model';

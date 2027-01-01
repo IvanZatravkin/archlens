@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 /** Read-only loopback transport. No arbitrary file paths, target execution, or remote URLs. */
 import { createServer, type Server } from 'node:http';
 import { Readable } from 'node:stream';
@@ -7,6 +9,7 @@ import { partitionReview } from '../review/tree';
 import type { StoredReview } from '../review/stored';
 import type { DecisionData, FlowSnapshot } from '../decision/model';
 import { renderReviewViews } from '../review/report';
+// @topic review-tree-partitioning
 /** What the served browser holds: everything except source text and decision flows, which load on request. */
 export function slimReport(data: ReviewViewsData): ReviewViewsData {
     return {
@@ -17,6 +20,7 @@ export function slimReport(data: ReviewViewsData): ReviewViewsData {
         review: { ...data.review, sources: { base: {}, head: {} } },
     };
 }
+// @topic review-tree-partitioning
 export function flowSlice(data: ReviewViewsData, id: string): DecisionData {
     const side = (s: 'base' | 'head'): FlowSnapshot => {
         const snapshot = data.decisions?.[s];
@@ -36,6 +40,7 @@ export function flowSlice(data: ReviewViewsData, id: string): DecisionData {
     };
     return { schemaVersion: 1, base: side('base'), head: side('head') };
 }
+// @topic review-tree-partitioning
 export async function serveReview(
     { data, digest }: Pick<StoredReview, 'data' | 'digest'>,
     port = 0,

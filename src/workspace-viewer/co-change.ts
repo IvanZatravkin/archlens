@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 import { element as el, button } from '../atlas-viewer/dom';
 import type { WorkspaceIndex } from '../workspace/index';
 import { CHANCE_CUTOFFS, RELATION_LABELS, changePartners, chanceText } from '../workspace/history';
@@ -10,6 +12,7 @@ const FOLDS = [
     ['broad', 'Partners only in broad commits'],
 ] as const;
 
+// @topic viewer-dom-inspection
 /** "Changed together" for one selection: chance-ranked partners with their captured-link relation. */
 export function coChangeList(
     index: WorkspaceIndex,

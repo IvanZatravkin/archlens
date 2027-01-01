@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import type { Review, Snapshot, Status } from '../core/model';
 export type Availability = 'embedded' | 'binary' | 'oversize' | 'excluded' | 'symlink' | 'submodule' | 'unavailable';
 export interface Entry {
@@ -263,6 +265,7 @@ export type MeasuredSideResult<F> =
     | import('../connectors/model').ConnectorResult<F>
     | import('../connectors/model').ConnectorResult<F>[];
 
+// @topic external-input-connectors
 export function asMeasuredList<F>(
     value: MeasuredSideResult<F> | undefined,
 ): import('../connectors/model').ConnectorResult<F>[] {

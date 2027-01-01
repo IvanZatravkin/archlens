@@ -1,3 +1,5 @@
+// @feature runtime-profile-attribution
+
 import {
     asObject,
     assertAllowedKeys,
@@ -113,6 +115,7 @@ function validateFilePair(value: unknown, coverageMissing: boolean, where: strin
     return obj as unknown as RuntimeFilePairFact;
 }
 
+// @topic [schema-validation, source-map-runtime]
 export function validateRuntimeFacts(value: unknown): RuntimeFacts {
     const obj = asObject(value, 'runtimeFacts');
     assertAllowedKeys(
@@ -301,6 +304,7 @@ function validateDeltaFolder(value: unknown, where: string): RuntimeDeltaFolderF
     return obj as unknown as RuntimeDeltaFolderFact;
 }
 
+// @topic [schema-validation, source-map-runtime]
 export function validateRuntimeDeltaFacts(value: unknown): RuntimeDeltaFacts {
     const obj = asObject(value, 'runtimeDelta');
     assertAllowedKeys(

@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import { readLimits, type Engine, type Entity } from 'arch-engine/engine';
 import {
     wgslFactsKey,
@@ -15,16 +17,18 @@ import type { FlowSide } from '../review/model';
 import { selectLines } from './anchor-select';
 import {
     isVerifiedProof,
-    nagaAccessToFrameModes,
+    nagaModeCompatibility,
     normalizePortId,
     parseSignatureArity,
     parseWgslSlot,
+    type WgslSlotInfo,
     wgslTextureScalar,
     worstProof,
 } from './contract-proof';
 import { resolveQueryAnchor } from './engine-anchor';
 import type { ReportFacts } from './facts';
 import { resolveReferencedPortDefinitions, typesMatchSemantically } from './port-types';
+import { signaturesName, unshownPortDetail } from './port-signature';
 import type { TsAssignabilityCheck, TsAssignabilityOutcome } from './ts-assignability';
 import type {
     ArrowProofLevel,
@@ -43,6 +47,7 @@ import type {
     ResolvedAnchor,
 } from './model';
 
+// @topic report-claim-checking
 export interface PortCheckOptions {
     engines?: Partial<Record<FlowSide, Engine>>;
     anchors?: Map<object, ResolvedAnchor[]>;
@@ -53,10 +58,15 @@ export interface PortCheckOptions {
     pass?: (what: string, msg: string) => void;
 }
 
+// @topic report-claim-checking
 export interface PortCheckOutput {
     types: ReportTypeModel[];
     boxPorts: Map<ReportElementSpec, { inputs: PortModel[]; outputs: PortModel[] }>;
-    arrowWiring: Map<ReportElementSpec, { proof: ArrowProofLevel; proofDetail: string; typeCheck?: ArrowTypeCheck }>;
+    arrowWiring: Map<
+        ReportElementSpec,
+        { proof: ArrowProofLevel; proofDetail: string; typeCheck?: ArrowTypeCheck; messageId?: string }
+    >;
+    resolvedSlots: Map<PortModel, WgslSlotInfo>;
     anchors: Map<object, ResolvedAnchor[]>;
     findings: ReportFinding[];
 }
@@ -195,7 +205,7 @@ function fallbackResolveAnchor(
     }
 
     if (anc.symbol) {
-        const res = resolveSymbolNode(f.data.review.nodes, side, anc.symbol);
+        const res = resolveSymbolNode(f.data.review.nodes, side, anc.symbol, anc.file);
         if (!res.ok) {
             fail(what, `symbol ${anc.symbol} does not exist at ${side}: ${res.reason}`);
             return undefined;
@@ -483,6 +493,7 @@ function tsFileIsClean(f: ReportFacts, side: FlowSide, file: string, fileInfo: F
     return !f.data.review[side].diagnostics.some((d) => d.startsWith(`${file}:`));
 }
 
+// @topic report-claim-checking
 /**
  * Verifies module contract types (`doc.types`), box `inputs`/`outputs` ports, and arrow `fromPort`/`toPort` wiring
  * against TypeScript exports/nodes, Worker messages, WGSL Naga IR, and Rust syntactic signatures.
@@ -789,30 +800,36 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
                 }
             } else if (kind === 'rust' || r.file.endsWith('.rs')) {
                 const rustSide = getRustSide(r.side);
-                const decls = rustSide.declsByFile.get(r.file) ?? [];
-                const decl = decls.find(
-                    (d) => d.location.line <= r.endLine && (d.location.endLine ?? d.location.line) >= r.line,
-                );
-                const rawSig = typeof decl?.attrs?.signature === 'string' ? decl.attrs.signature : undefined;
-                if (rawSig) {
-                    definition = rawSig;
-                    const cmp = compareAuthoredVsDerived(
-                        what,
-                        spec.definition,
-                        rawSig,
-                        'syntactic-rust',
-                        `verified Rust signature in ${r.file}`,
-                    );
-                    proof = cmp.proof;
-                    proofDetail = cmp.proofDetail;
-                    if (cmp.diverged) authoredDefinition = spec.definition;
-                    if (cmp.proof !== 'fault') {
-                        setTypeSource(typeId, r.side, { kind: 'rust' });
-                    }
-                } else {
+                if (rustSide.unavailable || rustSide.parseErrorFiles.has(r.file)) {
                     proof = 'not-checked';
-                    proofDetail = rustSide.unavailable ?? `no Rust signature at ${r.file}:${r.line}`;
+                    proofDetail = rustSide.unavailable ?? `Rust parse limit in ${r.file}`;
                     warn(what, proofDetail);
+                } else {
+                    const decls = rustSide.declsByFile.get(r.file) ?? [];
+                    const decl = decls.find(
+                        (d) => d.location.line <= r.endLine && (d.location.endLine ?? d.location.line) >= r.line,
+                    );
+                    const rawSig = typeof decl?.attrs?.signature === 'string' ? decl.attrs.signature : undefined;
+                    if (rawSig) {
+                        definition = rawSig;
+                        const cmp = compareAuthoredVsDerived(
+                            what,
+                            spec.definition,
+                            rawSig,
+                            'syntactic-rust',
+                            `verified Rust signature in ${r.file}`,
+                        );
+                        proof = cmp.proof;
+                        proofDetail = cmp.proofDetail;
+                        if (cmp.diverged) authoredDefinition = spec.definition;
+                        if (cmp.proof !== 'fault') {
+                            setTypeSource(typeId, r.side, { kind: 'rust' });
+                        }
+                    } else {
+                        proof = 'not-checked';
+                        proofDetail = `no Rust signature at ${r.file}:${r.line}`;
+                        warn(what, proofDetail);
+                    }
                 }
             }
         }
@@ -840,8 +857,10 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
     const boxPorts = new Map<ReportElementSpec, { inputs: PortModel[]; outputs: PortModel[] }>();
     const arrowWiring = new Map<
         ReportElementSpec,
-        { proof: ArrowProofLevel; proofDetail: string; typeCheck?: ArrowTypeCheck }
+        { proof: ArrowProofLevel; proofDetail: string; typeCheck?: ArrowTypeCheck; messageId?: string }
     >();
+    const resolvedSlotBySpec = new Map<ReportPortSpec, WgslSlotInfo>();
+    const resolvedSlots = new Map<PortModel, WgslSlotInfo>();
     const typeSources = new Map<PortModel, TypeSource>();
     const laneById = new Map((doc.lanes ?? []).map((l) => [l.id, l]));
     const pictureIds = new Set((doc.pictures ?? []).map((p) => p.id));
@@ -854,6 +873,7 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
         boxAnchors: readonly ResolvedAnchor[],
         arrowsForPort: readonly ReportElementSpec[],
         recordSource: (source: TypeSource) => void,
+        typeBacked: (type: ReportTypeModel) => void,
     ): PortModel => {
         const portId = normalizePortId(spec);
         const what = `${pic.id}/box ${box.id}.${direction}s[${portId}]`;
@@ -1019,6 +1039,7 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
                 }
 
                 const { wf, b } = matched;
+                resolvedSlotBySpec.set(spec, { group: b.group, binding: b.binding });
                 const nameIsSlotOnly =
                     parseWgslSlot(spec.name).group !== undefined || parseWgslSlot(spec.name).binding !== undefined;
                 const anchorOverlapsBinding =
@@ -1087,8 +1108,13 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
                 }
 
                 if (spec.mode !== undefined) {
-                    const accessCheck = nagaAccessToFrameModes(b.resourceClass, b.storageAccess, entryAccess);
-                    if (accessCheck.contradicts(spec.mode)) {
+                    const compatibility = nagaModeCompatibility(
+                        b.resourceClass,
+                        b.storageAccess,
+                        entryAccess,
+                        spec.mode,
+                    );
+                    if (compatibility === 'contradiction') {
                         const detail = `port mode "${spec.mode}" contradicts Naga ${b.resourceClass} (${b.storageAccess ?? entryAccess ?? 'read'}) at @group(${b.group}) @binding(${b.binding})`;
                         fail(what, detail);
                         return buildPortModel(
@@ -1097,6 +1123,20 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
                             direction,
                             panelId,
                             'fault',
+                            detail,
+                            authoredType,
+                            undefined,
+                        );
+                    }
+                    if (compatibility === 'unsupported') {
+                        const detail = `port mode "${spec.mode}" is unsupported by Naga ${b.resourceClass} at @group(${b.group}) @binding(${b.binding})`;
+                        warn(what, detail);
+                        return buildPortModel(
+                            spec,
+                            portId,
+                            direction,
+                            panelId,
+                            'not-checked',
                             detail,
                             authoredType,
                             undefined,
@@ -1269,12 +1309,15 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
                     spanOverlaps(b.start, b.end, primaryAnchor.line, primaryAnchor.endLine),
                 );
                 if (bindingOverlap) {
+                    resolvedSlotBySpec.set(spec, { group: bindingOverlap.group, binding: bindingOverlap.binding });
                     if (spec.mode !== undefined) {
-                        const accessCheck = nagaAccessToFrameModes(
+                        const compatibility = nagaModeCompatibility(
                             bindingOverlap.resourceClass,
                             bindingOverlap.storageAccess,
+                            undefined,
+                            spec.mode,
                         );
-                        if (accessCheck.contradicts(spec.mode)) {
+                        if (compatibility === 'contradiction') {
                             const detail = `port mode "${spec.mode}" contradicts Naga ${bindingOverlap.resourceClass} at @group(${bindingOverlap.group}) @binding(${bindingOverlap.binding})`;
                             fail(what, detail);
                             return buildPortModel(
@@ -1283,6 +1326,20 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
                                 direction,
                                 panelId,
                                 'fault',
+                                detail,
+                                authoredType,
+                                undefined,
+                            );
+                        }
+                        if (compatibility === 'unsupported') {
+                            const detail = `port mode "${spec.mode}" is unsupported by Naga ${bindingOverlap.resourceClass} at @group(${bindingOverlap.group}) @binding(${bindingOverlap.binding})`;
+                            warn(what, detail);
+                            return buildPortModel(
+                                spec,
+                                portId,
+                                direction,
+                                panelId,
+                                'not-checked',
                                 detail,
                                 authoredType,
                                 undefined,
@@ -1630,6 +1687,7 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
 
         // Branch 5: Unanchored port (with optional typeRef validation)
         if (referencedType) {
+            typeBacked(referencedType);
             if (referencedType.proof === 'fault') {
                 return buildPortModel(
                     spec,
@@ -1697,9 +1755,21 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
         arrowsForPort: readonly ReportElementSpec[],
     ): PortModel => {
         let source: TypeSource | undefined;
-        const model = verifyPortCore(pic, box, direction, spec, boxAnchors, arrowsForPort, (s) => {
-            source = s;
-        });
+        let onlyType: ReportTypeModel | undefined;
+        const model = verifyPortCore(
+            pic,
+            box,
+            direction,
+            spec,
+            boxAnchors,
+            arrowsForPort,
+            (s) => {
+                source = s;
+            },
+            (type) => {
+                onlyType = type;
+            },
+        );
         const wiring: NonNullable<PortModel['wiring']> =
             arrowsForPort.length > 0
                 ? 'wired'
@@ -1730,8 +1800,44 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
             ...(resolvedDefinitions.length > 0 ? { resolvedDefinitions } : {}),
         };
         if (source) typeSources.set(finalModel, source);
+        if (
+            onlyType &&
+            isVerifiedProof(finalModel.proof) &&
+            !signaturesName(boxSignatures(pic.side, boxAnchors), direction, onlyType)
+        ) {
+            unshownPorts.push({ model: finalModel, what: `${pic.id}/box ${box.id}.${direction}s[${model.id}]` });
+        }
         return finalModel;
     };
+
+    /** The signatures of the functions the box's anchors point into. */
+    const boxSignatures = (side: FlowSide, anchors: readonly ResolvedAnchor[]): string[] =>
+        anchors
+            .filter((a) => a.side === side)
+            .flatMap((a) => {
+                const overlaps = (line: number, endLine: number) => line <= a.endLine && endLine >= a.line;
+                if (a.file.endsWith('.rs')) {
+                    return (getRustSide(side).declsByFile.get(a.file) ?? [])
+                        .filter(
+                            (d) =>
+                                d.subkind === 'function' &&
+                                overlaps(d.location.line, d.location.endLine ?? d.location.line),
+                        )
+                        .map((d) => String(d.attrs?.signature ?? ''));
+                }
+                const delta = a.symbol ? nodesById.get(a.symbol) : undefined;
+                const symbol = delta ? sideNode(delta, side) : undefined;
+                const nodes = a.symbol
+                    ? symbol
+                        ? [symbol]
+                        : []
+                    : (nodesBySideFile.get(`${side}\0${a.file}`) ?? []).filter((n) =>
+                          overlaps(n.location.line, n.location.endLine),
+                      );
+                return nodes.filter((n) => n.callable).map((n) => n.signature);
+            });
+    /** Ports whose only evidence is that their type exists. Applied after the wires are judged, which compare types. */
+    const unshownPorts: Array<{ model: PortModel; what: string }> = [];
 
     interface PendingPortPair {
         key: string;
@@ -1742,6 +1848,7 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
         toBox: ReportElementSpec;
         outPort: PortModel;
         inPort: PortModel;
+        resolvedMessageId?: string;
     }
 
     const pendingPairs: PendingPortPair[] = [];
@@ -1798,7 +1905,10 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
                     seenIds.add(pid);
                     const connected =
                         arrowsByBoxPort.get(`${box.id}\0${direction === 'input' ? 'in' : 'out'}\0${pid}`) ?? [];
-                    models.push(verifyPort(pic, box, direction, spec, boxAnchors, connected));
+                    const model = verifyPort(pic, box, direction, spec, boxAnchors, connected);
+                    const resolvedSlot = resolvedSlotBySpec.get(spec);
+                    if (resolvedSlot) resolvedSlots.set(model, resolvedSlot);
+                    models.push(model);
                 }
                 return models;
             };
@@ -1833,8 +1943,18 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
                 arrowWiring.set(arr, { proof: 'fault', proofDetail: detail });
                 continue;
             }
-            if (arr.message && outPort?.messageId && arr.message !== outPort.messageId) {
-                const detail = `arrow message "${arr.message}" contradicts output port message "${outPort.messageId}"`;
+            const messageIds = [arr.message, outPort?.messageId, inPort?.messageId].filter(
+                (message): message is string => message !== undefined,
+            );
+            if (new Set(messageIds).size > 1) {
+                const detail =
+                    arr.message !== undefined && outPort?.messageId !== undefined && arr.message !== outPort.messageId
+                        ? `arrow message "${arr.message}" contradicts output port message "${outPort.messageId}"`
+                        : arr.message !== undefined &&
+                            inPort?.messageId !== undefined &&
+                            arr.message !== inPort.messageId
+                          ? `arrow message "${arr.message}" contradicts input port message "${inPort.messageId}"`
+                          : `output port message "${outPort?.messageId}" contradicts input port message "${inPort?.messageId}"`;
                 fail(what, detail);
                 arrowWiring.set(arr, {
                     proof: 'fault',
@@ -1852,54 +1972,52 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
                 });
                 continue;
             }
-            if (arr.message && inPort?.messageId && arr.message !== inPort.messageId) {
-                const detail = `arrow message "${arr.message}" contradicts input port message "${inPort.messageId}"`;
-                fail(what, detail);
-                arrowWiring.set(arr, {
-                    proof: 'fault',
-                    proofDetail: detail,
-                    ...(outPort && inPort
-                        ? {
-                              typeCheck: {
-                                  proof: 'fault',
-                                  detail,
-                                  ...(outPort.displayType !== undefined ? { outType: outPort.displayType } : {}),
-                                  ...(inPort.displayType !== undefined ? { inType: inPort.displayType } : {}),
-                              },
-                          }
-                        : {}),
-                });
-                continue;
-            }
+            const resolvedMessageId = messageIds[0];
 
             // Half-addressed arrows carry no type mapping; only validate the addressed endpoint.
             if (!outPort || !inPort) {
                 const portProofs = [outPort?.proof, inPort?.proof].filter((p): p is PortProofLevel => p !== undefined);
                 const combinedProof = portProofs.length ? worstProof(portProofs) : 'authored';
+                const hasMessageProof = combinedProof === 'verified-message';
+                const proof = hasMessageProof ? 'not-checked' : combinedProof;
                 const portSummary = [
                     outPort ? `${fromBox.id}.${outPort.id}` : undefined,
                     inPort ? `${toBox.id}.${inPort.id}` : undefined,
                 ]
                     .filter(Boolean)
                     .join(' -> ');
-                const detail = `port wiring matched (${portSummary})`;
-                if (isVerifiedProof(combinedProof)) {
+                const detail = hasMessageProof
+                    ? `message ID resolved but the opposite port is missing (${portSummary})`
+                    : `port wiring matched (${portSummary})`;
+                if (isVerifiedProof(proof)) {
                     pass(what, detail);
                 }
-                arrowWiring.set(arr, { proof: combinedProof, proofDetail: detail });
+                arrowWiring.set(arr, {
+                    proof,
+                    proofDetail: detail,
+                    ...(resolvedMessageId !== undefined ? { messageId: resolvedMessageId } : {}),
+                });
                 continue;
             }
 
             const key = `${picIdx}:${pic.id}\0${arrIdx}:${arr.id}`;
-            pendingPairs.push({ key, side: pic.side, what, arr, fromBox, toBox, outPort, inPort });
+            pendingPairs.push({
+                key,
+                side: pic.side,
+                what,
+                arr,
+                fromBox,
+                toBox,
+                outPort,
+                inPort,
+                ...(resolvedMessageId !== undefined ? { resolvedMessageId } : {}),
+            });
 
             const settledBeforeTs =
                 outPort.proof === 'fault' ||
                 inPort.proof === 'fault' ||
                 (typeof arr.convert === 'string' && arr.convert.trim().length > 0) ||
-                (outPort.messageId !== undefined &&
-                    inPort.messageId !== undefined &&
-                    outPort.messageId === inPort.messageId) ||
+                (outPort.messageId !== undefined && outPort.messageId === inPort.messageId) ||
                 (outPort.typeRef !== undefined && inPort.typeRef !== undefined && outPort.typeRef === inPort.typeRef);
             const outSource = typeSources.get(outPort);
             const inSource = typeSources.get(inPort);
@@ -1935,7 +2053,7 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
     }
 
     const evaluatePortPair = (pair: PendingPortPair): ArrowTypeCheck => {
-        const { fromBox, toBox, arr, outPort, inPort } = pair;
+        const { fromBox, toBox, arr, outPort, inPort, resolvedMessageId } = pair;
         const defaultOutType = outPort.displayType;
         const defaultInType = inPort.displayType;
         const withDefaultTypes = (
@@ -1966,18 +2084,20 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
             return withDefaultTypes('authored', `authored conversion: ${convert}`, { convert });
         }
 
-        if (
-            outPort.messageId !== undefined &&
-            inPort.messageId !== undefined &&
-            outPort.messageId === inPort.messageId
-        ) {
+        if (outPort.messageId !== undefined && outPort.messageId === inPort.messageId) {
             return withDefaultTypes(
                 worstProof([outPort.proof, inPort.proof]),
-                `message channel matched (${outPort.messageId}: ${portSummary})`,
+                `message channel matched (${resolvedMessageId}: ${portSummary})`,
             );
         }
 
         if (outPort.typeRef !== undefined && inPort.typeRef !== undefined && outPort.typeRef === inPort.typeRef) {
+            if (outPort.proof === 'verified-message' || inPort.proof === 'verified-message') {
+                return withDefaultTypes(
+                    'not-checked',
+                    `message proof requires matching IDs on both endpoints (${portSummary})`,
+                );
+            }
             return withDefaultTypes(
                 worstProof([outPort.proof, inPort.proof]),
                 `port typeRef matched (${outPort.typeRef}: ${portSummary})`,
@@ -1996,10 +2116,7 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
                 return withDefaultTypes('not-checked', 'TypeScript assignability check returned no outcome');
             }
             if (tsOutcome.status === 'not-checked') {
-                return withDefaultTypes(
-                    'not-checked',
-                    `TypeScript assignability not checked (${tsOutcome.reason}): ${tsOutcome.detail}`,
-                );
+                return withDefaultTypes('not-checked', `TypeScript assignability: ${tsOutcome.detail}`);
             }
             if (tsOutcome.status === 'assignable') {
                 return {
@@ -2093,13 +2210,21 @@ export function checkReportContracts(doc: ReportDocument, f: ReportFacts, opts?:
             proof: typeCheck.proof,
             proofDetail: typeCheck.detail,
             typeCheck,
+            ...(pair.resolvedMessageId !== undefined ? { messageId: pair.resolvedMessageId } : {}),
         });
+    }
+
+    for (const { model, what } of unshownPorts) {
+        model.proof = 'not-checked';
+        model.proofDetail = unshownPortDetail(model.direction);
+        warn(what, model.proofDetail);
     }
 
     return {
         types: typeModels,
         boxPorts,
         arrowWiring,
+        resolvedSlots,
         anchors: anchorsMap,
         findings,
     };

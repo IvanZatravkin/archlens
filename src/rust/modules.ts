@@ -1,9 +1,12 @@
+// @feature rust-and-wgsl-analysis
+
 import { Language, Parser } from 'web-tree-sitter';
 import { rustParserWasmPath } from 'arch-engine/rust';
 import { rustUseKey, type RustModule, type RustModuleChange, type RustUseChange, type RustUseEdge } from './model';
 
 let parserPromise: Promise<Parser> | undefined;
 
+// @topic [rust-cargo-analysis, syntax-tree-extraction]
 export async function getRustParser(): Promise<Parser> {
     if (!parserPromise) {
         parserPromise = (async () => {
@@ -23,6 +26,7 @@ const sameModule = (a: RustModule, b: RustModule) =>
 const sameUse = (a: RustUseEdge, b: RustUseEdge) =>
     Boolean(a.pub) === Boolean(b.pub) && (a.cfg ?? '') === (b.cfg ?? '');
 
+// @topic rust-cargo-analysis
 export function diffModulesAndUses(
     baseModules: RustModule[],
     headModules: RustModule[],

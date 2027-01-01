@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import type { EngineProvider } from 'arch-engine/engine';
 import { collectFactCatalog, type FactQuery } from 'arch-engine/querying';
 import type { SnapshotFileSystem } from 'arch-engine/snapshot';
@@ -37,6 +39,8 @@ const CONTEXT_FLAGS = {
 
 const utf8Encoder = new TextEncoder();
 
+// @topic wgsl-shader-analysis
+// @feature rust-and-wgsl-analysis
 export interface WgslComposedProviderOptions {
     readonly parser: WgslParser;
     readonly parserKey?: string;
@@ -263,6 +267,8 @@ function skipCharLiteralOrLifetime(source: string, start: number): number {
     return start + 1;
 }
 
+// @topic [wgsl-shader-analysis, rust-cargo-analysis]
+// @feature rust-and-wgsl-analysis
 /**
  * Inert lexical extractor for Rust `const NAME: &str = "..." | r#*"..."#*` string constants.
  * Fails closed on expressions, macros, missing definitions, or multiple definitions.
@@ -663,6 +669,8 @@ function resolvePreambleText(
     return { ok: true, text, segments };
 }
 
+// @topic wgsl-shader-analysis
+// @feature rust-and-wgsl-analysis
 /**
  * WGSL engine provider supporting data-only `wgsl.compose` preamble rules over captured snapshot files.
  * Preambles are read strictly from `files.text(...)` and mapped back to original shader spans and lines.

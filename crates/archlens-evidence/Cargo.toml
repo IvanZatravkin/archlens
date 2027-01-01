@@ -1,0 +1,21 @@
+[package]
+name = "archlens-evidence"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+archlens-core.workspace = true
+archlens-engine.workspace = true
+archlens-lang-rust.workspace = true
+archlens-query.workspace = true
+archlens-runtime.workspace = true
+archlens-tsrs.workspace = true
+archlens-types.workspace = true
+indexmap.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+archlens-inputs.workspace = true
+archlens-lang-syntax.workspace = true

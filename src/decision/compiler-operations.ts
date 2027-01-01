@@ -1,18 +1,19 @@
-import type { QueryContext, TypeScriptCollection } from 'arch-engine/querying';
+// @feature decision-and-execution-analysis
+
+import type { NativeCompilerNode, QuerySession } from '../core/engine-contract';
 import type { Location } from '../core/model';
 import type { GuardRef, Operation } from './model';
 
-export type OperationCompiler = NonNullable<TypeScriptCollection['compiler']>;
-export type OperationNode = Parameters<TypeScriptCollection['positionOf']>[0];
-export type OperationProject = NonNullable<QueryContext['project']>;
-export type OperationChecker = ReturnType<OperationProject['getTypeChecker']>['compilerObject'];
-export type OperationSymbol = NonNullable<ReturnType<OperationChecker['getSymbolAtLocation']>>;
+export type OperationCompiler = QuerySession['ast'];
+export type OperationNode = NativeCompilerNode;
+export type OperationSymbol = NonNullable<ReturnType<QuerySession['symbols']>[number]>;
 
 export const MAX_DECISION_OPERATIONS = 240;
 export const OPERATION_LIMIT_MESSAGE =
     'Only the first 240 operation blocks are expanded; full declaration source remains available.';
 export const ROOT_LEXICAL_REGION_ID = '';
 
+// @topic decision-gate-extraction
 export interface OperationInput {
     readonly kind: Operation['kind'];
     readonly label: string;
@@ -29,23 +30,27 @@ export interface OperationInput {
     readonly terminal?: Operation['terminal'];
 }
 
+// @topic decision-gate-extraction
 export interface DecisionRegion {
     readonly region: string[];
     readonly lexicalRegionId: string;
 }
 
+// @topic decision-gate-extraction
 export interface ParameterWriteTarget {
     readonly position: number;
 }
 
+// @topic decision-gate-extraction
 export interface ParameterWriteOptions {
     readonly compiler: OperationCompiler;
-    readonly checker: OperationChecker;
+    readonly session: QuerySession;
     readonly body: OperationNode;
     readonly access: (node: OperationNode) => ParameterWriteTarget | undefined;
     readonly positionForSymbol?: (symbol: OperationSymbol) => number | undefined;
 }
 
+// @topic decision-gate-extraction
 /** Keep operation IDs local to the function and preserve the producer's source evidence. */
 export function compilerOperation(index: number, input: OperationInput): Operation {
     return {
@@ -58,6 +63,7 @@ export function compilerOperation(index: number, input: OperationInput): Operati
     };
 }
 
+// @topic decision-gate-extraction
 /** Append an operation up to the per-function expansion cap, recording a limit when truncated. */
 export function appendOperation(operations: Operation[], input: OperationInput, limits: Set<string>): boolean {
     if (operations.length >= MAX_DECISION_OPERATIONS) {
@@ -68,6 +74,7 @@ export function appendOperation(operations: Operation[], input: OperationInput, 
     return true;
 }
 
+// @topic decision-gate-extraction
 /** Try/catch/finally paths are labeled lexical regions, not a control-flow graph. */
 export function tryRegions(region: readonly string[]): { try: string[]; catch: string[]; finally: string[] } {
     return {
@@ -77,11 +84,13 @@ export function tryRegions(region: readonly string[]): { try: string[]; catch: s
     };
 }
 
+// @topic decision-gate-extraction
 /** Return the root lexical region outside all try/catch/finally blocks. */
 export function rootDecisionRegion(): DecisionRegion {
     return { region: [], lexicalRegionId: ROOT_LEXICAL_REGION_ID };
 }
 
+// @topic decision-gate-extraction
 /** Resolve a stable lexical region ID from an operation's explicit ID or legacy label path. */
 export function lexicalRegionId(input: {
     readonly lexicalRegionId?: string;
@@ -95,6 +104,7 @@ function isRegionArray(value: DecisionRegion | readonly string[]): value is read
     return Array.isArray(value);
 }
 
+// @topic decision-gate-extraction
 /** Allocate distinct lexical region IDs for sibling and nested try/catch/finally blocks within a function. */
 export function createTryRegionFactory(): (parent?: DecisionRegion | readonly string[]) => {
     try: DecisionRegion;
@@ -119,6 +129,7 @@ export function createTryRegionFactory(): (parent?: DecisionRegion | readonly st
     };
 }
 
+// @topic decision-gate-extraction
 /** Assignments, updates and deletes invalidate values read from that parameter root. */
 export function invalidatedInputs<T extends { position: number }>(writes: Iterable<T>): Set<number> {
     return new Set([...writes].map(({ position }) => position));
@@ -128,7 +139,7 @@ function unwrapExpression(compiler: OperationCompiler, node: OperationNode): Ope
     while (
         compiler.isParenthesizedExpression(node) ||
         compiler.isAsExpression(node) ||
-        compiler.isTypeAssertionExpression(node) ||
+        compiler.isTypeAssertion(node) ||
         compiler.isNonNullExpression(node) ||
         compiler.isSatisfiesExpression(node)
     ) {
@@ -149,12 +160,13 @@ function isFunctionLikeNode(compiler: OperationCompiler, node: OperationNode): b
     );
 }
 
+// @topic decision-gate-extraction
 /**
  * Collect parameter positions written in a function body, including destructuring, dynamic member writes,
  * and function-scoped `var` loop/body redeclarations while leaving `let`/`const`/`using` block shadows intact.
  */
 export function collectParameterWrites(options: ParameterWriteOptions): Set<number> {
-    const { compiler, checker, body, access, positionForSymbol } = options;
+    const { compiler, session, body, access, positionForSymbol } = options;
     const writes: ParameterWriteTarget[] = [];
     const blockScoped =
         compiler.NodeFlags.Let | compiler.NodeFlags.Const | compiler.NodeFlags.Using | compiler.NodeFlags.AwaitUsing;
@@ -167,7 +179,7 @@ export function collectParameterWrites(options: ParameterWriteOptions): Set<numb
                 return;
             }
             if (positionForSymbol) {
-                const symbol = checker.getSymbolAtLocation(name);
+                const [symbol] = session.symbols([name]);
                 const position = symbol ? positionForSymbol(symbol) : undefined;
                 if (position !== undefined) writes.push({ position });
             }
@@ -175,7 +187,7 @@ export function collectParameterWrites(options: ParameterWriteOptions): Set<numb
         }
         if (compiler.isObjectBindingPattern(name) || compiler.isArrayBindingPattern(name)) {
             for (const element of name.elements) {
-                if (compiler.isBindingElement(element)) recordBindingTarget(element.name);
+                if (compiler.isBindingElement(element) && element.name) recordBindingTarget(element.name);
             }
         }
     }
@@ -185,7 +197,7 @@ export function collectParameterWrites(options: ParameterWriteOptions): Set<numb
         if (compiler.isObjectLiteralExpression(node)) {
             for (const property of node.properties) {
                 if (compiler.isShorthandPropertyAssignment(property)) {
-                    const symbol = checker.getShorthandAssignmentValueSymbol(property);
+                    const [symbol] = session.shorthands([property]);
                     const position = symbol && positionForSymbol ? positionForSymbol(symbol) : undefined;
                     if (position !== undefined) writes.push({ position });
                     else {
@@ -218,11 +230,7 @@ export function collectParameterWrites(options: ParameterWriteOptions): Set<numb
         const nested =
             inNestedScope ||
             (node !== body && (isFunctionLikeNode(compiler, node) || compiler.isClassStaticBlockDeclaration(node)));
-        if (
-            compiler.isBinaryExpression(node) &&
-            node.operatorToken.kind >= compiler.SyntaxKind.FirstAssignment &&
-            node.operatorToken.kind <= compiler.SyntaxKind.LastAssignment
-        ) {
+        if (compiler.isBinaryExpression(node) && compiler.isAssignmentOperator(node.operatorToken.kind)) {
             recordExpressionTarget(node.left);
         } else if (
             (compiler.isPrefixUnaryExpression(node) || compiler.isPostfixUnaryExpression(node)) &&
@@ -257,13 +265,15 @@ export function collectParameterWrites(options: ParameterWriteOptions): Set<numb
     return invalidatedInputs(writes);
 }
 
-/** A property write has a target only when the checker resolved its declaration identity. */
+// @topic decision-gate-extraction
+/** A property write has a target only when the checker resolved a single declaration identity. */
 export function resolvedWriteTarget<T>(
     isSimpleAssignment: boolean,
     declarationIds: readonly (T | undefined)[],
 ): T | undefined {
     if (!isSimpleAssignment) return;
-    return declarationIds.find((id): id is T => id !== undefined);
+    const unique = new Set(declarationIds.filter((id): id is T => id !== undefined));
+    return unique.size === 1 ? [...unique][0] : undefined;
 }
 
 /**
@@ -278,10 +288,11 @@ function isLocalVariableDeclaration(compiler: OperationCompiler, declaration: Op
     return !(compiler.isSourceFile(scope) || compiler.isModuleBlock(scope));
 }
 
-/** Resolve the target declaration ID for a simple assignment, leaving unresolved, local or compound writes absent. */
+// @topic decision-gate-extraction
+/** Resolve the target declaration ID for a simple assignment, leaving unresolved, partial, local or compound writes absent. */
 export function writtenDeclarationId(
     compiler: OperationCompiler,
-    checker: OperationChecker,
+    session: QuerySession,
     node: OperationNode,
     resolveDeclarationId: (declaration: OperationNode) => string | undefined,
 ): string | undefined {
@@ -290,15 +301,20 @@ export function writtenDeclarationId(
     const isSimple = assigned.operatorToken.kind === compiler.SyntaxKind.EqualsToken;
     if (!isSimple) return undefined;
     const target = compiler.isPropertyAccessExpression(assigned.left) ? assigned.left.name : assigned.left;
-    const declarations = checker.getSymbolAtLocation(target)?.declarations ?? [];
+    const [symbol] = session.symbols([target]);
+    const declarations = symbol ? (session.symbolDeclarations([symbol])[0] ?? []) : [];
+    if (declarations.some((declaration) => declaration === undefined)) return undefined;
     return resolvedWriteTarget(
         isSimple,
         declarations.map((declaration) =>
-            isLocalVariableDeclaration(compiler, declaration) ? undefined : resolveDeclarationId(declaration),
+            declaration && !isLocalVariableDeclaration(compiler, declaration)
+                ? resolveDeclarationId(declaration)
+                : undefined,
         ),
     );
 }
 
+// @topic decision-gate-extraction
 /** Keep the source call as an operation while marking a returned call terminal. */
 export function terminalKind(returned: boolean, thrown: boolean): Operation['terminal'] {
     if (returned) return 'return';
@@ -306,6 +322,7 @@ export function terminalKind(returned: boolean, thrown: boolean): Operation['ter
     return;
 }
 
+// @topic decision-gate-extraction
 /** Retain the declaration keyword prefix for variable declarations whose getText() omits it. */
 export function operationDisplayText(compiler: OperationCompiler, node: OperationNode, sourceText: string): string {
     if (!compiler.isVariableDeclaration(node) || !compiler.isVariableDeclarationList(node.parent)) {
@@ -325,6 +342,7 @@ export function operationDisplayText(compiler: OperationCompiler, node: Operatio
     return prefix + sourceText;
 }
 
+// @topic decision-gate-extraction
 /** Collect immediate nested callback functions without descending into their bodies. */
 export function deferredCallbacks(
     compiler: OperationCompiler,

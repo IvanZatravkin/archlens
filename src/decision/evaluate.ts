@@ -1,12 +1,16 @@
+// @feature decision-and-execution-analysis
+
 import type { Expression, Value, FlowFunction, CallBinding, Gate, Evaluation } from './model';
 export const unknown = (reason: string): Value => ({ kind: 'unknown', reason });
 export const undefinedValue: Value = { kind: 'undefined' };
+// @topic decision-gate-extraction
 export function truth(v: Value): boolean | undefined {
     if (v.kind === 'unknown') return undefined;
     if (v.kind === 'undefined') return false;
     if (v.kind === 'object') return true;
     return !!v.value;
 }
+// @topic decision-gate-extraction
 export function displayValue(v: Value): string {
     if (v.kind === 'unknown') return 'runtime value / unresolved';
     if (v.kind === 'undefined') return 'undefined';
@@ -19,6 +23,7 @@ function equal(a: Value, b: Value): boolean | undefined {
     if (a.kind !== b.kind) return false;
     return a.kind === 'undefined' || b.kind === 'undefined' ? true : a.value === b.value;
 }
+// @topic decision-gate-extraction
 /** Evaluate a small pure IR, never source text. Unknowns are not coerced to false. */
 export function evaluate(e: Expression, inputs: Value[] = [], depth = 0): Value {
     if (depth > 32) return unknown('Evaluation depth limit.');
@@ -125,6 +130,7 @@ export function evaluate(e: Expression, inputs: Value[] = [], depth = 0): Value 
             return unknown(e.reason ?? 'Unsupported expression.');
     }
 }
+// @topic decision-gate-extraction
 /** Positional binding is real JS default semantics; rest/spread/destructure remain unknown. */
 export function bindCall(fn: FlowFunction, call: CallBinding, overrides: Record<number, Expression> = {}): Value[] {
     const roots = fn.inputs.filter((i) => !i.path.length),
@@ -141,6 +147,7 @@ export function bindCall(fn: FlowFunction, call: CallBinding, overrides: Record<
     }
     return result;
 }
+// @topic decision-gate-extraction
 export function evaluateGate(g: Gate, inputs: Value[]): Evaluation {
     const v = evaluate(g.condition, inputs),
         t = truth(v);
@@ -152,6 +159,7 @@ export function evaluateGate(g: Gate, inputs: Value[]): Evaluation {
                 : `Expression is ${t ? 'truthy' : 'falsy'} if reached. Prior control flow, calls and exceptions are not evaluated.`,
     };
 }
+// @topic decision-gate-extraction
 export interface CallCase {
     id: string;
     label: string;
@@ -160,6 +168,7 @@ export interface CallCase {
     argument?: number;
     overrides: Record<number, Expression>;
 }
+// @topic decision-gate-extraction
 /** Split ONE source conditional for inspection, never manufacture combinations of dependent inputs. */
 export function callCases(call: CallBinding, gate: Gate): CallCase[] {
     const indices = new Set(gate.condition.refs.map((r) => Number(r.split('.')[0])));

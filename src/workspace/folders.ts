@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 import type { ReviewViewsData } from '../review/model';
 import { chainRenames } from './history';
 
@@ -69,6 +71,7 @@ function resolveBuckets(buckets: Map<string, FolderBucket>): Map<string, string>
 
 const folderCache = new WeakMap<object, Map<number, { resolved: Map<string, string>; usedLabels: Set<string> }>>();
 
+// @topic cochange-statistics
 export function orderedChainedHistory(data: Partial<ReviewViewsData>) {
     if (!data.history?.events?.length) return [];
     const sorted = data.history.events.slice().sort((a, b) => a.order - b.order);

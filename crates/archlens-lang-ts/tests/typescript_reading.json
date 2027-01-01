@@ -1,0 +1,156 @@
+{
+  "constructorChoice": {
+    "files": {
+      "animals.ts": "export class Dog { constructor() {} bark() {} }\nexport class Cat { purr() {} }\n",
+      "app.ts": "import { Dog, Cat } from \"./animals\";\nexport function adopt(flag:boolean) {\n  const a = new (flag ? Dog : Cat)();\n  const b = new (flag ? Cat : Dog)();\n  const c = new Dog();\n  const d = new Cat();\n  return [a,b,c,d];\n}\n",
+      "tsconfig.json": "{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"ESNext\",\"moduleResolution\":\"bundler\"}}"
+    },
+    "expected": [
+      "construct app.ts:3:13 -> ? | A declaration is unavailable, so a unique implementation cannot be established. | animals.ts:1:20",
+      "construct app.ts:4:13 -> ? | A declaration is unavailable, so a unique implementation cannot be established. | animals.ts:1:20",
+      "construct app.ts:5:13 -> animals.ts#Dog",
+      "construct app.ts:6:13 -> animals.ts#Cat",
+      "import app.ts:1:1 ./animals -> internal animals.ts"
+    ]
+  },
+  "constructorSharedByType": {
+    "files": {
+      "animals.ts": "export class Dog { bark() {return 1;} }\nexport class Cat { purr() {return 2;} }\n",
+      "app.ts": "import * as Animals from \"./animals\";\nimport { Dog, Cat } from \"./animals\";\nexport function adopt(flag:boolean) {\n  const Pet = flag ? Dog : Cat;\n  const a = new Pet();\n  const b = new Animals[\"Dog\"]();\n  const c = new Dog();\n  const d = new Animals.Cat();\n  return [a,b,c,d];\n}\n",
+      "tsconfig.json": "{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"ESNext\",\"moduleResolution\":\"bundler\"}}"
+    },
+    "expected": [
+      "construct app.ts:5:13 -> ? | A declaration is unavailable, so a unique implementation cannot be established. | app.ts:4:9",
+      "construct app.ts:6:13 -> ? | A declaration is unavailable, so a unique implementation cannot be established. | animals.ts:1:1",
+      "construct app.ts:7:13 -> ? | A declaration is unavailable, so a unique implementation cannot be established. | animals.ts:1:1",
+      "construct app.ts:8:13 -> animals.ts#Cat",
+      "import app.ts:1:1 ./animals -> internal animals.ts",
+      "import app.ts:2:1 ./animals -> internal animals.ts"
+    ]
+  },
+  "injectedLoader": {
+    "files": {
+      "custom.js": "function setup(require) {\n  const { createRequire } = require('module');\n  function run() {\n    const require = createRequire(__filename);\n    return require('./dep');\n  }\n  return run;\n}\nmodule.exports = setup;\n",
+      "dep.js": "exports.n = 1;\n"
+    },
+    "expected": [
+      "call custom.js:2:29 -> ?",
+      "call custom.js:4:21 -> ?",
+      "call custom.js:5:12 -> custom.js#setup.run.require"
+    ]
+  },
+  "nodeLoader": {
+    "files": {
+      "ordinary.js": "const {createRequire} = require('node:module');\nmodule.exports = function load(file) {\n  const require = createRequire(file);\n  return require('./dep');\n}\n",
+      "dep.js": "exports.n = 1;\n"
+    },
+    "expected": [
+      "call ordinary.js:3:19 -> ?",
+      "import ordinary.js:1:25 node:module -> external -",
+      "import ordinary.js:4:10 ./dep -> internal dep.js"
+    ]
+  },
+  "blockFunction": {
+    "files": {
+      "legacy.js": "module.exports = function(loadLocal) {\n  if (loadLocal) {\n    function require(id) { return loadLocal(id); }\n  }\n  return require('./dep');\n};\n",
+      "dep.js": "exports.n = 1;\n"
+    },
+    "expected": [
+      "refused: Cannot analyze require binding in /__snapshot__/legacy.js: non-strict block-level function require has Annex B scope."
+    ]
+  },
+  "conditionalFunction": {
+    "files": {
+      "legacy.js": "module.exports = function(loadLocal) {\n  if (loadLocal) function require(id) { return loadLocal(id); }\n  return require('./dep');\n};\n",
+      "dep.js": "exports.n = 1;\n"
+    },
+    "expected": [
+      "refused: Cannot analyze require binding in /__snapshot__/legacy.js: conditional function declaration require has Annex B scope."
+    ]
+  },
+  "withStatement": {
+    "files": {
+      "legacy.js": "module.exports = function(scope) {\n  with (scope) { return require('./dep'); }\n};\n",
+      "dep.js": "exports.n = 1;\n"
+    },
+    "expected": [
+      "refused: Cannot analyze require binding in /__snapshot__/legacy.js: with statement has runtime-dependent scope."
+    ]
+  },
+  "strictBlockFunction": {
+    "files": {
+      "strict.cjs": "'use strict';\nmodule.exports = function(loadLocal) {\n  if (loadLocal) { function require(id) { return loadLocal(id); } }\n  return require('./dep');\n}\n",
+      "dep.js": "exports.n = 1;\n"
+    },
+    "expected": [
+      "call strict.cjs:3:50 -> ?",
+      "import strict.cjs:4:10 ./dep -> internal dep.js"
+    ]
+  },
+  "ambientRequire": {
+    "files": {
+      "a.ts": "declare const require: (path: string) => any;\nexport const data = require('./dep');\n",
+      "dep.ts": "export const ok = true;\n"
+    },
+    "expected": [
+      "import a.ts:2:21 ./dep -> internal dep.ts"
+    ]
+  },
+  "wrapperVariable": {
+    "files": {
+      "wrapper.cjs": "var require;\nmodule.exports = require(\"./dep\");\n",
+      "dep.js": "exports.n = 1;\n"
+    },
+    "expected": [
+      "import wrapper.cjs:2:18 ./dep -> internal dep.js"
+    ]
+  },
+  "aliasAcrossLines": {
+    "files": {
+      "alias.mjs": "import { createRequire as\n  makeLoader } from \"node:module\";\nconst require = makeLoader(import.meta.url);\nexport const data = require('./dep');\n",
+      "dep.js": "exports.n = 1;\n"
+    },
+    "expected": [
+      "call alias.mjs:3:17 -> ?",
+      "import alias.mjs:1:1 node:module -> external -",
+      "import alias.mjs:4:21 ./dep -> internal dep.js"
+    ]
+  },
+  "spreadOverwrites": {
+    "files": {
+      "api.ts": "export function get(){ return 'a' }\nexport function set(){ return 'b' }\nexport function fallback(){ return 'c' }\nconst common = {get, set};\nconst handlers: Record<string,()=>string> = { get:fallback, ...common };\nexport function run(key: string){ return handlers[key](); }\n"
+    },
+    "expected": [
+      "call api.ts:6:42 -> ? | The computed key does not identify a unique implementation. | api.ts:1:1 api.ts:2:1 api.ts:5:31"
+    ]
+  },
+  "spreadAdds": {
+    "files": {
+      "app.ts": "function save(){ return 1; }\nfunction load(){ return 2; }\nconst defaults = { save };\nconst actions: Record<string, () => number> = { ...defaults, load };\nexport function run(key: string) { return actions[key](); }\n"
+    },
+    "expected": [
+      "call app.ts:5:43 -> ? | The computed key does not identify a unique implementation. | app.ts:1:1 app.ts:2:1 app.ts:4:31"
+    ]
+  },
+  "ambientModuleImport": {
+    "files": {
+      "global.ts": "declare module 'widget' {\n  import type { Options } from \"./model\";\n  export function setup(options:Options): void\n}\n",
+      "model.ts": "export interface Options { title:string }\n",
+      "tsconfig.json": "{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"ESNext\",\"moduleResolution\":\"bundler\"}}"
+    },
+    "expected": [
+      "import global.ts:2:3 ./model -> internal model.ts"
+    ]
+  },
+  "augmentedModuleImport": {
+    "files": {
+      "base.ts": "export interface Plugin { name:string }\n",
+      "model.ts": "export interface Options { title:string }\n",
+      "patch.ts": "export {};\ndeclare module \"./base\" {\n  import type { Options } from \"./model\";\n  interface Plugin { options: Options }\n}\n",
+      "tsconfig.json": "{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\",\"module\":\"ESNext\",\"moduleResolution\":\"bundler\"}}"
+    },
+    "expected": [
+      "import patch.ts:3:3 ./model -> internal model.ts"
+    ]
+  }
+}

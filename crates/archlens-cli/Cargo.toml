@@ -1,0 +1,40 @@
+[package]
+name = "archlens-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "archlens"
+path = "src/main.rs"
+
+[dependencies]
+archlens-analysis.workspace = true
+archlens-core.workspace = true
+archlens-engine.workspace = true
+archlens-evidence.workspace = true
+archlens-inputs.workspace = true
+archlens-lang-ts.workspace = true
+archlens-pictures.workspace = true
+archlens-query.workspace = true
+archlens-report.workspace = true
+archlens-report-model.workspace = true
+archlens-report-render.workspace = true
+archlens-review.workspace = true
+archlens-store.workspace = true
+archlens-tsrs.workspace = true
+archlens-types.workspace = true
+axum.workspace = true
+http.workspace = true
+http-body.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[build-dependencies]
+archlens-build-id.workspace = true
+
+[dev-dependencies]
+archlens-build-id.workspace = true
+tempfile.workspace = true

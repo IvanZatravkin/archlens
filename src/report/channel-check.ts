@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import type { ChannelConfig, ChannelEndpointConfig } from '../core/model';
 import { matches } from '../core/util';
 import {
@@ -11,6 +13,7 @@ import {
 } from './call-check';
 import { PROOF_DISPLAY, type ArrowProofModel, type ResolvedAnchor } from './model';
 
+// @topic report-claim-checking
 export type ChannelCheckResult = ArrowCallCheckResult & {
     readonly proof: ArrowProofModel & { readonly proof: 'not-checked' | 'fault' };
     readonly findingLevel: 'warn' | 'fail';
@@ -203,6 +206,7 @@ function formatLocations(locations: readonly { readonly file: string; readonly l
         .join(', ');
 }
 
+// @topic report-claim-checking
 export function checkPictureArrowChannel(
     channel: ChannelConfig,
     fromBoxId: string,

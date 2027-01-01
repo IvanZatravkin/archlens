@@ -1,3 +1,5 @@
+// @feature decision-and-execution-analysis
+
 import type { Delta, FlowFunction, Gate, GuardRef, Input, Operation, FlowSnapshot, CallBinding } from './model';
 // Exact syntax is conservative: never collapse whitespace inside string/template literals.
 function normalize(s: string): string {
@@ -6,6 +8,7 @@ function normalize(s: string): string {
 function publicShape(x: unknown): string {
     return JSON.stringify(x);
 }
+// @topic decision-gate-extraction
 export function inputDeltas(a?: FlowFunction, b?: FlowFunction): Delta<Input>[] {
     const m = new Map(a?.inputs.map((i) => [i.key, i]) ?? []),
         n = new Map(b?.inputs.map((i) => [i.key, i]) ?? []);
@@ -30,6 +33,7 @@ export function inputDeltas(a?: FlowFunction, b?: FlowFunction): Delta<Input>[] 
 function guardSignature(guards: Operation['guards'], fn: FlowFunction): string {
     return guards.map((r) => `${fn.gates.find((g) => g.id === r.id)?.condition.text}:${r.arm}`).join('|');
 }
+// @topic decision-gate-extraction
 /** Exact syntax first; unique positional fallbacks are labeled changes, not semantic equivalence. */
 export function gateDeltas(a?: FlowFunction, b?: FlowFunction): Delta<Gate>[] {
     const old = [...(a?.gates ?? [])],
@@ -75,6 +79,7 @@ export function gateDeltas(a?: FlowFunction, b?: FlowFunction): Delta<Gate>[] {
         result.push({ id: `before:${prev.id}`, before: prev, status: 'removed' });
     return result;
 }
+// @topic decision-gate-extraction
 export function operationDeltas(a?: FlowFunction, b?: FlowFunction): Delta<Operation>[] {
     const used = new Set<Operation>(),
         old = a?.operations ?? [],
@@ -103,6 +108,7 @@ export function operationDeltas(a?: FlowFunction, b?: FlowFunction): Delta<Opera
         result.push({ id: `before:${prev.id}`, before: prev, status: 'removed' });
     return result;
 }
+// @topic decision-gate-extraction
 /**
  * Gates and guarded operations compared by position, kind, guarding gate branch and region; their text is ignored.
  * Unlike gateDeltas/operationDeltas, a rewritten condition keeps the operations it guards in place.
@@ -118,6 +124,7 @@ export function sameDecisionShape(a: FlowFunction, b: FlowFunction): boolean {
     };
     return publicShape(shape(a)) === publicShape(shape(b));
 }
+// @topic decision-gate-extraction
 export function gateScore(delta: Delta<Gate>, inputs: Delta<Input>[]): number {
     const g = delta.after ?? delta.before!;
     return (
@@ -129,9 +136,11 @@ export function gateScore(delta: Delta<Gate>, inputs: Delta<Input>[]): number {
         (g.kind === 'if' ? 3 : 0)
     );
 }
+// @topic decision-gate-extraction
 export function callers(snapshot: FlowSnapshot, id: string): CallBinding[] {
     return snapshot.calls.filter((c) => c.targetId === id);
 }
+// @topic decision-gate-extraction
 export function selectedCallers(snapshot: FlowSnapshot, id: string, limit = 6): CallBinding[] {
     const all = callers(snapshot, id).sort(
             (a, b) =>

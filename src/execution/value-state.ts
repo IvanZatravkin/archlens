@@ -1,10 +1,13 @@
-import type { CompilerNode, TypeScriptCollection } from 'arch-engine/querying';
+// @feature decision-and-execution-analysis
 
-export type ExecutionCompiler = TypeScriptCollection['compiler'];
+import type { NativeCompilerNode as CompilerNode, QuerySession } from '../core/engine-contract';
+
+export type ExecutionCompiler = QuerySession['ast'];
 export type PredicateTarget<P> = P extends ((node: any) => node is infer T) ? T : never;
 export type BindingNameNode = PredicateTarget<ExecutionCompiler['isBindingName']>;
 export type ExpressionNode = PredicateTarget<ExecutionCompiler['isExpression']>;
 
+// @topic points-to-execution
 export type ValueKind =
     | 'object'
     | 'function'
@@ -17,6 +20,7 @@ export type ValueKind =
     | 'offscreen'
     | 'promise';
 
+// @topic points-to-execution
 export interface Value {
     id: string;
     originId?: string;
@@ -27,14 +31,18 @@ export interface Value {
     child?: string;
 }
 
+// @topic points-to-execution
 export interface Invocation {
     context: string;
     procedure: string;
 }
 
+// @topic points-to-execution
 export const emptyValues = (): Set<string> => new Set();
+// @topic points-to-execution
 export const mergeValues = (...sets: Set<string>[]): Set<string> => new Set(sets.flatMap((set) => [...set]));
 
+// @topic points-to-execution
 /** Owns the monotone points-to, field, environment, and return sets for one execution analysis. */
 export class ValueState {
     readonly values = new Map<string, Value>();
@@ -81,6 +89,7 @@ export class ValueState {
     }
 }
 
+// @topic points-to-execution
 /** Binds identifiers and destructuring patterns against monotone property sets. */
 export function bindPattern(
     name: BindingNameNode,
@@ -99,7 +108,7 @@ export function bindPattern(
         const property =
             element.propertyName &&
             (compiler.isIdentifier(element.propertyName) ||
-                compiler.isStringLiteralLike(element.propertyName) ||
+                compiler.isStringLiteralLikeNode(element.propertyName) ||
                 compiler.isNumericLiteral(element.propertyName))
                 ? element.propertyName.text
                 : compiler.isObjectBindingPattern(name) && compiler.isIdentifier(element.name)

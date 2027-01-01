@@ -1,0 +1,36 @@
+{
+    "privateStateOwners": [
+        {
+            "path": "crates/archlens-analysis/src/execution/values.rs",
+            "item": "execution::values::ValueState"
+        },
+        {
+            "path": "crates/archlens-analysis/src/execution/messages.rs",
+            "item": "execution::messages::MessageState"
+        },
+        {
+            "path": "crates/archlens-analysis/src/execution/pass_state.rs",
+            "item": "execution::pass_state::PassState"
+        },
+        {
+            "path": "crates/archlens-analysis/src/execution/index.rs",
+            "item": "execution::index::CompilerIndex"
+        },
+        {
+            "path": "crates/archlens-tsrs/src/session/scope.rs",
+            "item": "session::scope::TsSession"
+        },
+        {
+            "path": "crates/archlens-analysis/src/decision/emit.rs",
+            "item": "decision::emit::FunctionEmitter"
+        },
+        {
+            "path": "crates/archlens-analysis/src/decision/parameters.rs",
+            "item": "decision::parameters::FnContext"
+        },
+        {
+            "path": "crates/archlens-analysis/src/extension_normaliser.rs",
+            "item": "extension_normaliser::ExtensionNormaliser"
+        }
+    ]
+}

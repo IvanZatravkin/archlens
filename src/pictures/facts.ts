@@ -1,3 +1,5 @@
+// @feature review-picture-generation
+
 import { extractCoverageRevision, resolveCoverageEntries } from '../connectors/istanbul-coverage';
 import type { ConnectorResult, CoverageInput, IstanbulFileCoverage } from '../connectors/model';
 import type { EdgeKind, NodeDelta } from '../core/model';
@@ -245,7 +247,8 @@ function hasRuntimePath(graph: Map<string, string[]>, from: string, to: string):
     return false;
 }
 
-export function buildLinkChangesFacts(data: ReviewViewsData): LinkChangesFacts {
+/** By default only folders with link changes are listed and drawn, as `quiet-changes` does; `allFolders` keeps every production folder. */
+export function buildLinkChangesFacts(data: ReviewViewsData, options: { allFolders?: boolean } = {}): LinkChangesFacts {
     const { captureAudit, canonPath, isProdNode, folderMeta, ensureFolder, nodeById } = buildContext(data);
     const baseTot = new Map<string, number>();
     const headTot = new Map<string, number>();
@@ -464,7 +467,7 @@ export function buildLinkChangesFacts(data: ReviewViewsData): LinkChangesFacts {
         }
     }
 
-    const folderRows: LinkFolderFact[] = ordered.map((fl) => {
+    const everyFolderRow: LinkFolderFact[] = ordered.map((fl) => {
         const m = folderMeta.get(fl)!;
         return {
             label: fl,
@@ -477,6 +480,7 @@ export function buildLinkChangesFacts(data: ReviewViewsData): LinkChangesFacts {
             ...fAgg.get(fl)!,
         };
     });
+    const folderRows = options.allFolders ? everyFolderRow : everyFolderRow.filter((r) => r.totalChanged > 0);
 
     const topEnd = (sumFn: (r: LinkFolderFact) => number, cycEnds: string[]) =>
         new Set([
@@ -503,11 +507,12 @@ export function buildLinkChangesFacts(data: ReviewViewsData): LinkChangesFacts {
         headRevision: captureAudit.headRevision,
         commitsCount: captureAudit.commitsCount,
         folderDepth: FOLDER_DEPTH,
+        totalFolders: everyFolderRow.length,
         captureAudit,
         edgeKinds: EDGE_KINDS,
         steps: RV1_STEPS,
         notes: [
-            `Population: ${folderRows.length} depth-${FOLDER_DEPTH} production folders (code category, test=false, generated=false).`,
+            `Population: ${folderRows.length}${folderRows.length === everyFolderRow.length ? '' : ` of ${everyFolderRow.length}`} depth-${FOLDER_DEPTH} production folders (code category, test=false, generated=false${options.allFolders ? '' : '; only folders with link changes'}).`,
             `Links: ${changedEdges.length} changed cross-folder edges across ${pairs.length} directed folder pairs (${retainedUnchanged} retained unchanged).`,
         ],
         folders: folderRows,
@@ -524,6 +529,7 @@ export function buildLinkChangesFacts(data: ReviewViewsData): LinkChangesFacts {
     };
 }
 
+// @topic decision-gate-extraction
 export function buildQuietChangesFacts(data: ReviewViewsData): QuietChangesFacts {
     if (!data.decisions?.base || !data.decisions?.head) {
         throw new Error(
@@ -847,6 +853,7 @@ function isConnectorResult(
     return Boolean(value && typeof value === 'object' && 'connectorId' in value && 'checks' in value);
 }
 
+// @topic external-input-connectors
 export function buildCoverageFacts(
     data: ReviewViewsData,
     coverageInput?: CoverageInput | ConnectorResult<CoverageInput>,
@@ -1017,6 +1024,7 @@ export function buildCoverageFacts(
     };
 }
 
+// @topic cochange-statistics
 /**
  * Average-linkage (UPGMA) hierarchical clustering with Bar-Joseph (2001) optimal leaf ordering.
  * The ml-hclust package builds linkage trees in merge order and provides no optimal leaf ordering,
@@ -1173,6 +1181,7 @@ export function optimalLeafOrderCluster(
     return { ordered, clusters, orderIndices };
 }
 
+// @topic cochange-statistics
 export function buildCoChangeFacts(data: ReviewViewsData): CoChangeFacts {
     if (!data.history?.events?.length) {
         throw new Error('The report has no history section; rerun archlens-review with --history.');

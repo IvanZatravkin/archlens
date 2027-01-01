@@ -1,3 +1,5 @@
+// @feature standalone-code-atlas
+
 import { AtlasIndex, ROOT, occurrences } from '../atlas';
 import { changedDeclarations } from '../atlas/changes';
 import type { DisplayState, Preset, QueryOptions, Revision } from '../atlas/model';
@@ -7,6 +9,7 @@ interface Visit {
     expanded: string[];
     revision: Revision;
 }
+// @topic viewer-dom-inspection
 export class AtlasState {
     selected?: string;
     selectedEdge?: string;

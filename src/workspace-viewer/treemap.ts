@@ -1,7 +1,11 @@
-import { folderOf } from '../workspace/folders';
-import type { ReviewViewsData } from '../review/model';
-import type { RuntimeFacts, RuntimeFolderFact } from '../runtime/model';
+// @feature workspace-review-viewer
 
+import { folderOf } from '../workspace/folders';
+import { buildTreemapUnits } from './treemap-units';
+import type { ReviewViewsData } from '../review/model';
+import type { RuntimeFacts } from '../runtime/model';
+
+// @topic [source-map-runtime, rect-geometry]
 export interface TreemapUnit {
     path: string;
     module: string;
@@ -12,6 +16,7 @@ export interface TreemapUnit {
     calls: number | null;
 }
 
+// @topic [source-map-runtime, rect-geometry]
 export interface TreemapNode {
     name: string;
     path: string;
@@ -30,6 +35,7 @@ export interface TreemapNode {
     y1: number;
 }
 
+// @topic [source-map-runtime, rect-geometry]
 export interface MinimapTree {
     root: TreemapNode;
     leaves: TreemapNode[];
@@ -288,6 +294,7 @@ function layoutTree(root: TreemapNode, x0: number, y0: number, width: number, he
     place(root, x0, y0, x0 + width, y0 + height);
 }
 
+// @topic [source-map-runtime, rect-geometry]
 /** Builds a fixed squarified treemap of the whole project sized by head lines and shaded by self time. */
 export function buildMinimapTree(
     data: ReviewViewsData,
@@ -308,55 +315,7 @@ export function buildMinimapTree(
         prodFiles.push({ path: f.after.path, lines: Math.max(1, f.after.lines), mod, rawSub });
     }
 
-    const subFactMap = new Map<string, RuntimeFolderFact>();
-    for (const sf of runtime.subfolders ?? runtime.folders) {
-        subFactMap.set(sf.folder, sf);
-    }
-    const modFactMap = new Map<string, RuntimeFolderFact>();
-    for (const mf of runtime.folders) {
-        modFactMap.set(mf.folder, mf);
-    }
-
-    const unitAcc = new Map<string, { module: string; lines: number; files: number }>();
-    for (const pf of prodFiles) {
-        const unitPath = pf.rawSub !== pf.mod ? pf.rawSub : modsWithSub.has(pf.mod) ? `${pf.mod}/(files)` : pf.mod;
-        const cur = unitAcc.get(unitPath);
-        if (cur) {
-            cur.lines += pf.lines;
-            cur.files += 1;
-        } else {
-            unitAcc.set(unitPath, { module: pf.mod, lines: pf.lines, files: 1 });
-        }
-    }
-
-    // Include any runtime-active units not represented in head production files (e.g. partial captures).
-    for (const sf of runtime.subfolders ?? runtime.folders) {
-        if (unitAcc.has(sf.folder)) continue;
-        const guessedMod = sf.folder.endsWith('/(files)')
-            ? sf.folder.slice(0, -'/(files)'.length)
-            : (runtime.folders.find((f) => sf.folder === f.folder || sf.folder.startsWith(f.folder + '/'))?.folder ??
-              sf.folder);
-        if (sf.folder.endsWith('/(files)') && unitAcc.has(guessedMod)) {
-            const direct = unitAcc.get(guessedMod)!;
-            unitAcc.delete(guessedMod);
-            unitAcc.set(sf.folder, direct);
-            continue;
-        }
-        unitAcc.set(sf.folder, { module: guessedMod, lines: 20, files: 1 });
-    }
-
-    const units: TreemapUnit[] = [...unitAcc.entries()].map(([unitPath, info]) => {
-        const sf = subFactMap.get(unitPath) ?? (unitPath === info.module ? modFactMap.get(info.module) : undefined);
-        return {
-            path: unitPath,
-            module: info.module,
-            lines: info.lines,
-            files: info.files,
-            selfMs: sf?.selfMs ?? 0,
-            stackMs: sf?.stackMs ?? 0,
-            calls: sf?.calls ?? null,
-        };
-    });
+    const units = buildTreemapUnits(prodFiles, modsWithSub, runtime);
 
     const root = buildUnitTree(units);
     layoutTree(root, bounds.x, bounds.y, bounds.width, bounds.height);

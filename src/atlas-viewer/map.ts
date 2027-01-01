@@ -1,3 +1,5 @@
+// @feature standalone-code-atlas
+
 import { sites, isChanged } from '../atlas';
 import type { Bundle, LayoutResult, Projection, Rect } from '../atlas/model';
 import { AtlasState } from './state';
@@ -32,6 +34,7 @@ interface MapActions {
     more(id: string): void;
     bundle(bundle: Bundle): void;
 }
+// @topic svg-diagram-drawing
 export class AtlasMap {
     private projection?: Projection;
     private layout?: LayoutResult;

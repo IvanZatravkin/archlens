@@ -1,0 +1,62 @@
+[package]
+name = "archlens-replay"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+archlens-analysis.workspace = true
+archlens-change.workspace = true
+archlens-cli = { workspace = true, optional = true }
+archlens-core.workspace = true
+archlens-engine.workspace = true
+archlens-inputs.workspace = true
+archlens-lang-rust.workspace = true
+archlens-lang-ts.workspace = true
+archlens-pictures = { workspace = true, optional = true }
+archlens-report.workspace = true
+archlens-report-model.workspace = true
+archlens-report-render.workspace = true
+archlens-review.workspace = true
+archlens-runtime.workspace = true
+archlens-store.workspace = true
+archlens-tsrs.workspace = true
+archlens-types.workspace = true
+clap.workspace = true
+indexmap = { workspace = true, optional = true }
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+flate2.workspace = true
+
+# One feature per module picture_cases.rs can call, so a part is checked before the rest compiles.
+[features]
+any-adapter = []
+store = []
+connectors-authored-diagrams = ["any-adapter", "store", "connectors-checks"]
+connectors-checks = ["any-adapter", "store"]
+connectors-git-history = ["any-adapter", "store", "connectors-checks"]
+connectors-istanbul-coverage = ["any-adapter", "store", "connectors-checks"]
+connectors-registry = ["any-adapter", "store"]
+connectors-validate = ["any-adapter", "store"]
+diagram-links = ["any-adapter", "store"]
+pictures-font = ["any-adapter", "store", "dep:archlens-pictures"]
+pictures-encode = ["any-adapter", "store", "dep:archlens-pictures"]
+pictures-render = ["any-adapter", "store", "dep:archlens-pictures"]
+pictures-verify = ["any-adapter", "store", "dep:archlens-pictures"]
+summaries-facts = ["any-adapter", "store", "dep:archlens-cli"]
+summaries-encode = ["any-adapter", "store"]
+diagram-encode = ["any-adapter", "store"]
+pictures-facts = ["any-adapter", "store", "workspace-folders", "dep:archlens-pictures"]
+connectors-runtime = ["any-adapter", "store", "connectors-checks"]
+diagram-config = ["any-adapter", "store"]
+runtime-delta = ["any-adapter", "store"]
+runtime-facts = ["any-adapter", "store", "dep:indexmap"]
+runtime-join = ["any-adapter", "store", "runtime-delta", "workspace-folders", "connectors-checks"]
+runtime-validate = ["any-adapter", "store"]
+workspace-folders = ["any-adapter", "store"]
+workspace-history = ["any-adapter", "store"]

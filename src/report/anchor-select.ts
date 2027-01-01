@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 /**
  * Selects the lines an anchor's `within` header and `match` substring denote, in Rust, WGSL and TS/JS text.
  * A small scanner, not a parser: it blanks comments and string or char literals so that a brace or a header
@@ -12,6 +14,7 @@ const RUST_CHAR = /'(?:\\(?:u\{[0-9a-fA-F]+\}|x[0-9a-fA-F]{2}|.)|[^\\'\n])'/y;
 /** A Rust raw string opener, with or without the `b` or `c` prefix: `r"`, `r#"`, `br##"`. */
 const RUST_RAW_START = /[bc]?r(#*)"/y;
 
+// @topic source-classification
 export function scanLanguageOf(file: string): ScanLanguage | undefined {
     const dot = file.lastIndexOf('.');
     if (dot < 0) return undefined;
@@ -107,6 +110,7 @@ function quotedEnd(text: string, i: number, lang: ScanLanguage): number {
     return text.length;
 }
 
+// @topic anchor-resolution
 /** `text` with every comment and string or char literal replaced by spaces; newlines and offsets are kept. */
 export function maskNonCode(text: string, lang: ScanLanguage): string {
     const out = text.split('');
@@ -136,10 +140,12 @@ function closingBrace(code: string, open: number): number {
 const lineOf = (text: string, index: number) => text.slice(0, index).split('\n').length;
 const linesOf = (text: string, indexes: number[]) => indexes.map((at) => lineOf(text, at)).join(', ');
 
+// @topic anchor-resolution
 export interface SelectSpec {
     within?: string;
     match?: string;
 }
+// @topic anchor-resolution
 export type SelectResult = { ok: true; startLine: number; endLine: number } | { ok: false; reason: string };
 
 interface Span {
@@ -358,6 +364,7 @@ function headerBlocks(text: string, code: string, header: string, lang: ScanLang
     return blocks;
 }
 
+// @topic anchor-resolution
 /** The lines a `within` header and/or a `match` substring select, or why they do not select exactly one place. */
 export function selectLines(file: string, text: string, spec: SelectSpec): SelectResult {
     let window: Span = { from: 0, to: text.length };

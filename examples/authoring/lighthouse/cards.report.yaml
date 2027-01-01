@@ -1,0 +1,100 @@
+format: archlens-report/1
+revision: directory
+title: How lighthouse bloom and a circuit breaker change state
+lead: Each card pairs the values that changed with the code lines behind them.
+illustration:
+  credit: Original lighthouse study and local circuit breaker run.
+  rows:
+    - title: Lighthouse bloom pipeline
+      cards:
+        - title: Draw the coast
+          summary: Keep this sharp copy
+          png: sea.png
+          alt: A striped lighthouse above a bay. The white lamp has a hard edge.
+          facts:
+            - {label: Bright pixels, value: "2,590"}
+            - {label: Lamp halo, value: "none"}
+            - {label: Railing bars, value: sharp}
+          anchors:
+            - {file: bloom.js, lines: "4"}
+            - {file: bloom.js, lines: "44-150"}
+        - title: Pick out the lights
+          summary: Keep pixels with max RGB ≥ 240
+          png: lit.png
+          alt: Only the lamp, four windows and flecks on the water remain against black.
+          facts:
+            - {label: Bright pixels, value: "2,590"}
+            - {label: Lamp halo, value: "none"}
+            - {label: Railing bars, value: cut to black}
+          anchors:
+            - {file: bloom.js, lines: "5"}
+            - {file: bloom.js, lines: "12-24"}
+        - title: Spread the light
+          summary: Blur 24 px, stack 3 copies
+          png: fog.png
+          alt: A soft gold disc floats above a fainter patch where the windows were.
+          facts:
+            - {label: Bright pixels, value: "207"}
+            - {label: Lamp halo, value: soft glow}
+            - {label: Railing bars, value: blurred}
+          anchors:
+            - {file: bloom.js, lines: "6"}
+            - {file: bloom.js, lines: "26-33"}
+        - title: Add the glow
+          summary: Add the blur back to the sharp coast
+          png: glow.png
+          alt: A halo spills beyond the roof. The trees and gulls still have sharp edges.
+          facts:
+            - {label: Bright pixels, value: "3,134"}
+            - {label: Lamp halo, value: soft glow}
+            - {label: Railing bars, value: sharp}
+          anchors:
+            - {file: bloom.js, lines: "7"}
+            - {file: bloom.js, lines: "35-42"}
+    - title: Circuit breaker transitions
+      note: Local Node run of breaker.js with failure threshold 3 and 30 s cooldown.
+      cards:
+        - title: Steady traffic
+          summary: t = 0 ms · call succeeded
+          facts:
+            - {label: State, value: closed}
+            - {label: Failures, value: "0 / 3"}
+            - {label: Cooldown, value: "—"}
+            - {label: Next call, value: allowed}
+          anchors:
+            - {file: breaker.js, lines: "4-6"}
+            - {file: breaker.js, lines: "9-14"}
+            - {file: breaker.js, lines: "16-25"}
+        - title: Third timeout
+          summary: t = 1,000 ms · 3rd timeout
+          facts:
+            - {label: State, value: open, fault: true}
+            - {label: Failures, value: "3 / 3"}
+            - {label: Cooldown, value: "30 s"}
+            - {label: Next call, value: rejected, fault: true}
+          anchors:
+            - {file: breaker.js, lines: "37-38"}
+            - {file: breaker.js, lines: "33-40"}
+            - {file: breaker.js, lines: "16-25"}
+        - title: Cooldown elapsed
+          summary: t = 31,000 ms · probe sent
+          facts:
+            - {label: State, value: half-open}
+            - {label: Failures, value: "3 / 3"}
+            - {label: Cooldown, value: "0 s"}
+            - {label: Next call, value: 1 probe}
+          anchors:
+            - {file: breaker.js, lines: "19-20"}
+            - {file: breaker.js, lines: "16-25"}
+            - {file: breaker.js, lines: "9-14"}
+        - title: Probe succeeds
+          summary: t = 31,050 ms · probe succeeded
+          facts:
+            - {label: State, value: closed}
+            - {label: Failures, value: "0 / 3"}
+            - {label: Cooldown, value: "0 s"}
+            - {label: Next call, value: allowed}
+          anchors:
+            - {file: breaker.js, lines: "28-30"}
+            - {file: breaker.js, lines: "27-31"}
+            - {file: breaker.js, lines: "42-45"}

@@ -1,0 +1,24 @@
+[package]
+name = "archlens-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+archlens-engine.workspace = true
+archlens-types.workspace = true
+archlens-yaml.workspace = true
+indexmap.workspace = true
+regex.workspace = true
+regress.workspace = true
+rustc-hash.workspace = true
+ryu-js.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+archlens-lang-ts.workspace = true
+archlens-tsrs.workspace = true

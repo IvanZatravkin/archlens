@@ -4,15 +4,15 @@ const assert = require('node:assert/strict');
 const { checkGpuFlow } = require('../dist/report/gpu-flow');
 const { maskNonCode } = require('../dist/report/anchor-select');
 
-const GPU_RS = 'rust/crates/engine-2d/src/gpu.rs';
-// Host gpu.rs:2273-2275. The third line is shown up to its binding index; the rest is elided.
+const GPU_RS = 'rust/crates/renderer/src/gpu.rs';
+// Invented host lines. The third is shown up to its binding index; the rest is elided.
 const HOST_LINES = {
-    2273: 'texture_entry(0, &self.scene.display),',
-    2274: 'texture_entry(1, offsets),',
+    2273: 'texture_entry(0, &targets.base),',
+    2274: 'texture_entry(1, lookup),',
     2275: 'BindGroupEntry { binding: 2, … },',
 };
 
-function hostTextFixture(anchor) {
+function fixtureHostText(anchor) {
     const lines = [];
     for (let n = anchor.line; n <= anchor.endLine; n++) lines.push(HOST_LINES[n]);
     return maskNonCode(lines.join('\n'), 'rust');
@@ -24,7 +24,7 @@ const rustAt = (line, endLine = line) => ({ side: 'head', file: GPU_RS, line, en
 function frame({ warpFormat = 'Rgba16Float', fsWritesDisplay = false } = {}) {
     const fsWrites = [{ resource: 'warp', mode: 'load-write' }];
     if (fsWritesDisplay) fsWrites.push({ resource: 'display', mode: 'load-write' });
-    const fsStep = { id: 'fs_emitter', kind: 'render-pass', writes: fsWrites };
+    const fsStep = { id: 'fs_sprite', kind: 'render-pass', writes: fsWrites };
     const postStep = {
         id: 'post',
         kind: 'render-pass',
@@ -45,7 +45,7 @@ function frame({ warpFormat = 'Rgba16Float', fsWritesDisplay = false } = {}) {
             side: 'head',
             resourceAnchors: new Map(),
             stepAnchors: new Map([
-                [fsStep, [{ side: 'head', file: 'distortion.wgsl', line: 1, endLine: 10 }]],
+                [fsStep, [{ side: 'head', file: 'ripple.wgsl', line: 1, endLine: 10 }]],
                 [postStep, [rustAt(2271, 2280)]],
             ]),
             coalesceAnchors: new Map(),
@@ -59,8 +59,8 @@ function port(name, direction, slot, type) {
     return { id: name, direction, name, slot, derivedType: type, proof: 'not-checked', proofDetail: '', panelId: name };
 }
 
-const OUT_PORT = port('fs-emitter-out', 'output', undefined, 'vec4<f32>');
-const OUT_ANCHORS = [{ side: 'head', file: 'distortion.wgsl', line: 1, endLine: 10 }];
+const OUT_PORT = port('fs-sprite-out', 'output', undefined, 'vec4<f32>');
+const OUT_ANCHORS = [{ side: 'head', file: 'ripple.wgsl', line: 1, endLine: 10 }];
 const IN_ANCHORS = [{ side: 'head', file: 'post.wgsl', line: 1, endLine: 2 }];
 const SITE = (line) => `${GPU_RS}:${line}`;
 
@@ -119,7 +119,7 @@ const CASES = [
         expect: {
             proof: 'not-checked',
             reason: 'flow-unresolved',
-            detail: 'producer fs-emitter-out does not resolve to one frame resource (warp, display)',
+            detail: 'producer fs-sprite-out does not resolve to one frame resource (warp, display)',
         },
     },
     {
@@ -159,7 +159,7 @@ const CASES = [
         inPort: port('bloom-in', 'input', '@group(0) @binding(1)', 'texture_2d<f32>'),
         host: [rustAt(2274)],
         frame: frame(),
-        hostText: () => maskNonCode('let offsets = make_offsets();', 'rust'),
+        hostText: () => maskNonCode('let lookup = make_lookup();', 'rust'),
         expect: { proof: 'not-checked', reason: 'no-binding-index' },
     },
     {
@@ -167,7 +167,7 @@ const CASES = [
         inPort: port('bloom-in', 'input', '@group(1) @binding(1)', 'texture_2d<f32>'),
         host: [rustAt(2274)],
         frame: frame(),
-        hostText: () => maskNonCode('pass.set_bind_group(0, &bg, &[]);\ntexture_entry(1, offsets),', 'rust'),
+        hostText: () => maskNonCode('pass.set_bind_group(0, &bg, &[]);\ntexture_entry(1, lookup),', 'rust'),
         expect: {
             proof: 'fault',
             detail: `host bind group at ${SITE(2274)} binds @group(0); consumer bloom-in is @group(1) @binding(1)`,
@@ -212,6 +212,19 @@ const CASES = [
             hostSite: SITE(2275),
         },
     },
+    {
+        name: 'resolved partial WGSL slot keeps its group for host comparison',
+        inPort: port('grouped-in', 'input', '@binding(1)', 'texture_2d<f32>'),
+        resolvedSlot: { group: 2, binding: 1 },
+        host: [rustAt(2274)],
+        hostText: () => 'set_bind_group(3, group, &[]); texture_entry(1, lookup);',
+        frame: frame(),
+        expect: {
+            proof: 'fault',
+            detail: `host bind group at ${SITE(2274)} binds @group(3); consumer grouped-in is @group(2) @binding(1)`,
+            hostSite: SITE(2274),
+        },
+    },
 ];
 
 for (const c of CASES) {
@@ -220,9 +233,10 @@ for (const c of CASES) {
             outPort: 'outPort' in c ? c.outPort : OUT_PORT,
             outAnchors: c.outAnchors ?? OUT_ANCHORS,
             inPort: c.inPort,
+            resolvedSlot: c.resolvedSlot,
             inAnchors: IN_ANCHORS,
             hostAnchors: c.host,
-            hostText: c.hostText ?? hostTextFixture,
+            hostText: c.hostText ?? fixtureHostText,
             frame: c.frame,
         });
         for (const [key, value] of Object.entries(c.expect)) {

@@ -1,3 +1,5 @@
+// @feature decision-and-execution-analysis
+
 import {
     localDeclarationOf,
     procForDeclaration,
@@ -24,8 +26,14 @@ function isJsxChildExpression(compiler: ExecutionEvaluatorRuntime['compiler'], n
     );
 }
 
-function componentTarget(tagName: CompilerNode, deps: ExecutionEvaluatorRuntime): string | undefined {
-    return procForDeclaration(localDeclarationOf(deps.compiler, deps.checker, tagName), deps);
+function componentTarget(
+    opening: JsxOpeningLike,
+    tagName: CompilerNode,
+    deps: ExecutionEvaluatorRuntime,
+): string | undefined {
+    const site = deps.symbolSite?.(opening, 'jsx');
+    if (site && !site.target && site.reason) return undefined;
+    return procForDeclaration(localDeclarationOf(deps.session, tagName), deps);
 }
 
 function evaluateOpening(
@@ -67,13 +75,14 @@ function evaluateOpening(
     }
 
     if (!intrinsic) {
-        const target = componentTarget(tagName, deps);
+        const target = componentTarget(opening, tagName, deps);
         if (target) deps.invoke(target, [], invocation, opening, 'call', emptyValues());
     }
 
     return results;
 }
 
+// @topic points-to-execution
 export function evaluateJsx(
     node: CompilerNode,
     invocation: Invocation,

@@ -1,4 +1,6 @@
-import type { CompilerNode } from 'arch-engine/querying';
+// @feature decision-and-execution-analysis
+
+import type { NativeCompilerNode as CompilerNode } from '../core/engine-contract';
 import type { Location } from '../core/model';
 import type { ExecutionContext, ExecutionProcedure, Reachability } from './model';
 import {
@@ -21,11 +23,13 @@ export type FunctionLikeDeclarationNode =
     | PredicateTarget<ExecutionCompiler['isGetAccessorDeclaration']>
     | PredicateTarget<ExecutionCompiler['isSetAccessorDeclaration']>;
 
+// @topic points-to-execution
 export interface ProcedureRuntime {
     fact: ExecutionProcedure;
     fn?: FunctionLikeDeclarationNode;
 }
 
+// @topic points-to-execution
 export interface PropagationState {
     contexts: Map<string, ExecutionContext>;
     procedures: Map<string, ProcedureRuntime>;
@@ -41,6 +45,7 @@ export interface PropagationState {
     onGrowth(): void;
 }
 
+// @topic points-to-execution
 /** Registers a context if below maxContexts; records a context-limit gap on overflow. */
 export function addContext(state: PropagationState, context: ExecutionContext): boolean {
     if (state.contexts.has(context.id)) return true;
@@ -53,6 +58,7 @@ export function addContext(state: PropagationState, context: ExecutionContext): 
     return true;
 }
 
+// @topic points-to-execution
 /** Records a reachable procedure edge and ensures its context-procedure pair is scheduled. */
 export function reach(
     state: PropagationState,
@@ -85,6 +91,7 @@ export function reach(
     state.onGrowth();
 }
 
+// @topic points-to-execution
 /** Binds a parameter or declaration pattern into the propagation value state. */
 export function bind(
     state: PropagationState,
@@ -96,6 +103,7 @@ export function bind(
     bindPattern(name, incoming, invocation, state.values, keyFor, state.compiler);
 }
 
+// @topic points-to-execution
 /** Propagates reachability, receiver binding, parameter bindings, and parameter properties for a call or construction. */
 export function invoke(
     state: PropagationState,

@@ -1,28 +1,38 @@
-import type { DeclRef, QueryContext, TypeScriptCollection } from 'arch-engine/querying';
+// @feature decision-and-execution-analysis
+
+import type {
+    CompilerSymbol,
+    DeclRef,
+    NativeCompilerNode as CompilerNode,
+    NativeTypeScriptCollection as TypeScriptCollection,
+    QuerySession,
+    SymbolObservation,
+} from '../core/engine-contract';
 import type { Location } from '../core/model';
 import type { CallbackRule, ExecutionBinding, ExecutionContext, RuntimeEvent } from './model';
 import type { ProcedureRuntime } from './propagation';
 import { emptyValues, mergeValues, type Invocation, type Value, type ValueState } from './value-state';
 
-export type ExecutionCompiler = NonNullable<TypeScriptCollection['compiler']>;
-type TypeScriptProject = NonNullable<QueryContext['project']>;
-export type ExecutionChecker = ReturnType<TypeScriptProject['getTypeChecker']>['compilerObject'];
-export type CompilerNode = Parameters<TypeScriptCollection['positionOf']>[0];
+export type { CompilerNode };
+export type ExecutionCompiler = QuerySession['ast'];
+export type ExecutionSession = QuerySession;
 export type IdOf = (ref: DeclRef) => string;
 
 type GuardTarget<F> = F extends ((node: any) => node is infer T) ? T : CompilerNode;
 export type CallExpressionNode = GuardTarget<ExecutionCompiler['isCallExpression']>;
 export type NewExpressionNode = GuardTarget<ExecutionCompiler['isNewExpression']>;
 export type SourceFileNode = GuardTarget<ExecutionCompiler['isSourceFile']>;
-export type NativeSymbol = NonNullable<ReturnType<ExecutionChecker['getSymbolAtLocation']>>;
-export type DeclarationNode = NonNullable<NativeSymbol['valueDeclaration']>;
+export type NativeSymbol = CompilerSymbol;
+export type DeclarationNode = CompilerNode;
 
+// @topic points-to-execution
 export interface ExecutionEvaluatorRuntime {
     readonly compiler: ExecutionCompiler;
-    readonly checker: ExecutionChecker;
+    readonly session: ExecutionSession;
     readonly idOf: IdOf;
     readonly declarationAt?: TypeScriptCollection['declarationAt'];
     readonly relative?: TypeScriptCollection['relative'];
+    readonly symbolSite?: (node: CompilerNode, kind: SymbolObservation['kind']) => SymbolObservation | undefined;
     readonly values: ValueState;
     readonly contexts: ReadonlyMap<string, ExecutionContext>;
     readonly procedures: ReadonlyMap<string, ProcedureRuntime>;
@@ -88,6 +98,7 @@ export interface ExecutionEvaluatorRuntime {
     readonly moduleTarget: (specifier: CompilerNode) => SourceFileNode | undefined;
 }
 
+// @topic points-to-execution
 export interface CallEvaluatorDeps extends ExecutionEvaluatorRuntime {
     readonly evaluate: (expression: CompilerNode | undefined, invocation: Invocation, depth?: number) => Set<string>;
 }
@@ -96,14 +107,17 @@ const NODE_WORKER_MODULES = new Set(['node:worker_threads', 'worker_threads']);
 const BUILTIN_TIMERS = ['setTimeout', 'setInterval', 'requestAnimationFrame', 'queueMicrotask'] as const;
 const GLOBAL_RECEIVERS = ['window', 'document', 'self', 'globalThis'] as const;
 
+// @topic points-to-execution
 export function defaultText(node: CompilerNode): string {
-    return node.getText().replace(/\s+/g, ' ').slice(0, 1200);
+    return node.getText(node.getSourceFile()).replace(/\s+/g, ' ').slice(0, 1200);
 }
 
+// @topic points-to-execution
 export function defaultAstKey(node: CompilerNode, file: (node: CompilerNode) => string): string {
-    return `${file(node)}:${node.getStart()}`;
+    return `${file(node)}:${node.getStart(node.getSourceFile())}`;
 }
 
+// @topic ts-compiler-adapter
 export function isFunctionLikeNode(compiler: ExecutionCompiler, node: CompilerNode): boolean {
     return (
         compiler.isFunctionDeclaration(node) ||
@@ -116,16 +130,18 @@ export function isFunctionLikeNode(compiler: ExecutionCompiler, node: CompilerNo
     );
 }
 
+// @topic ts-compiler-adapter
 export function isClassLikeNode(compiler: ExecutionCompiler, node: CompilerNode): boolean {
     return compiler.isClassDeclaration(node) || compiler.isClassExpression(node);
 }
 
+// @topic ts-compiler-adapter
 export function unwrapExpression(compiler: ExecutionCompiler, raw: CompilerNode): CompilerNode {
     let node = raw;
     while (
         compiler.isParenthesizedExpression(node) ||
         compiler.isAsExpression(node) ||
-        compiler.isTypeAssertionExpression(node) ||
+        compiler.isTypeAssertion(node) ||
         compiler.isNonNullExpression(node) ||
         compiler.isSatisfiesExpression(node)
     )
@@ -133,48 +149,52 @@ export function unwrapExpression(compiler: ExecutionCompiler, raw: CompilerNode)
     return node;
 }
 
+// @topic ts-compiler-adapter
 export function propertyNameText(compiler: ExecutionCompiler, name: CompilerNode): string | undefined {
-    if (compiler.isIdentifier(name) || compiler.isStringLiteralLike(name) || compiler.isNumericLiteral(name))
+    if (compiler.isIdentifier(name) || compiler.isStringLiteralLikeNode(name) || compiler.isNumericLiteral(name))
         return name.text;
     return undefined;
 }
 
+// @topic ts-compiler-adapter
 export function memberName(compiler: ExecutionCompiler, node: CompilerNode): string | undefined {
     if (compiler.isPropertyAccessExpression(node)) return node.name.text;
     if (compiler.isElementAccessExpression(node) && node.argumentExpression) {
-        if (compiler.isStringLiteralLike(node.argumentExpression) || compiler.isNumericLiteral(node.argumentExpression))
+        if (
+            compiler.isStringLiteralLikeNode(node.argumentExpression) ||
+            compiler.isNumericLiteral(node.argumentExpression)
+        )
             return node.argumentExpression.text;
     }
     return undefined;
 }
 
-export function aliasedSymbol(
-    compiler: ExecutionCompiler,
-    checker: ExecutionChecker,
+// @topic ts-compiler-adapter
+export function aliasedSymbol(session: ExecutionSession, symbol: NativeSymbol | undefined): NativeSymbol | undefined {
+    return symbol ? session.aliases([symbol])[0] : undefined;
+}
+
+// @topic ts-compiler-adapter
+export function primaryDeclarationOf(
+    session: ExecutionSession,
     symbol: NativeSymbol | undefined,
-): NativeSymbol | undefined {
-    if (symbol && symbol.flags & compiler.SymbolFlags.Alias) {
-        try {
-            return checker.getAliasedSymbol(symbol);
-        } catch {
-            return undefined;
-        }
-    }
-    return symbol;
-}
-
-export function localDeclarationOf(
-    compiler: ExecutionCompiler,
-    checker: ExecutionChecker,
-    node: CompilerNode,
 ): DeclarationNode | undefined {
-    const symbol = aliasedSymbol(compiler, checker, checker.getSymbolAtLocation(node));
-    return symbol?.valueDeclaration ?? symbol?.declarations?.[0];
+    if (!symbol) return undefined;
+    const valueDeclaration = session.valueDeclarations([symbol])[0];
+    if (valueDeclaration) return valueDeclaration;
+    return session.symbolDeclarations([symbol])[0]?.find((decl): decl is DeclarationNode => decl !== undefined);
 }
 
+// @topic ts-compiler-adapter
+export function localDeclarationOf(session: ExecutionSession, node: CompilerNode): DeclarationNode | undefined {
+    const symbol = aliasedSymbol(session, session.symbols([node])[0]);
+    return primaryDeclarationOf(session, symbol);
+}
+
+// @topic ts-compiler-adapter
 export function moduleOrigin(
     compiler: ExecutionCompiler,
-    checker: ExecutionChecker,
+    session: ExecutionSession,
     raw: CompilerNode,
 ): { module: string; name: string } | undefined {
     const expr = unwrapExpression(compiler, raw);
@@ -182,15 +202,20 @@ export function moduleOrigin(
     let member: string | undefined;
     if (compiler.isPropertyAccessExpression(expr)) {
         member = expr.name.text;
-        symbol = checker.getSymbolAtLocation(expr.expression);
+        symbol = session.symbols([expr.expression])[0];
     } else {
-        symbol = checker.getSymbolAtLocation(expr);
+        symbol = session.symbols([expr])[0];
     }
-    for (const declaration of symbol?.declarations ?? []) {
+    const declarations = symbol ? (session.symbolDeclarations([symbol])[0] ?? []) : [];
+    for (const declaration of declarations) {
+        if (!declaration) continue;
         if (compiler.isImportSpecifier(declaration)) {
             if (member !== undefined) return undefined;
             const importDecl = declaration.parent.parent.parent;
-            if (compiler.isImportDeclaration(importDecl) && compiler.isStringLiteralLike(importDecl.moduleSpecifier))
+            if (
+                compiler.isImportDeclaration(importDecl) &&
+                compiler.isStringLiteralLikeNode(importDecl.moduleSpecifier)
+            )
                 return {
                     module: importDecl.moduleSpecifier.text,
                     name: declaration.propertyName?.text ?? declaration.name.text,
@@ -202,7 +227,7 @@ export function moduleOrigin(
             if (
                 current &&
                 compiler.isImportDeclaration(current) &&
-                compiler.isStringLiteralLike(current.moduleSpecifier)
+                compiler.isStringLiteralLikeNode(current.moduleSpecifier)
             )
                 return { module: current.moduleSpecifier.text, name: member ?? 'default' };
         }
@@ -210,6 +235,7 @@ export function moduleOrigin(
     return undefined;
 }
 
+// @topic ts-compiler-adapter
 export function isCapturedDeclaration(
     compiler: ExecutionCompiler,
     declaration: DeclarationNode,
@@ -233,48 +259,57 @@ export function isCapturedDeclaration(
     return true;
 }
 
+// @topic points-to-execution
 export function isGlobalSymbol(
     compiler: ExecutionCompiler,
-    checker: ExecutionChecker,
+    session: ExecutionSession,
     raw: CompilerNode,
     name: string,
     relative?: TypeScriptCollection['relative'],
 ): boolean {
     const expr = unwrapExpression(compiler, raw);
     if (!compiler.isIdentifier(expr) || expr.text !== name) return false;
-    const symbol = checker.getSymbolAtLocation(expr);
-    return !(symbol?.declarations ?? []).some((declaration) => isCapturedDeclaration(compiler, declaration, relative));
+    const symbol = session.symbols([expr])[0];
+    if (!symbol) return true;
+    const declarations = session.symbolDeclarations([symbol])[0] ?? [];
+    // An unresolved handle cannot prove an unshadowed browser global.
+    return !declarations.some((declaration) => !declaration || isCapturedDeclaration(compiler, declaration, relative));
 }
 
+// @topic points-to-execution
 export function isNodeWorkerApi(
     compiler: ExecutionCompiler,
-    checker: ExecutionChecker,
+    session: ExecutionSession,
     expr: CompilerNode,
     name: string,
 ): boolean {
-    const origin = moduleOrigin(compiler, checker, expr);
+    const origin = moduleOrigin(compiler, session, expr);
     return !!origin && NODE_WORKER_MODULES.has(origin.module) && origin.name === name;
 }
 
+// @topic points-to-execution
 export function isWorkerApi(
     compiler: ExecutionCompiler,
-    checker: ExecutionChecker,
+    session: ExecutionSession,
     expr: CompilerNode,
     name: string,
     relative?: TypeScriptCollection['relative'],
 ): boolean {
-    return isGlobalSymbol(compiler, checker, expr, name, relative) || isNodeWorkerApi(compiler, checker, expr, name);
+    return isGlobalSymbol(compiler, session, expr, name, relative) || isNodeWorkerApi(compiler, session, expr, name);
 }
 
+// @topic ts-compiler-adapter
 export function resolveSymbolKey(
+    session: ExecutionSession,
     symbol: NativeSymbol,
     file: (node: CompilerNode) => string,
     key: (...parts: (string | number)[]) => string,
 ): string {
-    const decl = symbol.valueDeclaration ?? symbol.declarations?.[0];
-    return decl ? key(file(decl), decl.getStart(), symbol.name) : 'unbound:' + symbol.name;
+    const decl = primaryDeclarationOf(session, symbol);
+    return decl ? key(file(decl), decl.getStart(decl.getSourceFile()), symbol.name) : 'unbound:' + symbol.name;
 }
 
+// @topic points-to-execution
 export function resolvedValues(values: ValueState, set: Set<string>, depth = 0): Set<string> {
     if (depth > 8) return emptyValues();
     return mergeValues(
@@ -287,6 +322,7 @@ export function resolvedValues(values: ValueState, set: Set<string>, depth = 0):
     );
 }
 
+// @topic points-to-execution
 export function createPromiseValue(
     values: ValueState,
     set: Set<string>,
@@ -300,6 +336,7 @@ export function createPromiseValue(
     return values.one(promiseValue);
 }
 
+// @topic points-to-execution
 export function procForDeclaration(
     declaration: CompilerNode | undefined,
     deps: Pick<ExecutionEvaluatorRuntime, 'compiler' | 'procedureAt' | 'procedures' | 'declarationAt' | 'idOf'>,
@@ -327,40 +364,39 @@ export function procForDeclaration(
     return undefined;
 }
 
+// @topic points-to-execution
 export function functionValuesOf(
     expr: CompilerNode,
     deps: Pick<
         ExecutionEvaluatorRuntime,
-        'compiler' | 'checker' | 'values' | 'procedureAt' | 'procedures' | 'declarationAt' | 'idOf'
+        'compiler' | 'session' | 'values' | 'procedureAt' | 'procedures' | 'declarationAt' | 'idOf'
     >,
 ): Set<string> {
-    const direct =
-        procForDeclaration(expr, deps) ??
-        procForDeclaration(localDeclarationOf(deps.compiler, deps.checker, expr), deps);
+    const direct = procForDeclaration(expr, deps) ?? procForDeclaration(localDeclarationOf(deps.session, expr), deps);
     return direct
         ? deps.values.one(deps.values.value('function:' + direct, 'function', { procedure: direct }))
         : emptyValues();
 }
 
+// @topic points-to-execution
 export function targetsOfCall(
     node: CallExpressionNode | NewExpressionNode,
     deps: Pick<
         ExecutionEvaluatorRuntime,
-        'compiler' | 'checker' | 'procedureAt' | 'procedures' | 'declarationAt' | 'idOf'
+        'compiler' | 'session' | 'procedureAt' | 'procedures' | 'declarationAt' | 'idOf' | 'symbolSite'
     >,
 ): string[] {
-    let decl: CompilerNode | undefined;
-    try {
-        decl = deps.checker.getResolvedSignature(node)?.declaration;
-    } catch {
-        // Fall back to the local declaration when signature resolution fails.
-    }
+    const kind: SymbolObservation['kind'] = deps.compiler.isNewExpression(node) ? 'construct' : 'call';
+    const site = deps.symbolSite?.(node, kind);
+    if (site && !site.target && site.reason) return [];
+    const signature = deps.session.resolvedSignatures([node])[0];
+    const decl = signature ? deps.session.signatureDeclarations([signature])[0] : undefined;
     const id =
-        procForDeclaration(decl, deps) ??
-        procForDeclaration(localDeclarationOf(deps.compiler, deps.checker, node.expression), deps);
+        procForDeclaration(decl, deps) ?? procForDeclaration(localDeclarationOf(deps.session, node.expression), deps);
     return id ? [id] : [];
 }
 
+// @topic points-to-execution
 export function recordBindings(
     node: CallExpressionNode | NewExpressionNode,
     targets: readonly string[],
@@ -402,7 +438,7 @@ export function recordBindings(
                 contextId: invocation.context,
                 targetId: symbolId,
                 callerId: invocation.procedure,
-                parameter: param.name.getText(),
+                parameter: param.name.getText(param.name.getSourceFile()),
                 argument: arg
                     ? txt(arg)
                     : param.initializer
@@ -417,20 +453,21 @@ export function recordBindings(
     }
 }
 
+// @topic points-to-execution
 export function evaluateCall(
     node: CallExpressionNode,
     invocation: Invocation,
     deps: CallEvaluatorDeps,
     depth = 0,
 ): Set<string> {
-    const { compiler, checker, values, procedures, key, relative } = deps;
+    const { compiler, session, values, procedures, key, relative } = deps;
     const txt = deps.text ?? defaultText;
     const astKey = deps.astKey ?? ((n: CompilerNode) => defaultAstKey(n, deps.file));
-    const symKey = deps.symKey ?? ((s: NativeSymbol) => resolveSymbolKey(s, deps.file, key));
+    const symKey = deps.symKey ?? ((s: NativeSymbol) => resolveSymbolKey(session, s, deps.file, key));
     const expr = unwrapExpression(compiler, node.expression);
     const args = node.arguments.map((arg) => deps.evaluate(arg, invocation, depth + 1));
     const method = memberName(compiler, expr);
-    const isGlobal = (e: CompilerNode, name: string) => isGlobalSymbol(compiler, checker, e, name, relative);
+    const isGlobal = (e: CompilerNode, name: string) => isGlobalSymbol(compiler, session, e, name, relative);
     const receiver =
         compiler.isPropertyAccessExpression(expr) || compiler.isElementAccessExpression(expr)
             ? deps.evaluate(expr.expression, invocation, depth + 1)
@@ -440,7 +477,7 @@ export function evaluateCall(
 
     if (expr.kind === compiler.SyntaxKind.ImportKeyword) {
         const spec = node.arguments[0];
-        const target = spec && compiler.isStringLiteralLike(spec) ? deps.moduleTarget(spec) : undefined;
+        const target = spec && compiler.isStringLiteralLikeNode(spec) ? deps.moduleTarget(spec) : undefined;
         if (!target) {
             deps.addGap('dynamic-import', 'Import target is dynamic, unresolved, or not captured.', node, invocation);
             return createPromiseValue(values, emptyValues(), invocation, node, key, astKey);
@@ -455,10 +492,11 @@ export function evaluateCall(
             'literal dynamic import · same context',
         );
         const ns = values.value(key('namespace', invocation.context, targetFile), 'object');
-        const mod = checker.getSymbolAtLocation(target);
-        for (const exp of mod ? checker.getExportsOfModule(mod) : []) {
-            const sym = aliasedSymbol(compiler, checker, exp);
-            const decl = sym?.valueDeclaration ?? sym?.declarations?.[0];
+        const mod = session.moduleSymbols([target])[0];
+        const exports = mod ? (session.exportsOfModules([mod])[0] ?? []) : [];
+        for (const exp of exports) {
+            const sym = aliasedSymbol(session, exp);
+            const decl = primaryDeclarationOf(session, sym);
             const pid = procForDeclaration(decl, deps);
             if (pid)
                 values.field(ns, exp.name, values.one(values.value('function:' + pid, 'function', { procedure: pid })));
@@ -579,7 +617,7 @@ export function evaluateCall(
     if (
         (method === 'addEventListener' || isGlobal(expr, 'addEventListener')) &&
         firstArg &&
-        compiler.isStringLiteralLike(firstArg) &&
+        compiler.isStringLiteralLikeNode(firstArg) &&
         firstArg.text === 'connect'
     ) {
         deps.registerConnect(invocation, node, args[1] ?? emptyValues());
@@ -589,7 +627,7 @@ export function evaluateCall(
     if (
         (method === 'addEventListener' || method === 'on' || method === 'once' || isGlobal(expr, 'addEventListener')) &&
         firstArg &&
-        compiler.isStringLiteralLike(firstArg) &&
+        compiler.isStringLiteralLikeNode(firstArg) &&
         firstArg.text === 'message' &&
         ports.size
     ) {
@@ -614,7 +652,7 @@ export function evaluateCall(
     }
 
     const builtin = BUILTIN_TIMERS.find((name) => isGlobal(expr, name));
-    const imported = moduleOrigin(compiler, checker, expr);
+    const imported = moduleOrigin(compiler, session, expr);
     const rule = imported && deps.callbacks?.find((r) => r.module === imported.module && r.export === imported.name);
     const domEvent =
         (isGlobal(expr, 'addEventListener') ||

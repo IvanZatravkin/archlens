@@ -1,5 +1,8 @@
+// @feature local-source-review
+
 import type { SourceNode, Edge } from './model';
 
+// @topic scc-cycle-detection
 /** Tarjan SCC over runtime file-import edges; uses an explicit stack to avoid JS recursion limits. */
 export function cycles(nodes: SourceNode[], edges: Edge[]): string[][] {
     const ids = nodes.filter((n) => n.kind === 'file').map((n) => n.id);

@@ -1,3 +1,5 @@
+// @feature review-picture-generation
+
 import type { ConnectorResult, CoverageInput } from '../connectors/model';
 import type { ReviewViewsData } from '../review/model';
 import type { RuntimeDeltaFacts, RuntimeFacts } from '../runtime/model';
@@ -58,6 +60,7 @@ const roundN = (v: number, digits: number): number => {
 const escapeXml = (s: string): string =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+// @topic png-canvas-raster
 export class Canvas {
     readonly defs: string[] = [];
     readonly body: string[] = [];
@@ -214,6 +217,7 @@ function drawFlag(c: Canvas, flag: Flag, x: number, y: number): number {
     return c.text(FLAG_WORDS[flag], tx, y, 'flag', { halo: true, size: FLAG_SIZE });
 }
 
+// @topic png-canvas-raster
 export function renderLinkChangesButterfly(facts: LinkChangesFacts): PictureRenderResult {
     const size = 13;
     const rh = 17;
@@ -360,6 +364,7 @@ export function renderLinkChangesButterfly(facts: LinkChangesFacts): PictureRend
     return c.finish(Math.max(right, end) + M, y + 6);
 }
 
+// @topic png-canvas-raster
 export function renderQuietChangesBoard(facts: QuietChangesFacts): PictureRenderResult {
     const size = 13;
     const rh = 20;
@@ -449,6 +454,7 @@ export function renderQuietChangesBoard(facts: QuietChangesFacts): PictureRender
     return c.finish(Math.max(right, end) + M, y + 6);
 }
 
+// @topic [png-canvas-raster, rect-geometry]
 export function squarify(
     items: readonly (readonly [string, number])[],
     x: number,
@@ -515,6 +521,7 @@ export function squarify(
     return out;
 }
 
+// @topic png-canvas-raster
 export function renderQuietChangesTreemap(facts: QuietChangesFacts): PictureRenderResult {
     const size = 13;
     const c = new Canvas(size);
@@ -631,6 +638,7 @@ export function renderQuietChangesTreemap(facts: QuietChangesFacts): PictureRend
     return c.finish(Math.max(tx0 + tw + M, end + M), y + 6);
 }
 
+// @topic png-canvas-raster
 export function renderCoverageBoard(facts: CoverageFacts): PictureRenderResult {
     const size = 13;
     const rh = 17;
@@ -720,6 +728,7 @@ export function renderCoverageBoard(facts: CoverageFacts): PictureRenderResult {
     return c.finish(Math.max(right, end) + M, y + 6);
 }
 
+// @topic [png-canvas-raster, cochange-statistics]
 export function renderCoChangeMatrix(facts: CoChangeFacts): PictureRenderResult {
     const size = 13;
     const cell = 16;
@@ -847,6 +856,8 @@ export interface ViewBuildInput {
     runtime?: RuntimeFacts | ConnectorResult<RuntimeFacts>;
     runtimeDelta?: RuntimeDeltaFacts;
     allowRevisionMismatch?: boolean;
+    /** `link-changes`: also list production folders without link changes. */
+    allFolders?: boolean;
 }
 
 function unwrapRuntimeDeltaFacts(input: ViewBuildInput): RuntimeDeltaFacts {
@@ -900,7 +911,7 @@ export const PICTURE_REGISTRY: Record<PictureViewId | 'runtime-routes' | 'runtim
         techniques: {
             butterfly: renderLinkChangesButterfly,
         },
-        buildFacts: (input) => buildLinkChangesFacts(input.report),
+        buildFacts: (input) => buildLinkChangesFacts(input.report, { allFolders: input.allFolders }),
         encodeText: encodeLinkChangesText,
         encodeCards: encodeLinkChangesCards,
     },
@@ -975,6 +986,7 @@ export const PICTURE_REGISTRY: Record<PictureViewId | 'runtime-routes' | 'runtim
     },
 };
 
+// @topic png-canvas-raster
 export function describeViewEntry(entry: ViewRegistryEntry): ViewRegistryDescriptor {
     const techniques = Object.keys(entry.techniques);
     const descriptor: ViewRegistryDescriptor = {
@@ -992,12 +1004,14 @@ export function describeViewEntry(entry: ViewRegistryEntry): ViewRegistryDescrip
     return descriptor;
 }
 
+// @topic png-canvas-raster
 export function registerTechnique<F>(viewId: ViewId, name: string, renderer: TechniqueRenderer<F>): void {
     const entry = PICTURE_REGISTRY[viewId];
     if (!entry) throw new Error(`Unknown view ${viewId}; available: ${Object.keys(PICTURE_REGISTRY).join(', ')}`);
     entry.techniques[name] = renderer;
 }
 
+// @topic png-canvas-raster
 export function renderViewPicture<F>(viewId: ViewId, facts: F, technique?: string): PictureRenderResult {
     const entry = PICTURE_REGISTRY[viewId];
     if (!entry) throw new Error(`Unknown view ${viewId}; available: ${Object.keys(PICTURE_REGISTRY).join(', ')}`);

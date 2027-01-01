@@ -1,0 +1,87 @@
+[
+ [
+  "ruby",
+  "#!/usr/bin/env ruby\nclass Foo < Bar\n  def baz?(a, b: 1)\n    <<~SQL\n      END of it\n    SQL\n    :sym\n  end\nend\n",
+  "<span class=\"hljs-meta\">#!/usr/bin/env ruby</span>\n<span class=\"hljs-keyword\">class</span> <span class=\"hljs-title class_\">Foo</span> &lt; <span class=\"hljs-title class_ inherited__\">Bar</span>\n  <span class=\"hljs-keyword\">def</span> <span class=\"hljs-title function_\">baz?</span>(<span class=\"hljs-params\">a, <span class=\"hljs-symbol\">b:</span> <span class=\"hljs-number\">1</span></span>)\n    <span class=\"hljs-string\">&lt;&lt;~SQL\n      END of it\n    SQL</span>\n    <span class=\"hljs-symbol\">:sym</span>\n  <span class=\"hljs-keyword\">end</span>\n<span class=\"hljs-keyword\">end</span>\n"
+ ],
+ [
+  "ruby",
+  "x = <<-ONE\n  TWO\n  ONE\nputs \"a #{x} b\" # TODO: note this now\n  #!/usr/bin/ruby\n",
+  "x = <span class=\"hljs-string\">&lt;&lt;-ONE\n  TWO\n  ONE</span>\nputs <span class=\"hljs-string\">&quot;a <span class=\"hljs-subst\">#{x}</span> b&quot;</span> <span class=\"hljs-comment\"># <span class=\"hljs-doctag\">TODO:</span> note this now</span>\n  <span class=\"hljs-comment\">#!/usr/bin/ruby</span>\n"
+ ],
+ [
+  "go",
+  "package main\nimport \"fmt\"\nfunc (s *S) Run(n int) error {\n\tfmt.Printf(`%d`, 0x1F) // the end of it\n\treturn nil\n}\n",
+  "<span class=\"hljs-keyword\">package</span> main\n<span class=\"hljs-keyword\">import</span> <span class=\"hljs-string\">&quot;fmt&quot;</span>\n<span class=\"hljs-function\"><span class=\"hljs-keyword\">func</span> <span class=\"hljs-params\">(s *S)</span></span> Run(n <span class=\"hljs-type\">int</span>) <span class=\"hljs-type\">error</span> {\n\tfmt.Printf(<span class=\"hljs-string\">`%d`</span>, <span class=\"hljs-number\">0x1F</span>) <span class=\"hljs-comment\">// the end of it</span>\n\t<span class=\"hljs-keyword\">return</span> <span class=\"hljs-literal\">nil</span>\n}\n"
+ ],
+ [
+  "java",
+  "package a.b;\n@Deprecated\npublic final class A<T> extends B {\n  record P(int x) {}\n  String s = \"\"\"\n    text \"q\"\n    \"\"\";\n  long n = 1_000L;\n}\n",
+  "<span class=\"hljs-keyword\">package</span> a.b;\n<span class=\"hljs-meta\">@Deprecated</span>\n<span class=\"hljs-keyword\">public</span> <span class=\"hljs-keyword\">final</span> <span class=\"hljs-keyword\">class</span> <span class=\"hljs-title class_\">A</span>&lt;T&gt; <span class=\"hljs-keyword\">extends</span> <span class=\"hljs-title class_\">B</span> {\n  <span class=\"hljs-keyword\">record</span> <span class=\"hljs-title class_\">P</span><span class=\"hljs-params\">(<span class=\"hljs-type\">int</span> x)</span> {}\n  <span class=\"hljs-type\">String</span> <span class=\"hljs-variable\">s</span> <span class=\"hljs-operator\">=</span> <span class=\"hljs-string\">&quot;&quot;&quot;\n    text &quot;q&quot;\n    &quot;&quot;&quot;</span>;\n  <span class=\"hljs-type\">long</span> <span class=\"hljs-variable\">n</span> <span class=\"hljs-operator\">=</span> <span class=\"hljs-number\">1_000L</span>;\n}\n"
+ ],
+ [
+  "javascript",
+  "const a = <div x=\"1\">{y < 2}</div>;\nconst b = <T,>(x) => x;\nif (a <b> c) {}\nconst c = <br/>;\n",
+  "<span class=\"hljs-keyword\">const</span> a = <span class=\"language-xml\"><span class=\"hljs-tag\">&lt;<span class=\"hljs-name\">div</span> <span class=\"hljs-attr\">x</span>=<span class=\"hljs-string\">&quot;1&quot;</span>&gt;</span>{y &lt; 2}<span class=\"hljs-tag\">&lt;/<span class=\"hljs-name\">div</span>&gt;</span></span>;\n<span class=\"hljs-keyword\">const</span> b = &lt;T,&gt;<span class=\"hljs-function\">(<span class=\"hljs-params\">x</span>) =&gt;</span> x;\n<span class=\"hljs-keyword\">if</span> (a &lt;b&gt; c) {}\n<span class=\"hljs-keyword\">const</span> c = <span class=\"language-xml\"><span class=\"hljs-tag\">&lt;<span class=\"hljs-name\">br</span>/&gt;</span></span>;\n"
+ ],
+ [
+  "typescript",
+  "function f<T extends keyof X>(a: Array<Array<number>>): void {}\nconst g = <From extends string>() => 1;\n",
+  "<span class=\"hljs-keyword\">function</span> f&lt;T <span class=\"hljs-keyword\">extends</span> keyof X&gt;(<span class=\"hljs-attr\">a</span>: <span class=\"hljs-title class_\">Array</span>&lt;<span class=\"hljs-title class_\">Array</span>&lt;<span class=\"hljs-built_in\">number</span>&gt;&gt;): <span class=\"hljs-built_in\">void</span> {}\n<span class=\"hljs-keyword\">const</span> g = &lt;<span class=\"hljs-title class_\">From</span> <span class=\"hljs-keyword\">extends</span> <span class=\"hljs-built_in\">string</span>&gt;<span class=\"hljs-function\">() =&gt;</span> <span class=\"hljs-number\">1</span>;\n"
+ ],
+ [
+  "javascript",
+  "const s = css`a { color: red }`;\nconst h = html`<p class=\"x\">${a.class}</p>`;\nfoo.if(1); import.meta;\n",
+  "<span class=\"hljs-keyword\">const</span> s = css`<span class=\"language-css\"><span class=\"hljs-selector-tag\">a</span> { <span class=\"hljs-attribute\">color</span>: red }`</span>;\n<span class=\"hljs-keyword\">const</span> h = html`<span class=\"language-xml\"><span class=\"hljs-tag\">&lt;<span class=\"hljs-name\">p</span> <span class=\"hljs-attr\">class</span>=<span class=\"hljs-string\">&quot;x&quot;</span>&gt;</span></span><span class=\"hljs-subst\">${a.<span class=\"hljs-keyword\">class</span>}</span><span class=\"language-xml\"><span class=\"hljs-tag\">&lt;/<span class=\"hljs-name\">p</span>&gt;</span>`</span>;\nfoo.<span class=\"hljs-title function_\">if</span>(<span class=\"hljs-number\">1</span>); <span class=\"hljs-keyword\">import</span>.<span class=\"hljs-property\">meta</span>;\n"
+ ],
+ [
+  "typescript",
+  "#!/usr/bin/env node\n\"use strict\";\nexport interface A { b?: string; c: /re\\/x/g }\n",
+  "<span class=\"hljs-meta\">#!/usr/bin/env node</span>\n<span class=\"hljs-meta\">&quot;use strict&quot;</span>;\n<span class=\"hljs-keyword\">export</span> <span class=\"hljs-keyword\">interface</span> A { b?: <span class=\"hljs-built_in\">string</span>; <span class=\"hljs-attr\">c</span>: <span class=\"hljs-regexp\">/re\\/x/g</span> }\n"
+ ],
+ [
+  "xml",
+  "<!DOCTYPE html>\n<html><style>a { color: #fff }</style>\n<script type=\"module\">const x = `${1}`;</script>\n<script>  </script><?php x ?></html>\n",
+  "<span class=\"hljs-meta\">&lt;!DOCTYPE <span class=\"hljs-keyword\">html</span>&gt;</span>\n<span class=\"hljs-tag\">&lt;<span class=\"hljs-name\">html</span>&gt;</span><span class=\"hljs-tag\">&lt;<span class=\"hljs-name\">style</span>&gt;</span><span class=\"language-css\"><span class=\"hljs-selector-tag\">a</span> { <span class=\"hljs-attribute\">color</span>: <span class=\"hljs-number\">#fff</span> }</span><span class=\"hljs-tag\">&lt;/<span class=\"hljs-name\">style</span>&gt;</span>\n<span class=\"hljs-tag\">&lt;<span class=\"hljs-name\">script</span> <span class=\"hljs-attr\">type</span>=<span class=\"hljs-string\">&quot;module&quot;</span>&gt;</span><span class=\"language-javascript\"><span class=\"hljs-keyword\">const</span> x = <span class=\"hljs-string\">`<span class=\"hljs-subst\">${<span class=\"hljs-number\">1</span>}</span>`</span>;</span><span class=\"hljs-tag\">&lt;/<span class=\"hljs-name\">script</span>&gt;</span>\n<span class=\"hljs-tag\">&lt;<span class=\"hljs-name\">script</span>&gt;</span>  <span class=\"hljs-tag\">&lt;/<span class=\"hljs-name\">script</span>&gt;</span><span class=\"hljs-meta\">&lt;?php x ?&gt;</span><span class=\"hljs-tag\">&lt;/<span class=\"hljs-name\">html</span>&gt;</span>\n"
+ ],
+ [
+  "markdown",
+  "# Title\n\n*a* **b** <span a=\"1\">x</span> <div>\n```\ncode\n```\n- [l](http://x \"t\")\n",
+  "<span class=\"hljs-section\"># Title</span>\n\n<span class=\"hljs-emphasis\">*a*</span> <span class=\"hljs-strong\">**b**</span> <span class=\"language-xml\"><span class=\"hljs-tag\">&lt;<span class=\"hljs-name\">span</span> <span class=\"hljs-attr\">a</span>=<span class=\"hljs-string\">&quot;1&quot;</span>&gt;</span></span>x<span class=\"language-xml\"><span class=\"hljs-tag\">&lt;/<span class=\"hljs-name\">span</span>&gt;</span></span> <span class=\"language-xml\"><span class=\"hljs-tag\">&lt;<span class=\"hljs-name\">div</span>&gt;</span></span>\n<span class=\"hljs-code\">```\ncode\n```</span>\n<span class=\"hljs-bullet\">-</span> [<span class=\"hljs-string\">l</span>](<span class=\"hljs-link\">http://x &quot;t&quot;</span>)\n"
+ ],
+ [
+  "css",
+  "@media (min-width: 1px) { A.b:hover::after { COLOR: #ABC !important; width: calc(1px + var(--x)) } }\n",
+  "<span class=\"hljs-keyword\">@media</span> (<span class=\"hljs-attribute\">min-width</span>: <span class=\"hljs-number\">1px</span>) { <span class=\"hljs-selector-tag\">A</span><span class=\"hljs-selector-class\">.b</span><span class=\"hljs-selector-pseudo\">:hover</span><span class=\"hljs-selector-pseudo\">::after</span> { <span class=\"hljs-attribute\">COLOR</span>: <span class=\"hljs-number\">#ABC</span> <span class=\"hljs-meta\">!important</span>; <span class=\"hljs-attribute\">width</span>: <span class=\"hljs-built_in\">calc</span>(<span class=\"hljs-number\">1px</span> + <span class=\"hljs-built_in\">var</span>(--x)) } }\n"
+ ],
+ [
+  "yaml",
+  "a: !!str &x |\n  block\nb: <%= ruby_code %>\nc: [1, \"two\", null, TRUE]\n",
+  "<span class=\"hljs-attr\">a:</span> <span class=\"hljs-type\">!!str</span> <span class=\"hljs-string\">&amp;x</span> <span class=\"hljs-string\">|\n  block\n</span><span class=\"hljs-attr\">b:</span> &lt;%=<span class=\"language-ruby\"> ruby_code </span>%&gt;\n<span class=\"hljs-attr\">c:</span> [<span class=\"hljs-number\">1</span>, <span class=\"hljs-string\">&quot;two&quot;</span>, <span class=\"hljs-literal\">null</span>, <span class=\"hljs-literal\">TRUE</span>]\n"
+ ],
+ [
+  "json",
+  "{\"a\": [1.5e3, true, null], \"b\\\"c\": \"'\"} // comment\n",
+  "<span class=\"hljs-punctuation\">{</span><span class=\"hljs-attr\">&quot;a&quot;</span><span class=\"hljs-punctuation\">:</span> <span class=\"hljs-punctuation\">[</span><span class=\"hljs-number\">1.5e3</span><span class=\"hljs-punctuation\">,</span> <span class=\"hljs-literal\"><span class=\"hljs-keyword\">true</span></span><span class=\"hljs-punctuation\">,</span> <span class=\"hljs-literal\"><span class=\"hljs-keyword\">null</span></span><span class=\"hljs-punctuation\">]</span><span class=\"hljs-punctuation\">,</span> <span class=\"hljs-attr\">&quot;b\\&quot;c&quot;</span><span class=\"hljs-punctuation\">:</span> <span class=\"hljs-string\">&quot;&#x27;&quot;</span><span class=\"hljs-punctuation\">}</span> <span class=\"hljs-comment\">// comment</span>\n"
+ ],
+ [
+  "python",
+  "@dec\ndef ƒ(a: int = 0x1F) -> None:\n    return f\"{a!r:>{10}}\" rb'x' if 1 else 2\n>>> print(1)\n",
+  "<span class=\"hljs-meta\">@dec</span>\n<span class=\"hljs-keyword\">def</span> <span class=\"hljs-title function_\">ƒ</span>(<span class=\"hljs-params\">a: <span class=\"hljs-built_in\">int</span> = <span class=\"hljs-number\">0x1F</span></span>) -&gt; <span class=\"hljs-literal\">None</span>:\n    <span class=\"hljs-keyword\">return</span> <span class=\"hljs-string\">f&quot;<span class=\"hljs-subst\">{a!r:&gt;{<span class=\"hljs-number\">10</span>}</span>}&quot;</span> <span class=\"hljs-string\">rb&#x27;x&#x27;</span> <span class=\"hljs-keyword\">if</span> <span class=\"hljs-number\">1</span> <span class=\"hljs-keyword\">else</span> <span class=\"hljs-number\">2</span>\n<span class=\"hljs-meta\">&gt;&gt;&gt; </span><span class=\"hljs-built_in\">print</span>(<span class=\"hljs-number\">1</span>)\n"
+ ],
+ [
+  "rust",
+  "fn main<'a>() { let s = r##\"a \"# b\"##; let c = b'\\n'; println!(\"{}\", 1_000u64); }\n#[derive(Debug)] struct S;\n",
+  "<span class=\"hljs-keyword\">fn</span> <span class=\"hljs-title function_\">main</span>&lt;<span class=\"hljs-symbol\">&#x27;a</span>&gt;() { <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">s</span> = <span class=\"hljs-string\">r##&quot;a &quot;# b&quot;##</span>; <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">c</span> = <span class=\"hljs-string\">b&#x27;\\n&#x27;</span>; <span class=\"hljs-built_in\">println!</span>(<span class=\"hljs-string\">&quot;{}&quot;</span>, <span class=\"hljs-number\">1_000u64</span>); }\n<span class=\"hljs-meta\">#[derive(Debug)]</span> <span class=\"hljs-keyword\">struct</span> <span class=\"hljs-title class_\">S</span>;\n"
+ ],
+ [
+  "javascript",
+  "// one\r\nlet a = 1; // two let b = 2;\n",
+  "<span class=\"hljs-comment\">// one</span>\r\n<span class=\"hljs-keyword\">let</span> a = <span class=\"hljs-number\">1</span>; <span class=\"hljs-comment\">// two</span> <span class=\"hljs-keyword\">let</span> b = <span class=\"hljs-number\">2</span>;\n"
+ ],
+ [
+  "typescript",
+  "",
+  ""
+ ]
+]

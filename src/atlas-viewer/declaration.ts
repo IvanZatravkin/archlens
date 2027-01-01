@@ -1,9 +1,12 @@
+// @feature standalone-code-atlas
+
 import { changedDeclarations } from '../atlas/changes';
 import { declarationSource, diffLines } from '../atlas/source-diff';
 import type { DiffLine } from '../atlas/source-diff';
 import { AtlasState } from './state';
 import { badge, button, element, heading, declarationView } from './dom';
 
+// @topic [viewer-dom-inspection, line-diffing]
 /** Direct code review does not require selecting an edge in the map. */
 export function renderDeclarationChange(
     host: HTMLElement,

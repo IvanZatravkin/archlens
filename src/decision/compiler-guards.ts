@@ -1,24 +1,29 @@
-import type { TypeScriptCollection } from 'arch-engine/querying';
+// @feature decision-and-execution-analysis
+
+import type { NativeCompilerNode, QuerySession } from '../core/engine-contract';
 import type { Location } from '../core/model';
 import type { Expression, Gate, GuardRef } from './model';
 
 export type GuardArm = 'true' | 'false';
-export type GuardCompiler = NonNullable<TypeScriptCollection['compiler']>;
-export type GuardNode = Parameters<TypeScriptCollection['positionOf']>[0];
+export type GuardCompiler = QuerySession['ast'];
+export type GuardNode = NativeCompilerNode;
 
 export const MAX_DECISION_GATES = 120;
 export const GATE_LIMIT_MESSAGE = 'Gate limit reached (120); source contains additional control structures.';
 
+// @topic decision-gate-extraction
 /** A branch reference records the gate and arm without inferring truth from syntax. */
 export function branchGuard(gate: Pick<Gate, 'id'>, arm: GuardArm): GuardRef {
     return { id: gate.id, arm, origin: 'branch' };
 }
 
+// @topic decision-gate-extraction
 /** Continuation provenance distinguishes post-exit control flow from branch membership. */
 export function continuationGuard(gate: Pick<Gate, 'id'>, arm: GuardArm): GuardRef {
     return { id: gate.id, arm, origin: 'continuation' };
 }
 
+// @topic decision-gate-extraction
 /** Add a continuation constraint only when exactly one arm exits the enclosing block. */
 export function continuationAfterIf(
     gates: readonly Gate[],
@@ -33,22 +38,26 @@ export function continuationAfterIf(
     return [...parents, continuationGuard(gate, continuingArm)];
 }
 
+// @topic decision-gate-extraction
 /** Preserve nested branch ancestry while adding the selected arm. */
 export function branchPath(parents: readonly GuardRef[], gate: Pick<Gate, 'id'>, arm: GuardArm): GuardRef[] {
     return [...parents, branchGuard(gate, arm)];
 }
 
+// @topic decision-gate-extraction
 /** A statement following two exiting arms has no normal continuation to inspect. */
 export function bothArmsExit(thenExits: boolean, elseExits: boolean): boolean {
     return thenExits && elseExits;
 }
 
+// @topic decision-gate-extraction
 /** Retain only guard references pointing to gates kept within the per-function cap. */
 export function retainedGuards(gates: readonly Pick<Gate, 'id'>[], guards: readonly GuardRef[]): GuardRef[] {
     const known = new Set(gates.map((gate) => gate.id));
     return guards.filter((guard) => known.has(guard.id));
 }
 
+// @topic decision-gate-extraction
 /** Determine whether a statement unconditionally exits its enclosing block. */
 export function statementExits(compiler: GuardCompiler, statement: GuardNode): boolean {
     if (compiler.isReturnStatement(statement) || compiler.isThrowStatement(statement)) return true;
@@ -61,6 +70,7 @@ export function statementExits(compiler: GuardCompiler, statement: GuardNode): b
     );
 }
 
+// @topic decision-gate-extraction
 /** Allocate and record a decision gate with copied branch ancestry and region tags. */
 export function compilerGate(
     gates: Gate[],

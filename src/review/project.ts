@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import type { ReviewViewsData } from './model';
 import type { NodeDelta, EdgeDelta, Status } from '../core/model';
 import { modules, boundaries, moduleOf, changedDeclarations, reviewable } from './queries';

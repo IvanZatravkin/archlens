@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +17,7 @@ export const READONLY_GIT_FLAGS = [
     'maintenance.auto=false',
 ] as const;
 
+// @topic git-revision-capture
 export function readonlyGitEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
     return {
         ...baseEnv,
@@ -27,6 +30,7 @@ export function readonlyGitEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS
     };
 }
 
+// @topic git-revision-capture
 export function git(repo: string, args: string[], input?: string): Buffer {
     return execFileSync('git', [...READONLY_GIT_FLAGS, '-C', repo, ...args], {
         input,
@@ -36,6 +40,7 @@ export function git(repo: string, args: string[], input?: string): Buffer {
         env: readonlyGitEnv(),
     });
 }
+// @topic git-revision-capture
 export function resolveRevision(repo: string, ref: string): string {
     // oxlint-disable-next-line no-control-regex -- C0 control bytes are deliberately rejected in Git revisions.
     if (!ref || ref.startsWith('-') || /[\x00-\x1f]/.test(ref)) throw new Error('Invalid Git revision');
@@ -45,11 +50,13 @@ export function resolveRevision(repo: string, ref: string): string {
     if (!/^[0-9a-f]{40,64}$/.test(sha)) throw new Error('Git returned invalid commit id');
     return sha;
 }
+// @topic git-revision-capture
 export function mergeBase(repo: string, base: string, head: string): string {
     return git(repo, ['merge-base', resolveRevision(repo, base), resolveRevision(repo, head)])
         .toString()
         .trim();
 }
+// @topic git-revision-capture
 export function isAncestor(repo: string, ancestorRef: string, descendantRef: string): boolean | undefined {
     try {
         const anc = resolveRevision(repo, ancestorRef);
@@ -63,6 +70,7 @@ export function isAncestor(repo: string, ancestorRef: string, descendantRef: str
         return undefined;
     }
 }
+// @topic git-revision-capture
 export function renamedPaths(repo: string, base: string, head: string): Record<string, string> {
     const records = git(repo, [
         'diff',
@@ -88,6 +96,7 @@ export function renamedPaths(repo: string, base: string, head: string): Record<s
     }
     return renames;
 }
+// @topic git-revision-capture
 export function readGit(repo: string, ref: string, config: Config = {}): Snapshot {
     const revision = resolveRevision(repo, ref);
     const entries = git(repo, ['ls-tree', '-r', '-z', '-l', revision])
@@ -142,6 +151,7 @@ export function readGit(repo: string, ref: string, config: Config = {}): Snapsho
         scopeNote: `Tracked JS/TS plus compiler configuration at ${revision}; symlinks and submodules not followed.`,
     };
 }
+// @topic git-revision-capture
 export function readDirectory(root: string, label: string, config: Config = {}): Snapshot {
     root = path.resolve(root);
     const files: Record<string, string> = Object.create(null),

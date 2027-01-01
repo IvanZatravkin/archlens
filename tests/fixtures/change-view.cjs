@@ -45,8 +45,8 @@ export const ref = newTask;`,
     return buildViews(snapshotFromText(before, 'Before'), head);
 }
 
-function syntheticFlowsFixture(options = {}) {
-    const before = {
+function syntheticFlowBeforeFiles() {
+    return {
         'src/app/entry.ts': `import { runTask } from './runner';
 export function start(flag: boolean) {
     return runTask(1, { mode: flag ? 'fast' : 'safe' });
@@ -65,7 +65,10 @@ export function runTask(step: number, opts: { mode: string }) {
         'tests/entry.test.ts': 'export const ok = true;\n',
         'package.json': '{\n  "name": "flows-fixture",\n  "version": "1.0.0"\n}\n',
     };
-    const after = {
+}
+
+function syntheticFlowAfterFiles(before) {
+    return {
         ...before,
         'src/app/entry.ts': `import { runTask } from './runner';
 export function start(flag: boolean, ...extra: number[]) {
@@ -94,6 +97,11 @@ self.addEventListener('message', (event: MessageEvent<{ step: number }>) => {
         'tests/entry.test.ts': 'export const ok = true;\nexport const extra = 2;\n',
         'package.json': '{\n  "name": "flows-fixture",\n  "version": "2.0.0"\n}\n',
     };
+}
+
+function syntheticFlowsFixture(options = {}) {
+    const before = syntheticFlowBeforeFiles();
+    const after = syntheticFlowAfterFiles(before);
     const baseSnap = { ...snapshotFromText(before, 'Before'), revision: 'base-1111aaaa' };
     const headSnap = { ...snapshotFromText(after, 'After'), revision: 'head-2222bbbb' };
     const config = options.withExecutionEntries

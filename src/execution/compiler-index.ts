@@ -1,20 +1,28 @@
+// @feature decision-and-execution-analysis
+
 import path from 'node:path';
-import type { CompilerNode, DeclRef, QueryContext, Source, TypeScriptCollection } from 'arch-engine/querying';
+import type {
+    CompilerSymbol,
+    DeclRef,
+    NativeCompilerNode as CompilerNode,
+    NativeSource as Source,
+    NativeTypeScriptCollection as TypeScriptCollection,
+    QuerySession,
+    SymbolObservation,
+} from '../core/engine-contract';
 import type { Location } from '../core/model';
 import type { ExecutionProcedure } from './model';
 import type { ProcedureRuntime } from './propagation';
 
-export type ExecutionCompiler = TypeScriptCollection['compiler'];
-export type ExecutionProject = NonNullable<QueryContext['project']>;
-export type ExecutionChecker = ReturnType<ExecutionProject['getTypeChecker']>['compilerObject'];
-export type ExecutionSymbol = NonNullable<ReturnType<ExecutionChecker['getSymbolAtLocation']>>;
-export type ExecutionCallLike = Parameters<ExecutionChecker['getResolvedSignature']>[0];
+export type ExecutionCompiler = QuerySession['ast'];
+export type ExecutionSession = QuerySession;
+export type ExecutionSymbol = CompilerSymbol;
 export type ExecutionIdOf = (ref: DeclRef) => string;
 
 type PredicateTarget<P> = P extends ((node: any) => node is infer T) ? T : never;
 
 export type ExecutionExpression = PredicateTarget<ExecutionCompiler['isExpression']>;
-export type ExecutionClassLike = PredicateTarget<ExecutionCompiler['isClassLike']>;
+export type ExecutionClassLike = PredicateTarget<ExecutionCompiler['isClassLikeDeclaration']>;
 export type ExecutionBindingName = PredicateTarget<ExecutionCompiler['isBindingName']>;
 export type ExecutionCallExpression = PredicateTarget<ExecutionCompiler['isCallExpression']>;
 export type ExecutionNewExpression = PredicateTarget<ExecutionCompiler['isNewExpression']>;
@@ -26,8 +34,9 @@ export type ExecutionFunctionLike =
     | PredicateTarget<ExecutionCompiler['isFunctionExpression']>
     | PredicateTarget<ExecutionCompiler['isGetAccessorDeclaration']>
     | PredicateTarget<ExecutionCompiler['isSetAccessorDeclaration']>;
-export type ExecutionDeclaration = NonNullable<ExecutionSymbol['valueDeclaration']>;
+export type ExecutionDeclaration = CompilerNode;
 
+// @topic points-to-execution
 export interface IndexedProcedure extends ProcedureRuntime {
     readonly fact: ExecutionProcedure;
     readonly node: CompilerNode;
@@ -36,14 +45,16 @@ export interface IndexedProcedure extends ProcedureRuntime {
     readonly classNode?: ExecutionClassLike;
 }
 
+// @topic points-to-execution
 export interface ModuleImportTarget {
     readonly target: string;
     readonly location: Location;
 }
 
+// @topic points-to-execution
 export interface CompilerIndex {
     readonly compiler: ExecutionCompiler;
-    readonly checker: ExecutionChecker;
+    readonly session: ExecutionSession;
     readonly collection: TypeScriptCollection;
     readonly idOf: ExecutionIdOf;
     readonly sources: readonly Source[];
@@ -62,6 +73,7 @@ export interface CompilerIndex {
     symbol(node: CompilerNode): ExecutionSymbol | undefined;
     aliased(symbol: ExecutionSymbol | undefined): ExecutionSymbol | undefined;
     symbolKey(symbol: ExecutionSymbol): string;
+    symbolSite(node: CompilerNode, kind: SymbolObservation['kind']): SymbolObservation | undefined;
     envKey(node: CompilerNode, context: string): string;
     localDeclaration(node: CompilerNode): ExecutionDeclaration | undefined;
     procForDeclaration(node: CompilerNode | undefined): string | undefined;
@@ -85,25 +97,46 @@ export interface CompilerIndex {
 
 export const defaultIdOf: ExecutionIdOf = (ref) => `${ref.file}#${ref.kind}:${ref.qualifiedName}`;
 
+// @topic points-to-execution
 export function executionKey(...parts: (string | number)[]): string {
     return parts.join('|');
 }
 
+// @topic [points-to-execution, ts-compiler-adapter]
 export function createCompilerIndex(
     collection: TypeScriptCollection,
-    checker: ExecutionChecker,
+    session: ExecutionSession,
     idOf: ExecutionIdOf = defaultIdOf,
+    compiler: ExecutionCompiler = session.ast,
 ): CompilerIndex {
-    const compiler = collection.compiler;
     const sources: Source[] = [];
     const sourceMap = new Map<string, Source>();
     const procedures = new Map<string, ProcedureRuntime>();
     const procedureEntries = new Map<string, IndexedProcedure>();
+    const callbackPrefix = '::callback';
+    const callbackCounts = new Map<string, number>();
+    const setProcedureEntry = (entry: IndexedProcedure): void => {
+        const { id } = entry.fact;
+        if (!procedureEntries.has(id)) {
+            for (
+                let marker = id.indexOf(callbackPrefix);
+                marker >= 0;
+                marker = id.indexOf(callbackPrefix, marker + callbackPrefix.length)
+            ) {
+                const parentId = id.slice(0, marker);
+                callbackCounts.set(parentId, (callbackCounts.get(parentId) ?? 0) + 1);
+            }
+        }
+        procedureEntries.set(id, entry);
+    };
     const procedureAt = new Map<CompilerNode, string>();
     const classInit = new Map<ExecutionClassLike, string>();
     const moduleImports = new Map<string, ModuleImportTarget[]>();
     const symbolKeys = new Map<ExecutionSymbol, string>();
     const nodeKeys = new Map<CompilerNode, string>();
+    const symbolSites = new Map<string, SymbolObservation>();
+    const siteKey = (filePath: string, start: number, end: number, kind: SymbolObservation['kind']): string =>
+        `${filePath}\0${start}\0${end}\0${kind}`;
 
     const file = (node: CompilerNode): string => {
         const source = node.getSourceFile();
@@ -115,7 +148,7 @@ export function createCompilerIndex(
     const text = (node: CompilerNode): string => node.getText(node.getSourceFile()).replace(/\s+/g, ' ').slice(0, 1200);
 
     const propertyNameText = (name: CompilerNode): string => {
-        if (compiler.isIdentifier(name) || compiler.isStringLiteralLike(name) || compiler.isNumericLiteral(name)) {
+        if (compiler.isIdentifier(name) || compiler.isStringLiteralLikeNode(name) || compiler.isNumericLiteral(name)) {
             return name.text;
         }
         return name.getText(name.getSourceFile());
@@ -135,7 +168,7 @@ export function createCompilerIndex(
         while (
             compiler.isParenthesizedExpression(current) ||
             compiler.isAsExpression(current) ||
-            compiler.isTypeAssertionExpression(current) ||
+            compiler.isTypeAssertion(current) ||
             compiler.isNonNullExpression(current) ||
             compiler.isSatisfiesExpression(current)
         ) {
@@ -144,29 +177,33 @@ export function createCompilerIndex(
         return current;
     };
 
-    const symbol = (node: CompilerNode): ExecutionSymbol | undefined => checker.getSymbolAtLocation(node);
+    const symbol = (node: CompilerNode): ExecutionSymbol | undefined => session.symbols([node])[0];
 
-    const declarationsOf = (sym: ExecutionSymbol | undefined): readonly ExecutionDeclaration[] =>
-        sym?.declarations ?? [];
+    const declarationSlotsOf = (sym: ExecutionSymbol | undefined): readonly (ExecutionDeclaration | undefined)[] =>
+        sym ? (session.symbolDeclarations([sym])[0] ?? []) : [];
 
-    const aliased = (sym: ExecutionSymbol | undefined): ExecutionSymbol | undefined => {
-        if (sym && sym.flags & compiler.SymbolFlags.Alias) {
-            try {
-                return checker.getAliasedSymbol(sym);
-            } catch {
-                return undefined;
-            }
-        }
-        return sym;
+    const primaryDeclarationOf = (sym: ExecutionSymbol | undefined): ExecutionDeclaration | undefined => {
+        if (!sym) return undefined;
+        const valueDeclaration = session.valueDeclarations([sym])[0];
+        if (valueDeclaration) return valueDeclaration;
+        return declarationSlotsOf(sym).find((decl): decl is ExecutionDeclaration => decl !== undefined);
     };
+
+    const aliased = (sym: ExecutionSymbol | undefined): ExecutionSymbol | undefined =>
+        sym ? session.aliases([sym])[0] : undefined;
 
     const symbolKey = (sym: ExecutionSymbol): string => {
         let cached = symbolKeys.get(sym);
         if (cached) return cached;
-        const decl = sym.valueDeclaration ?? declarationsOf(sym)[0];
+        const decl = primaryDeclarationOf(sym);
         cached = decl ? executionKey(file(decl), decl.getStart(decl.getSourceFile()), sym.name) : `unbound:${sym.name}`;
         symbolKeys.set(sym, cached);
         return cached;
+    };
+
+    const symbolSite = (node: CompilerNode, kind: SymbolObservation['kind']): SymbolObservation | undefined => {
+        const span = collection.positionOf(node);
+        return symbolSites.get(siteKey(span.file, span.start, span.end, kind));
     };
 
     const envKey = (node: CompilerNode, context: string): string => {
@@ -174,10 +211,8 @@ export function createCompilerIndex(
         return sym ? executionKey(context, symbolKey(sym)) : executionKey(context, 'syntax', astKey(node));
     };
 
-    const localDeclaration = (node: CompilerNode): ExecutionDeclaration | undefined => {
-        const sym = aliased(symbol(node));
-        return sym?.valueDeclaration ?? declarationsOf(sym)[0];
-    };
+    const localDeclaration = (node: CompilerNode): ExecutionDeclaration | undefined =>
+        primaryDeclarationOf(aliased(symbol(node)));
 
     const procForDeclaration = (node: CompilerNode | undefined): string | undefined => {
         if (!node) return undefined;
@@ -203,11 +238,12 @@ export function createCompilerIndex(
         } else {
             sym = symbol(expression);
         }
-        for (const decl of declarationsOf(sym)) {
+        for (const decl of declarationSlotsOf(sym)) {
+            if (!decl) continue;
             if (compiler.isImportSpecifier(decl)) {
                 if (member !== undefined) return undefined;
                 const imp = decl.parent.parent.parent;
-                if (compiler.isImportDeclaration(imp) && compiler.isStringLiteralLike(imp.moduleSpecifier)) {
+                if (compiler.isImportDeclaration(imp) && compiler.isStringLiteralLikeNode(imp.moduleSpecifier)) {
                     return { module: imp.moduleSpecifier.text, name: decl.propertyName?.text ?? decl.name.text };
                 }
             }
@@ -217,7 +253,7 @@ export function createCompilerIndex(
                 if (
                     current &&
                     compiler.isImportDeclaration(current) &&
-                    compiler.isStringLiteralLike(current.moduleSpecifier)
+                    compiler.isStringLiteralLikeNode(current.moduleSpecifier)
                 ) {
                     return { module: current.moduleSpecifier.text, name: member ?? 'default' };
                 }
@@ -229,7 +265,11 @@ export function createCompilerIndex(
     const isGlobal = (raw: ExecutionExpression, name: string): boolean => {
         const expression = unwrap(raw);
         if (!compiler.isIdentifier(expression) || expression.text !== name) return false;
-        return !declarationsOf(symbol(expression)).some((decl) => {
+        const sym = symbol(expression);
+        if (!sym) return true;
+        // An unresolved handle cannot prove an unshadowed browser global.
+        return !declarationSlotsOf(sym).some((decl) => {
+            if (!decl) return true;
             if (collection.relative(decl.getSourceFile().fileName) === undefined) return false;
             if (
                 compiler.isVariableDeclaration(decl) &&
@@ -253,20 +293,9 @@ export function createCompilerIndex(
         isGlobal(expression, name) || nodeApi(expression, name);
 
     const moduleTarget = (specifier: ExecutionExpression): Source | undefined => {
-        const decl = declarationsOf(aliased(symbol(specifier))).find(compiler.isSourceFile);
-        if (decl && sourceMap.has(file(decl))) return decl;
-        if (compiler.isStringLiteralLike(specifier)) {
-            const fromFile = file(specifier);
-            const site = collection.tree.typescriptEvidence?.moduleSites.find(
-                (entry) =>
-                    entry.span.file === fromFile &&
-                    entry.specifier === specifier.text &&
-                    entry.target.state === 'internal' &&
-                    entry.target.file,
-            );
-            if (site?.target.file) return sourceMap.get(site.target.file);
-        }
-        return undefined;
+        if (!compiler.isStringLiteralLikeNode(specifier)) return undefined;
+        const target = session.resolutionOf(specifier);
+        return target.state === 'internal' && target.file ? sourceMap.get(target.file) : undefined;
     };
 
     const knownPath = (specifier: string, from: string): string | undefined => {
@@ -314,7 +343,7 @@ export function createCompilerIndex(
             if (
                 specifier &&
                 base &&
-                compiler.isStringLiteralLike(specifier) &&
+                compiler.isStringLiteralLikeNode(specifier) &&
                 compiler.isPropertyAccessExpression(base) &&
                 compiler.isMetaProperty(base.expression) &&
                 base.expression.keywordToken === compiler.SyntaxKind.ImportKeyword &&
@@ -323,7 +352,7 @@ export function createCompilerIndex(
                 return knownPath(specifier.text, from);
             }
         }
-        if (compiler.isStringLiteralLike(expression) && !isNode && mode && htmlOrigins) {
+        if (compiler.isStringLiteralLikeNode(expression) && !isNode && mode && htmlOrigins) {
             const root = htmlOrigins.get(mode);
             if (root) return knownPath(expression.text, root);
         }
@@ -355,9 +384,7 @@ export function createCompilerIndex(
             let owner: CompilerNode | undefined = node.parent;
             while (owner && !procedureAt.has(owner)) owner = owner.parent;
             const parentId = owner ? procedureAt.get(owner)! : `${file(node)}#file`;
-            const preceding = [...procedureEntries.values()].filter((entry) =>
-                entry.fact.id.startsWith(parentId + '::callback'),
-            ).length;
+            const preceding = callbackCounts.get(parentId) ?? 0;
             if (isInit && classNode) {
                 const classRef = collection.declarationAt(classNode);
                 id = `${classRef ? idOf(classRef) : file(node)}::initializer`;
@@ -375,7 +402,7 @@ export function createCompilerIndex(
             location: location(node),
         };
         const entry: IndexedProcedure = { fact, node, body, fn, classNode };
-        procedureEntries.set(id, entry);
+        setProcedureEntry(entry);
         procedures.set(id, { fact, fn });
         procedureAt.set(node, id);
         return id;
@@ -386,15 +413,20 @@ export function createCompilerIndex(
         sourceMap.clear();
         procedures.clear();
         procedureEntries.clear();
+        callbackCounts.clear();
         procedureAt.clear();
         classInit.clear();
         moduleImports.clear();
         symbolKeys.clear();
         nodeKeys.clear();
+        symbolSites.clear();
     };
 
     const register = (): void => {
         reset();
+        for (const entry of collection.tree.typescriptEvidence?.symbolSites ?? []) {
+            symbolSites.set(siteKey(entry.span.file, entry.span.start, entry.span.end, entry.kind), entry);
+        }
         const modulePaths = [...new Set(collection.tree.modules.map((module) => module.filePath))].sort((a, b) =>
             a.localeCompare(b),
         );
@@ -407,7 +439,7 @@ export function createCompilerIndex(
         for (const source of sources) {
             registerProcedure(source, source);
             const walk = (node: CompilerNode): void => {
-                if (compiler.isClassLike(node)) {
+                if (compiler.isClassLikeDeclaration(node)) {
                     const classRef = collection.declarationAt(node);
                     const classId = classRef
                         ? idOf(classRef)
@@ -421,7 +453,7 @@ export function createCompilerIndex(
                         location: location(node),
                     };
                     const entry: IndexedProcedure = { fact, node, body: node, classNode: node };
-                    procedureEntries.set(id, entry);
+                    setProcedureEntry(entry);
                     procedures.set(id, { fact });
                     classInit.set(node, id);
                 }
@@ -460,6 +492,14 @@ export function createCompilerIndex(
                     if (target) imports.push({ target: `${file(target)}#file`, location: location(statement) });
                 }
                 if (compiler.isExportDeclaration(statement) && !statement.isTypeOnly && statement.moduleSpecifier) {
+                    if (
+                        statement.exportClause &&
+                        compiler.isNamedExports(statement.exportClause) &&
+                        statement.exportClause.elements.length > 0 &&
+                        statement.exportClause.elements.every((element) => element.isTypeOnly)
+                    ) {
+                        continue;
+                    }
                     const target = moduleTarget(statement.moduleSpecifier);
                     if (target) imports.push({ target: `${file(target)}#file`, location: location(statement) });
                 }
@@ -472,7 +512,7 @@ export function createCompilerIndex(
 
     return {
         compiler,
-        checker,
+        session,
         collection,
         idOf,
         sources,
@@ -491,6 +531,7 @@ export function createCompilerIndex(
         symbol,
         aliased,
         symbolKey,
+        symbolSite,
         envKey,
         localDeclaration,
         procForDeclaration,

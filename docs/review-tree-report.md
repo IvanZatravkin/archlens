@@ -266,7 +266,7 @@ composition restores that type.
   is absent; with `.json.gz` retired those cases need a regenerated capture.
 - **Docs and help:** `README.md` ("Analyze a local interval"), `docs/architecture.md:5` ("one versioned JSON
   report") and its pipeline line "standalone HTML + complete JSON", `docs/{summaries,views,linked-diagrams,
-  v08-guide,HANDOFF}.md`, `tools/capture-kit/README.md:51`, `skills/archlens-report/SKILL.md:21`, and the help
+  view-semantics,HANDOFF}.md`, `tools/capture-kit/README.md:51`, `skills/archlens-report/SKILL.md:21`, and the help
   text in `src/cli/{review,serve,pictures,summaries,diagram,report}.ts`, and the agent-text line "execution in
   review.json lists them all" (`src/report/facts.ts:272`). Versioned historical records stay as
   they are.
@@ -290,7 +290,7 @@ Estimates of non-blank, non-comment lines, by kind. They are judgements from rea
 | Tests, new           | composition equals today's review family by family with every item once; digest same/different; old-format refusal through the loader and one CLI; `review.html` refused past the limit (limit passed as a parameter); missing or altered part refused; served stream composes | ~+200            |
 | Tests, changed       | ~13 test files read the report through the loader instead of `JSON.parse`                                                                                                                                                                                                      | ~0               |
 | **Test total**       |                                                                                                                                                                                                                                                                                | **~200 of ~400** |
-| Docs                 | README, architecture, views, summaries, linked-diagrams, v08-guide, capture-kit README, report skill, CLI help                                                                                                                                                                 | ~40              |
+| Docs                 | README, architecture, views, summaries, linked-diagrams, view-semantics, capture-kit README, report skill, CLI help                                                                                                                                                                 | ~40              |
 
 The production estimate is well inside the budget because composition restores today's object, so no view, fact
 builder or encoder changes. The cost that is not in lines is memory: browser and Node readers hold what they

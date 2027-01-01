@@ -1,3 +1,5 @@
+// @feature review-picture-generation
+
 /**
  * Bundled font: LiberationSans-Regular.ttf (Red Hat Liberation Fonts).
  * Licence: GPL-2.0-only WITH Font-exception-2.0 (see src/pictures/LiberationSans-LICENSE.txt).
@@ -17,6 +19,7 @@ const ASCII_ADVANCES = (
     .split(',')
     .map(Number);
 
+// @topic png-canvas-raster
 export function measureText(text: string, fontSize = 13): number {
     let total = 0;
     for (const ch of text) {

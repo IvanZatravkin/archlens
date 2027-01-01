@@ -1,3 +1,5 @@
+// @feature authored-module-diagrams
+
 import { readLinks } from '../diagram/links';
 import type { LinksFile, LinksSource } from '../diagram/model';
 import { slash } from '../core/util';
@@ -15,12 +17,14 @@ import {
 } from './checks';
 import type { ConnectorChecks, ConnectorResult } from './model';
 
+// @topic mermaid-diagram-checking
 export interface AuthoredDiagramInputFacts {
     schemaVersion: 1;
     linksSource: LinksSource;
     parsed: LinksFile;
 }
 
+// @topic mermaid-diagram-checking
 export interface AuthoredDiagramRawInput {
     path?: string;
     raw: string | Buffer;
@@ -65,6 +69,7 @@ function checkDiagramContent(parsed: LinksFile, context?: CaptureContext): Conne
     });
 }
 
+// @topic mermaid-diagram-checking
 export function parseAuthoredDiagram(
     input: AuthoredDiagramRawInput | string | Buffer,
     context?: CaptureContext,
@@ -88,6 +93,7 @@ export function parseAuthoredDiagram(
             bytes,
             expectedRevision: context?.headRevision,
             actualRevision: normalized.revision,
+            expectedSide: context?.revisionSide,
         });
     }
 
@@ -107,6 +113,7 @@ export function parseAuthoredDiagram(
             bytes,
             expectedRevision: context?.headRevision,
             actualRevision: normalized.revision,
+            expectedSide: context?.revisionSide,
         });
     }
 
@@ -117,7 +124,7 @@ export function parseAuthoredDiagram(
         parsed,
     };
     const checks: ConnectorChecks = {
-        revision: checkRevision(context?.headRevision, normalized.revision),
+        revision: checkRevision(context?.headRevision, normalized.revision, context?.revisionSide),
         content: checkDiagramContent(parsed, context),
         presence: 'present',
         schema: 'accepted',

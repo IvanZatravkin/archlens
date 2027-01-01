@@ -445,7 +445,7 @@ test('strict reports unknown arrows while Rust-only verified pages pass with war
     assert.match(text, /\n {2}1 syntactic \(Rust\)\n/);
 });
 
-test('excluded changed files aggregate while binary file limits retain their per-file warning', () => {
+test('excluded changed files aggregate and unacknowledged binary files raise no line-limit warning', () => {
     const data = reportFixture();
     data.artifacts.push(
         ...['private-a.bin', 'private-b.bin'].map((path) => ({
@@ -474,13 +474,9 @@ test('excluded changed files aggregate while binary file limits retain their per
         findings.some((finding) => finding.what === 'file private-a.bin'),
         false,
     );
-    assert.ok(
-        findings.some(
-            (finding) =>
-                finding.level === 'warn' &&
-                finding.what === 'file asset.bin' &&
-                /text not captured/.test(finding.message),
-        ),
+    assert.equal(
+        findings.some((finding) => finding.what === 'file asset.bin'),
+        false,
     );
 });
 

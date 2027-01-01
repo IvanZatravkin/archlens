@@ -1,5 +1,8 @@
+// @feature decision-and-execution-analysis
+
 import type { Location } from '../core/model';
 
+// @topic points-to-execution
 /** Portable facts, not compiler nodes or executable adapters. All paths are revision-local. */
 export type RuntimeKind =
     | 'browser-main'
@@ -8,6 +11,7 @@ export type RuntimeKind =
     | 'shared-worker'
     | 'node-worker'
     | 'unknown';
+// @topic points-to-execution
 export interface ExecutionEntry {
     file: string;
     /** Qualified declaration name. Omit to seed module initialization, not every export. */
@@ -16,6 +20,7 @@ export interface ExecutionEntry {
     label?: string;
     mode?: string;
 }
+// @topic points-to-execution
 export interface CallbackRule {
     /** Import origin and export, not a free-form method name. */
     module: string;
@@ -24,6 +29,7 @@ export interface CallbackRule {
     trigger: string;
 }
 export type ExecutionCallbackPreset = 'react';
+// @topic points-to-execution
 export interface ExecutionConfig {
     entries?: ExecutionEntry[];
     /** HTML module scripts are evidence of browser entry, never of every exported body. */
@@ -33,6 +39,7 @@ export interface ExecutionConfig {
     maxContexts?: number;
     maxPasses?: number;
 }
+// @topic points-to-execution
 export interface ExecutionContext {
     id: string;
     label: string;
@@ -45,6 +52,7 @@ export interface ExecutionContext {
     /** A spawn site may create several actual workers. This is a site/context family. */
     family: boolean;
 }
+// @topic points-to-execution
 export interface ExecutionProcedure {
     id: string;
     symbolId?: string;
@@ -53,6 +61,7 @@ export interface ExecutionProcedure {
     kind: 'module' | 'callable' | 'callback' | 'initializer';
     location: Location;
 }
+// @topic points-to-execution
 export interface Reachability {
     id: string;
     contextId: string;
@@ -63,6 +72,7 @@ export interface Reachability {
     location: Location;
     policy?: boolean;
 }
+// @topic points-to-execution
 export interface ExecutionBinding {
     id: string;
     contextId: string;
@@ -73,6 +83,7 @@ export interface ExecutionBinding {
     location: Location;
     valueKinds: string[];
 }
+// @topic points-to-execution
 export interface RuntimeEvent {
     id: string;
     contextId: string;
@@ -89,6 +100,7 @@ export interface RuntimeEvent {
     callbackId?: string;
     trigger?: string;
 }
+// @topic points-to-execution
 export interface MessageLink {
     id: string;
     sendId: string;
@@ -100,6 +112,7 @@ export interface MessageLink {
     /** Endpoint provenance supports a possible route, not observed delivery or branch feasibility. */
     evidence: 'endpoint-provenance';
 }
+// @topic points-to-execution
 export interface ExecutionGap {
     id: string;
     code: string;
@@ -108,6 +121,7 @@ export interface ExecutionGap {
     contextId?: string;
     procedureId?: string;
 }
+// @topic points-to-execution
 export interface ExecutionSnapshot {
     contexts: ExecutionContext[];
     procedures: ExecutionProcedure[];
@@ -120,6 +134,7 @@ export interface ExecutionSnapshot {
     converged: boolean;
     passes: number;
 }
+// @topic points-to-execution
 export interface ExecutionData {
     schemaVersion: 1;
     base: ExecutionSnapshot;

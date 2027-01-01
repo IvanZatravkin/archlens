@@ -9,6 +9,7 @@ const { checkReport } = require('../dist/report/check');
 const { resolveReport } = require('../dist/report/resolve');
 const { formatStrictArrowSummary, renderReportTextWithLedger } = require('../dist/report/text');
 const { openReportEngine, resolveQueryAnchor, sideTreeSitterLanguages } = require('../dist/report/engine-anchor');
+const { presence } = require('../dist/report/engine-symbol');
 const { preloadTreeSitterRuntimes } = require('../dist/cli/tree-sitter-loader');
 const { getRustParser } = require('../dist/rust/modules');
 
@@ -883,4 +884,66 @@ test('exact literal file query is case-sensitive: app.py does not resolve app.PY
     assert.equal(exactCase.ok, true);
     assert.equal(exactCase.file, 'app.PY');
     assert.equal(exactCase.line, 1);
+});
+
+test('Go anchors resolve with or without package prefix within the anchored file and flag prefix collisions', async () => {
+    const preloaded = await preloadTreeSitterRuntimes(['go']);
+    assert.deepEqual(preloaded.unavailableLanguages, {});
+
+    const files = {
+        'root.go': ['package api', '', 'func Root() {}', ''].join('\n'),
+        'srv/codec.go': ['package srv', '', 'func decode() {}', ''].join('\n'),
+        'srv/client.go': [
+            'package srv',
+            '',
+            'type socketClient struct {',
+            '\tbuf []byte',
+            '}',
+            '',
+            'func foo() {}',
+            '',
+            'type srv struct {',
+            '\tfoo int',
+            '}',
+            '',
+        ].join('\n'),
+    };
+    const data = await buildBundle(files, files, 'Go Prefix Resolution');
+    const engine = openReportEngine(data, 'head', { ...preloaded, cache: false });
+    assert.ok(engine);
+
+    const prefixed = presence(engine, 'srv/client.go', 'srv.socketClient.buf');
+    const unprefixed = presence(engine, 'srv/client.go', 'socketClient.buf');
+    assert.equal(prefixed.state, 'found');
+    assert.equal(unprefixed.state, 'found');
+    assert.equal(prefixed.entity.id, unprefixed.entity.id);
+
+    const rootPrefixed = presence(engine, 'root.go', 'api.Root');
+    const rootUnprefixed = presence(engine, 'root.go', 'Root');
+    assert.equal(rootPrefixed.state, 'found');
+    assert.equal(rootUnprefixed.state, 'found');
+    assert.equal(rootPrefixed.entity.id, rootUnprefixed.entity.id);
+
+    assert.equal(presence(engine, 'srv/client.go', 'decode').state, 'absent');
+
+    const collision = presence(engine, 'srv/client.go', 'srv.foo');
+    assert.equal(collision.state, 'unknown');
+    assert.match(collision.reason, /Ambiguous symbol/);
+
+    const doc = parseReportFile(
+        [
+            ...reportHeader(data, 'Go Prefix Resolution'),
+            'lanes:',
+            '  - { id: go, label: Go, anchor: { at: head, file: srv/client.go, lines: "3" } }',
+            'pictures:',
+            '  - id: go-prefix',
+            '    side: head',
+            '    title: Go Prefixed',
+            '    boxes:',
+            '      - { id: buf, lane: go, title: srv.socketClient.buf, anchors: [{ at: head, symbol: srv/client.go#srv.socketClient.buf }] }',
+        ].join('\n'),
+    );
+    const resolved = resolveReport(doc, data, { ...preloaded, cache: false });
+    assert.equal(resolved.ok, true);
+    assert.ok(resolved.findings.some((f) => f.level === 'pass' && f.what === 'go-prefix/box buf'));
 });

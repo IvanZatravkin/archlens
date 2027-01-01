@@ -1,20 +1,26 @@
+// @feature local-source-review
+
 /** Unified hunks are evidence, not complete files or input for the compiler. */
+// @topic line-diffing
 export interface PatchLine {
     kind: 'context' | 'add' | 'remove' | 'note';
     text: string;
     before?: number;
     after?: number;
 }
+// @topic line-diffing
 export interface PatchHunk {
     header: string;
     lines: PatchLine[];
 }
+// @topic line-diffing
 export interface PatchEvidence {
     baseRevision: string;
     headRevision: string;
     text: string;
     source: string;
 }
+// @topic line-diffing
 export function parsePatch(text: string): PatchHunk[] {
     if (text.length > 2_000_000) throw new Error('Patch exceeds the 2 MB evidence limit.');
     const lines = text.replace(/\r\n/g, '\n').split('\n');
@@ -82,6 +88,7 @@ export function parsePatch(text: string): PatchHunk[] {
     if (!hunks.length) throw new Error('No complete text hunks available.');
     return hunks;
 }
+// @topic line-diffing
 export function validatePatch(
     patch: PatchEvidence,
     base: string | undefined,

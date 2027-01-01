@@ -15,4 +15,4 @@ Browser viewer shell and detail panels for system-change reviews, navigation his
 - At any depth: Node built-ins, `tools/`, `typescript`. The browser build accepts no external package except `diff`.
 
 ## Commands
-- `pnpm run build`, then `node --test tests/citation.test.cjs tests/navigation.test.cjs tests/runtime.test.cjs tests/server.test.cjs`
+- `pnpm run build`, then `node --test tests/citation.test.cjs tests/navigation.test.cjs tests/server.test.cjs`

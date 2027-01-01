@@ -1,7 +1,10 @@
+// @feature local-source-review
+
 import type { StoreCache } from 'arch-engine/engine';
 import { canonicalizeExecution } from '../execution/identity';
 import type { Analysis, Config, Snapshot } from '../core/model';
 import { analyzeReviewSide } from '../core/analyze';
+import type { ReviewSideResult } from '../core/engine-contract';
 import { compare } from '../core/diff';
 import { resolveDiagrams } from '../diagram/resolve';
 import type { LinksSource } from '../diagram/model';
@@ -16,6 +19,7 @@ import type {
 } from './model';
 import { projectChangeFlows } from './change-flows';
 import { routeNodeIds } from './change-view';
+// @topic source-classification
 export function category(file: string, a?: Entry, b?: Entry): FileCategory {
     if (a?.availability === 'binary' || b?.availability === 'binary') return 'binary';
     if (/\.(?:[cm]?tsx?|[cm]?jsx?)$/i.test(file)) return 'code';
@@ -86,6 +90,11 @@ function withArtifacts(a: Analysis, s: RepositorySnapshot): Analysis {
     a.metrics.nodes = a.nodes.length;
     return a;
 }
+export interface ReviewAnalysisSides {
+    base: ReviewSideResult;
+    head: ReviewSideResult;
+}
+
 export function buildViews(
     base: RepositorySnapshot,
     head: RepositorySnapshot,
@@ -95,26 +104,27 @@ export function buildViews(
     flows?: AuthoredFlowsDocument | { error: string; path: string },
     onPhase?: (phase: string, stage: 'start' | 'end', ms?: number) => void,
     storeCache?: StoreCache | false,
+    sides?: ReviewAnalysisSides,
 ): ReviewViewsData {
-    const analysisStarted = performance.now();
-    onPhase?.('TS and execution analysis', 'start');
-    let baseSide: ReturnType<typeof analyzeReviewSide>;
-    let headSide: ReturnType<typeof analyzeReviewSide>;
-    try {
-        baseSide = analyzeReviewSide(base, config, storeCache);
-        headSide = base === head ? baseSide : analyzeReviewSide(head, config, storeCache);
-    } finally {
-        onPhase?.('TS and execution analysis', 'end', performance.now() - analysisStarted);
+    if (!sides) {
+        const analysisStarted = performance.now();
+        onPhase?.('TS and execution analysis', 'start');
+        try {
+            const baseSide = analyzeReviewSide(base, config, storeCache);
+            const headSide = base === head ? baseSide : analyzeReviewSide(head, config, storeCache);
+            sides = { base: baseSide, head: headSide };
+        } finally {
+            onPhase?.('TS and execution analysis', 'end', performance.now() - analysisStarted);
+        }
     }
-
     const assemblyStarted = performance.now();
     onPhase?.('Execution/views assembly', 'start');
-    const a = withArtifacts(baseSide.analysis, base);
-    const b = base === head ? a : withArtifacts(headSide.analysis, head);
-    const beforeFlow = baseSide.decision;
-    let afterFlow = headSide.decision;
-    const beforeExecution = baseSide.execution;
-    let afterExecution = headSide.execution;
+    const a = withArtifacts(sides.base.analysis, base);
+    const b = base === head ? a : withArtifacts(sides.head.analysis, head);
+    const beforeFlow = sides.base.decision;
+    let afterFlow = sides.head.decision;
+    const beforeExecution = sides.base.execution;
+    let afterExecution = sides.head.execution;
     const diagrams =
         config.diagrams || links.length
             ? resolveDiagrams(b, head, afterExecution, config.diagrams ?? {}, links)

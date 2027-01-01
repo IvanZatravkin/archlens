@@ -85,7 +85,7 @@ function openDecisionEngine(files, canonicalEntities, baseRelations, snapshot) {
 test('registers an empty decision snapshot under the raw key and advertises every navigable family', () => {
     const { output, read } = collect({ functions: {}, calls: [] });
 
-    assert.deepEqual(read, ['archlens.decision.v1']);
+    assert.deepEqual(read, ['archlens.decision.v2']);
     assert.deepEqual(output.entities, []);
     assert.deepEqual(output.relations, []);
     assert.deepEqual(output.limits, []);

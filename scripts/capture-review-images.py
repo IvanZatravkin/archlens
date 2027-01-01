@@ -129,6 +129,98 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _capture_sheet(page, manifest, budget, owner, rank, destination, ink):
+    image_id = 'overview' if owner is None else owner['id']
+    page.evaluate('([id,budget])=>archlensReviewImages.render(id,budget)', [image_id, budget])
+    page.locator('.ws-review-image .ws-structure-map[data-ready=true]').wait_for()
+    if page.locator('.ws-review-image [role=alert]').count():
+        raise RuntimeError(page.locator('.ws-review-image [role=alert]').all_text_contents())
+    sheet = page.locator('.ws-review-image')
+    sheet.evaluate("n=>{n.dataset.capture='true';n.style.width='1800px'}")
+    page.mouse.move(0, 0)
+    stem = f'{rank:02d}-' + ('overview' if owner is None else 'drill')
+    facts = sheet.inner_text()
+    geometry = sheet.evaluate('''n=>({width:n.offsetWidth,height:n.offsetHeight,routes:[...n.querySelectorAll('[data-route]')].map(p=>p.dataset.route)})''')
+    rows = sheet.locator('tbody tr').evaluate_all('(rows)=>rows.map(row=>[...row.cells].map(cell=>cell.innerText))')
+    topology = partition_graph(sheet)
+    partitions = len(topology['partitions'])
+    scope = owner['path'] if owner else 'entire interval'
+    policy = sheet.locator('.ws-image-policy').inner_text()
+    header = f'''<div style="font:22px/1.25 sans-serif;color:{ink};width:100%;padding:0 40px;overflow-wrap:anywhere">
+<b>{escape(scope)}</b> · Recipe v{manifest['plan']['recipeVersion']} · budget {budget} drills<br>
+{escape(sheet.locator('.ws-image-identity').first.inner_text())}<br>
+SHA256 model {manifest['identity']['model'][:12]} · renderer {manifest['identity']['renderer'][:12]}<br>
+<b>{escape(policy)}</b><br>
+Consumer → dependency · + added · − removed · Δ retained/members changed · T test-tagged · U untagged, not certified product · ? unknown
+</div>'''
+    footer = f'''<div style="font:20px/1.25 sans-serif;color:{ink};width:100%;padding:0 40px;overflow-wrap:anywhere">
+{partitions} topology partitions (limit {MAX_PARTITIONS}); pages limit {MAX_PAGES}. {len(manifest['plan']['omitted'])} eligible owners outside budget; omissions in manifest / HTML.<br>
+{len(topology['nodes'])} connected owners / {len(topology['routes'])} routes across these partitions; endpoint index when partitioned. Other members/rows in manifest / HTML.
+Page <span class="pageNumber"></span>/<span class="totalPages"></span> · Claude Read observed height cap 2000px; square export ≤ {READER_LONG_EDGE}px
+</div>'''
+    pdf_path = destination / (stem + '.pdf')
+    page.pdf(path=str(pdf_path), width=f'{PAGE_SIZE}px', height=f'{PAGE_SIZE}px',
+             margin={'top': '240px', 'bottom': '80px'}, print_background=True,
+             display_header_footer=True, header_template=header, footer_template=footer)
+    sheet_record = {
+        'id': image_id, 'scope': scope, 'pdf': pdf_path.name, 'pdfSha256': digest(pdf_path),
+        'facts': facts, 'factsSha256': hashlib.sha256(facts.encode()).hexdigest(),
+        'geometry': geometry, 'topology': topology,
+        'diagramOmittedNodeIds': json.loads(sheet.locator('.ws-structure-map').get_attribute('data-image-node-omissions') or '[]'),
+        'accounting': sheet.locator('.ws-topology-account').evaluate_all('(nodes)=>nodes.map(n=>({side:n.dataset.topologySide,...JSON.parse(n.dataset.topologyMembership)}))'),
+    }
+    output_rows = sheet.locator('tbody tr').evaluate_all('(rows)=>rows.map(row=>[...row.cells].map(cell=>cell.innerText))')
+    page_texts = []
+    with fitz.open(pdf_path) as document:
+        sheet_record['pages'] = len(document)
+        if len(document) > MAX_PAGES:
+            raise RuntimeError(f'{stem}: page limit {MAX_PAGES} exceeded ({len(document)} pages)')
+        for number, pdf_page in enumerate(document, 1):
+            scale = min(96 / 72, (READER_LONG_EDGE - .01) / max(pdf_page.rect.width, pdf_page.rect.height))
+            spans = [span for block in pdf_page.get_text('dict')['blocks'] if 'lines' in block
+                     for line in block['lines'] for span in line['spans'] if span['text'].strip()]
+            minimum = min(span['size'] * scale for span in spans)
+            if minimum < manifest['reader']['minimumTextPixels']:
+                raise RuntimeError(f'{stem} page {number}: text shrinks to {minimum:.1f}px at reader scale')
+            filename = f'{stem}-{number:02d}.png'
+            pixels = pdf_page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
+            pixels.save(destination / filename)
+            text = pdf_page.get_text()
+            page_texts.append(''.join(text.split()))
+            manifest['images'].append({
+                'file': filename, 'id': image_id, 'scope': scope, 'page': number, 'pages': len(document),
+                'sha256': digest(destination / filename), 'facts': text,
+                'factsSha256': hashlib.sha256(text.encode()).hexdigest(),
+                'geometry': {'width': pixels.width, 'height': pixels.height},
+                'minimumTextPixels': minimum,
+            })
+    for tile in topology['partitions']:
+        marker = ''.join(f"Topology partition {tile['number']}/{partitions}".split())
+        tile['pages'] = [n for n, text in enumerate(page_texts, 1) if marker in text]
+        if not tile['pages']:
+            raise RuntimeError(f'{stem}: missing topology partition {tile["number"]}')
+    for image in (i for i in manifest['images'] if i['id'] == image_id):
+        tiles = [t for t in topology['partitions'] if image['page'] in t['pages']]
+        node_ids = sorted({n for t in tiles for n in t['nodeIds']})
+        route_ids = sorted({r for t in tiles for r in t['routes']})
+        image['coverage'] = {
+            'partitions': [t['number'] for t in tiles],
+            'wholeConnectedNodeIds': node_ids, 'routeFragments': route_ids,
+            'connectedNodeIdsElsewhere': [n['id'] for n in topology['nodes'] if n['id'] not in node_ids],
+            'routesElsewhere': [r['id'] for r in topology['routes'] if r['id'] not in route_ids],
+            'canonicalAccounting': 'sheets[].accounting; plan retains the complete eligible population',
+        }
+    sheet_record['rows'] = []
+    for cells in output_rows:
+        row_text = ''.join(''.join(cells).split())
+        matching = [number for number, text in enumerate(page_texts, 1) if row_text in text]
+        if not matching:
+            raise RuntimeError(f'{stem}: a detail row was clipped or split across pages: {cells[0]}')
+        if cells in rows:
+            sheet_record['rows'].append({'cells': cells, 'page': matching[0]})
+    manifest['sheets'].append(sheet_record)
+
+
 def capture(model, destination, budget=4, chromium=None):
     if not 0 <= budget <= 20:
         raise ValueError('Image drill budget must be from 0 to 20.')
@@ -196,95 +288,7 @@ process.stdout.write(review.digest);
             manifest['plan'] = page.evaluate('(budget)=>archlensReviewImages.plan(budget)', budget)
             manifest['endpoints'] = page.evaluate('''()=>{const d=JSON.parse(document.getElementById('review-data').textContent).review;return {base:d.base,head:d.head,policy:d.policy??null,limitations:d.limitations}}''')
             for rank, owner in enumerate([None] + manifest['plan']['selected']):
-                image_id = 'overview' if owner is None else owner['id']
-                page.evaluate('([id,budget])=>archlensReviewImages.render(id,budget)', [image_id, budget])
-                page.locator('.ws-review-image .ws-structure-map[data-ready=true]').wait_for()
-                if page.locator('.ws-review-image [role=alert]').count():
-                    raise RuntimeError(page.locator('.ws-review-image [role=alert]').all_text_contents())
-                sheet = page.locator('.ws-review-image')
-                sheet.evaluate("n=>{n.dataset.capture='true';n.style.width='1800px'}")
-                page.mouse.move(0, 0)
-                stem = f'{rank:02d}-' + ('overview' if owner is None else 'drill')
-                facts = sheet.inner_text()
-                geometry = sheet.evaluate('''n=>({width:n.offsetWidth,height:n.offsetHeight,routes:[...n.querySelectorAll('[data-route]')].map(p=>p.dataset.route)})''')
-                rows = sheet.locator('tbody tr').evaluate_all('(rows)=>rows.map(row=>[...row.cells].map(cell=>cell.innerText))')
-                topology = partition_graph(sheet)
-                partitions = len(topology['partitions'])
-                scope = owner['path'] if owner else 'entire interval'
-                policy = sheet.locator('.ws-image-policy').inner_text()
-                header = f'''<div style="font:22px/1.25 sans-serif;color:{ink};width:100%;padding:0 40px;overflow-wrap:anywhere">
-<b>{escape(scope)}</b> · Recipe v{manifest['plan']['recipeVersion']} · budget {budget} drills<br>
-{escape(sheet.locator('.ws-image-identity').first.inner_text())}<br>
-SHA256 model {manifest['identity']['model'][:12]} · renderer {manifest['identity']['renderer'][:12]}<br>
-<b>{escape(policy)}</b><br>
-Consumer → dependency · + added · − removed · Δ retained/members changed · T test-tagged · U untagged, not certified product · ? unknown
-</div>'''
-                footer = f'''<div style="font:20px/1.25 sans-serif;color:{ink};width:100%;padding:0 40px;overflow-wrap:anywhere">
-{partitions} topology partitions (limit {MAX_PARTITIONS}); pages limit {MAX_PAGES}. {len(manifest['plan']['omitted'])} eligible owners outside budget; omissions in manifest / HTML.<br>
-{len(topology['nodes'])} connected owners / {len(topology['routes'])} routes across these partitions; endpoint index when partitioned. Other members/rows in manifest / HTML.
-Page <span class="pageNumber"></span>/<span class="totalPages"></span> · Claude Read observed height cap 2000px; square export ≤ {READER_LONG_EDGE}px
-</div>'''
-                pdf_path = destination / (stem + '.pdf')
-                page.pdf(path=str(pdf_path), width=f'{PAGE_SIZE}px', height=f'{PAGE_SIZE}px',
-                         margin={'top': '240px', 'bottom': '80px'}, print_background=True,
-                         display_header_footer=True, header_template=header, footer_template=footer)
-                sheet_record = {
-                    'id': image_id, 'scope': scope, 'pdf': pdf_path.name, 'pdfSha256': digest(pdf_path),
-                    'facts': facts, 'factsSha256': hashlib.sha256(facts.encode()).hexdigest(),
-                    'geometry': geometry, 'topology': topology,
-                    'diagramOmittedNodeIds': json.loads(sheet.locator('.ws-structure-map').get_attribute('data-image-node-omissions') or '[]'),
-                    'accounting': sheet.locator('.ws-topology-account').evaluate_all('(nodes)=>nodes.map(n=>({side:n.dataset.topologySide,...JSON.parse(n.dataset.topologyMembership)}))'),
-                }
-                output_rows = sheet.locator('tbody tr').evaluate_all('(rows)=>rows.map(row=>[...row.cells].map(cell=>cell.innerText))')
-                page_texts = []
-                with fitz.open(pdf_path) as document:
-                    sheet_record['pages'] = len(document)
-                    if len(document) > MAX_PAGES:
-                        raise RuntimeError(f'{stem}: page limit {MAX_PAGES} exceeded ({len(document)} pages)')
-                    for number, pdf_page in enumerate(document, 1):
-                        scale = min(96 / 72, (READER_LONG_EDGE - .01) / max(pdf_page.rect.width, pdf_page.rect.height))
-                        spans = [span for block in pdf_page.get_text('dict')['blocks'] if 'lines' in block
-                                 for line in block['lines'] for span in line['spans'] if span['text'].strip()]
-                        minimum = min(span['size'] * scale for span in spans)
-                        if minimum < manifest['reader']['minimumTextPixels']:
-                            raise RuntimeError(f'{stem} page {number}: text shrinks to {minimum:.1f}px at reader scale')
-                        filename = f'{stem}-{number:02d}.png'
-                        pixels = pdf_page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-                        pixels.save(destination / filename)
-                        text = pdf_page.get_text()
-                        page_texts.append(''.join(text.split()))
-                        manifest['images'].append({
-                            'file': filename, 'id': image_id, 'scope': scope, 'page': number, 'pages': len(document),
-                            'sha256': digest(destination / filename), 'facts': text,
-                            'factsSha256': hashlib.sha256(text.encode()).hexdigest(),
-                            'geometry': {'width': pixels.width, 'height': pixels.height},
-                            'minimumTextPixels': minimum,
-                        })
-                for tile in topology['partitions']:
-                    marker = ''.join(f"Topology partition {tile['number']}/{partitions}".split())
-                    tile['pages'] = [n for n, text in enumerate(page_texts, 1) if marker in text]
-                    if not tile['pages']:
-                        raise RuntimeError(f'{stem}: missing topology partition {tile["number"]}')
-                for image in (i for i in manifest['images'] if i['id'] == image_id):
-                    tiles = [t for t in topology['partitions'] if image['page'] in t['pages']]
-                    node_ids = sorted({n for t in tiles for n in t['nodeIds']})
-                    route_ids = sorted({r for t in tiles for r in t['routes']})
-                    image['coverage'] = {
-                        'partitions': [t['number'] for t in tiles],
-                        'wholeConnectedNodeIds': node_ids, 'routeFragments': route_ids,
-                        'connectedNodeIdsElsewhere': [n['id'] for n in topology['nodes'] if n['id'] not in node_ids],
-                        'routesElsewhere': [r['id'] for r in topology['routes'] if r['id'] not in route_ids],
-                        'canonicalAccounting': 'sheets[].accounting; plan retains the complete eligible population',
-                    }
-                sheet_record['rows'] = []
-                for cells in output_rows:
-                    row_text = ''.join(''.join(cells).split())
-                    matching = [number for number, text in enumerate(page_texts, 1) if row_text in text]
-                    if not matching:
-                        raise RuntimeError(f'{stem}: a detail row was clipped or split across pages: {cells[0]}')
-                    if cells in rows:
-                        sheet_record['rows'].append({'cells': cells, 'page': matching[0]})
-                manifest['sheets'].append(sheet_record)
+                _capture_sheet(page, manifest, budget, owner, rank, destination, ink)
             context.close()
         finally:
             browser.close()

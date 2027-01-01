@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { runParts } = require('./check-fast.cjs');
 
 // Kept for comparison only (CLAUDE.md): their CSS keeps its packed layout and literal colours.
 const LEGACY_VIEWERS = [path.join('src', 'atlas-viewer'), path.join('src', 'viewer')];
@@ -46,7 +47,18 @@ function colourFiles(root, extension) {
         .sort();
 }
 
-function runQuality(mode) {
+function pythonFiles(root) {
+    const scriptsDir = path.join(root, 'scripts');
+    if (!fs.existsSync(scriptsDir)) return [];
+    return fs
+        .readdirSync(scriptsDir, { recursive: true })
+        .map((name) => path.join('scripts', name))
+        .filter((file) => /\.py$/.test(file) && fs.statSync(path.join(root, file)).isFile())
+        .map((file) => file.split(path.sep).join('/'))
+        .sort();
+}
+
+async function runQuality(mode, { log = console.log } = {}) {
     if (!['lint', 'format', 'format:check'].includes(mode)) throw new Error(`Unknown quality mode: ${mode}`);
     const root = path.resolve(__dirname, '..');
     const files = qualityFiles(root, mode === 'lint' ? 'lint' : 'format');
@@ -59,24 +71,82 @@ function runQuality(mode) {
             timeout: 120_000,
         });
     }
-    console.log(`${mode}: ${files.length} authored files`);
+    log(`${mode}: ${files.length} authored files`);
     if (mode !== 'lint') {
-        runTool('oxfmt', ['--config', '.oxfmtrc.json', mode === 'format' ? '--write' : '--check', '--', ...files]);
-        return;
+        const result = await runParts(
+            [
+                {
+                    label: mode,
+                    action: () =>
+                        runTool('oxfmt', [
+                            '--config',
+                            '.oxfmtrc.json',
+                            mode === 'format' ? '--write' : '--check',
+                            '--',
+                            ...files,
+                        ]),
+                },
+            ],
+            { log },
+        );
+        return result.passed;
     }
-    runTool('oxlint', ['--config', '.oxlintrc.json', '--', ...files]);
-    const jsFiles = files.filter((file) => /\.(js|cjs)$/.test(file));
-    if (!jsFiles.length) throw new Error('Empty residual JS lint population');
-    console.log(`Residual JS rules: ${jsFiles.length} authored files`);
-    runTool('eslint', ['--config', 'eslint.compat.config.cjs', '--', ...jsFiles]);
-    const colourTs = colourFiles(root, /\.ts$/).filter((file) => file !== 'src/visual-language/tokens.ts');
-    if (!colourTs.length) throw new Error('Empty colour lint population');
-    console.log(`Colour rules: ${colourTs.length} TypeScript files`);
-    runTool('oxlint', ['--config', '.oxlintrc.colour.json', '--', ...colourTs]);
-    const colourCss = colourFiles(root, /\.css$/);
-    console.log(`Colour rules: ${colourCss.length} CSS files`);
-    if (colourCss.length) runTool('stylelint', ['--config', 'stylelint.config.cjs', '--', ...colourCss]);
+
+    const parts = [
+        { label: 'oxlint', action: () => runTool('oxlint', ['--config', '.oxlintrc.json', '--', ...files]) },
+    ];
+    parts.push({
+        label: 'eslint residual JS',
+        action: () => {
+            const jsFiles = files.filter((file) => /\.(js|cjs)$/.test(file));
+            if (!jsFiles.length) throw new Error('Empty residual JS lint population');
+            log('Residual JS rules: ' + jsFiles.length + ' authored files');
+            runTool('eslint', ['--config', 'eslint.compat.config.cjs', '--', ...jsFiles]);
+        },
+    });
+    parts.push({
+        label: 'oxlint colour TypeScript',
+        action: () => {
+            const colourTs = colourFiles(root, /\.ts$/).filter((file) => file !== 'src/visual-language/tokens.ts');
+            if (!colourTs.length) throw new Error('Empty colour lint population');
+            log('Colour rules: ' + colourTs.length + ' TypeScript files');
+            runTool('oxlint', ['--config', '.oxlintrc.colour.json', '--', ...colourTs]);
+        },
+    });
+    parts.push({
+        label: 'stylelint colour CSS',
+        action: () => {
+            const colourCss = colourFiles(root, /\.css$/);
+            log('Colour rules: ' + colourCss.length + ' CSS files');
+            if (colourCss.length) runTool('stylelint', ['--config', 'stylelint.config.cjs', '--', ...colourCss]);
+        },
+    });
+    parts.push({
+        label: 'python undefined names',
+        action: () => {
+            const pyFiles = pythonFiles(root);
+            log('Python undefined-name check: ' + pyFiles.length + ' scripts');
+            if (pyFiles.length) {
+                execFileSync('python3', [path.join(__dirname, 'check-python-names.py'), ...pyFiles], {
+                    cwd: root,
+                    stdio: 'inherit',
+                    timeout: 120_000,
+                });
+            }
+        },
+    });
+    return (await runParts(parts, { concurrency: 1, log })).passed;
 }
 
 module.exports = { qualityFiles, runQuality };
-if (require.main === module) runQuality(process.argv[2]);
+if (require.main === module) {
+    runQuality(process.argv[2]).then(
+        (passed) => {
+            process.exitCode = passed ? 0 : 1;
+        },
+        (error) => {
+            console.error(error instanceof Error ? error.message : String(error));
+            process.exitCode = 1;
+        },
+    );
+}

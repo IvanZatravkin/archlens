@@ -1,3 +1,5 @@
+// @feature folder-summary-trees
+
 import { shortPathInDir } from './facts';
 import {
     DEFAULT_SUMMARY_LAYOUT,
@@ -18,14 +20,17 @@ import {
 
 const encoder = new TextEncoder();
 
+// @topic text-truncation
 export function utf8Bytes(text: string): number {
     return encoder.encode(text).length;
 }
 
+// @topic text-truncation
 export function approxTokens(text: string): number {
     return Math.round(utf8Bytes(text) / 3.5);
 }
 
+// @topic summary-tree-encoding
 export function wrapBlock(
     sha12: string | null,
     lines: readonly string[],
@@ -45,6 +50,7 @@ export function wrapBlock(
     return [...header, ...lines, ...footer].join('\n');
 }
 
+// @topic text-truncation
 export function truncateSig(sig: string, maxLen: number): string {
     const clean = sig.replace(/\s+/g, ' ').replace(/`/g, "'").trim();
     if (clean.length <= maxLen) return clean;
@@ -539,6 +545,7 @@ function renderModule(facts: SummariesFacts, m: ModuleSummaryFacts, layout: Summ
     return fallback;
 }
 
+// @topic summary-tree-encoding
 export function sectionFileFor(physicalDir: string, slug: string, layout: SummariesLayout): string {
     if (layout === 'tree') {
         return physicalDir === '.' ? TREE_SUMMARY_FILENAME : `${physicalDir}/${TREE_SUMMARY_FILENAME}`;
@@ -546,6 +553,7 @@ export function sectionFileFor(physicalDir: string, slug: string, layout: Summar
     return physicalDir === '.' ? '_root.md' : `${slug}.md`;
 }
 
+// @topic summary-tree-encoding
 export function encodeSummaries(facts: SummariesFacts, opts?: { layout?: SummariesLayout }): SummariesBundle {
     const layout = opts?.layout ?? DEFAULT_SUMMARY_LAYOUT;
     const sections: SummarySectionOutput[] = [];

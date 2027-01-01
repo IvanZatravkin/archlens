@@ -1,8 +1,11 @@
+// @feature workspace-review-viewer
+
 /** Agent-facing text for one selection's co-change partners. The format is under test: replace this encoder, not its callers. */
 import type { ChangePartner, PartnerSlice } from './model';
 import { RELATION_LABELS, chanceText } from './history';
 const ROWS = 20;
 const short = (id: string) => id.slice(0, 8);
+// @topic cochange-statistics
 export function compactPartnerText(slice: PartnerSlice): string {
     const ranked = slice.partners.filter((p) => !p.fold),
         rows = ranked.slice(0, ROWS),

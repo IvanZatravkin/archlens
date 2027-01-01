@@ -11,7 +11,9 @@ from urllib.parse import parse_qs, urlparse
 import json, os, subprocess
 from playwright.sync_api import sync_playwright, expect
 ROOT=Path(__file__).resolve().parent.parent
-REPORT=ROOT/'out/workspace-history'
+# Another program's review or server, to check it with the same journey.
+REPORT=Path(os.environ.get('ARCHLENS_BROWSER_REPORT',ROOT/'out/workspace-history'))
+SERVE=[os.environ['ARCHLENS_SERVE_BINARY'],'serve'] if 'ARCHLENS_SERVE_BINARY' in os.environ else ['node','dist/cli/serve.js']
 OUT=Path(os.environ.get('ARCHLENS_BROWSER_OUT',ROOT/'evidence/serve-browser'))
 OUT.mkdir(parents=True,exist_ok=True)
 checks=[];errors=[]
@@ -69,7 +71,8 @@ try:
         p=c.new_page();p.set_default_timeout(10000);p.on('pageerror',lambda e:errors.append(str(e)))
         p.set_content((REPORT/'review.html').read_text(),wait_until='load',timeout=120000)
         standalone=journey(p,'standalone ',None);c.close()
-        server=subprocess.Popen(['node','dist/cli/serve.js','--report',str(REPORT)],cwd=ROOT,stdout=subprocess.PIPE,text=True)
+        server_env={**os.environ,'ARCHLENS_ENGINE':'typescript'} if 'ARCHLENS_SERVE_BINARY' not in os.environ else os.environ
+        server=subprocess.Popen([*SERVE,'--report',str(REPORT)],cwd=ROOT,env=server_env,stdout=subprocess.PIPE,text=True)
         try:
             url=server.stdout.readline().split('Local workspace: ',1)[1].strip()
             c=b.new_context(viewport={'width':1440,'height':1000},reduced_motion='reduce')

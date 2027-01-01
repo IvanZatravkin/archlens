@@ -1,5 +1,5 @@
 format: 1
-revision: 1
+revision: 3
 token_sources:
     - src/visual-language/tokens.ts
 entries:
@@ -10,3 +10,17 @@ entries:
       status: accepted
       page: pages/colour-roles.md
       scope: The review bundle, the report page and agent pictures; not src/atlas-viewer/ or src/viewer/.
+    - id: picture-rows
+      kind: pattern
+      title: Picture rows
+      job: Show how a picture changes from one source operation to the next.
+      status: accepted
+      page: pages/picture-rows.md
+      scope: Illustration rows in authored Rust reports.
+    - id: fact-cards
+      kind: pattern
+      title: Fact cards
+      job: Track authored values across a short sequence and tie each to source.
+      status: accepted
+      page: pages/cards.md
+      scope: Card rows in authored Rust reports.

@@ -1,3 +1,5 @@
+// @feature runtime-profile-attribution
+
 import {
     assertLoadedConnectorsAccepted,
     revisionsAgree,
@@ -21,12 +23,14 @@ import type {
 } from './model';
 import { validateRuntimeFacts } from './validate';
 
+// @topic source-map-runtime
 export interface RuntimeJoinOptions {
     sourceRoot?: string;
     folderDepth?: number;
     side?: 'head' | 'base';
 }
 
+// @topic source-map-runtime
 /** Builds a `CaptureContext` for either `'head'` or `'base'` directly from a `ReviewViewsData` report. */
 export function buildReportCaptureContext(
     data: ReviewViewsData,
@@ -66,12 +70,14 @@ export function buildReportCaptureContext(
     };
 }
 
+// @topic source-map-runtime
 /** Connector results the host read from one input manifest under a given capture context. */
 export interface LoadedRuntimeInputs {
     results: readonly ConnectorResult[];
     runtime?: ConnectorResult<RuntimeInputFacts>;
 }
 
+// @topic source-map-runtime
 /** A base-side runtime manifest the host reads on request, once per capture context the join needs. */
 export interface BaseRuntimeSource {
     manifestPath: string;
@@ -117,6 +123,7 @@ function loadBaseRuntime(
     return runtime;
 }
 
+// @topic source-map-runtime
 /**
  * Converts a `runtime` connector result (`RuntimeInputFacts`) into pure `RuntimeFacts`
  * joined against the captured review graph for either `'head'` (default) or `'base'`.
@@ -205,6 +212,7 @@ export function runtimeFactsFromConnectorResult(
     );
 }
 
+// @topic source-map-runtime
 export function inferAncestryFromReport(
     report: ReviewViewsData,
     baseRevision?: string,
@@ -224,6 +232,7 @@ export function inferAncestryFromReport(
     return 'unchecked';
 }
 
+// @topic source-map-runtime
 export interface BuildRuntimeDeltaOptions {
     report: ReviewViewsData;
     headRuntime: ConnectorResult<RuntimeInputFacts>;
@@ -237,6 +246,7 @@ export interface BuildRuntimeDeltaOptions {
     sourceRoot?: string;
 }
 
+// @topic source-map-runtime
 /** Builds validated `RuntimeDeltaFacts` from loaded head (and optional base) runtime connector results. */
 export function buildRuntimeDeltaFromConnectorResults(opts: BuildRuntimeDeltaOptions): RuntimeDeltaFacts {
     const headFactsRes = runtimeFactsFromConnectorResult(opts.headRuntime, opts.report, {
@@ -286,6 +296,7 @@ export function buildRuntimeDeltaFromConnectorResults(opts: BuildRuntimeDeltaOpt
     return buildRuntimeDelta(input);
 }
 
+// @topic source-map-runtime
 /** Head runtime input the host already read and accepted, plus optional base manifest and Git ancestry. */
 export interface RuntimeAttachInputs {
     head: ConnectorResult<RuntimeInputFacts>;
@@ -299,6 +310,7 @@ export interface RuntimeAttachInputs {
     checkAncestry?: (baseRevision?: string, headRevision?: string) => RuntimeAncestryStatus | undefined;
 }
 
+// @topic source-map-runtime
 /** Joins runtime input against the report and sets `runtime` and `runtimeDelta` on it. */
 export function attachRuntime(data: ReviewViewsData, inputs: RuntimeAttachInputs): void {
     const headFacts = inputs.head.facts;

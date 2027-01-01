@@ -1,3 +1,5 @@
+// @feature folder-summary-trees
+
 import type { Edge, FileInfo, SourceNode } from '../core/model';
 
 export const SUMMARIES_SCHEMA_VERSION = 1;
@@ -12,6 +14,7 @@ export const TREE_IGNORE_LINE = '!ARCHLENS.md';
 export const SUGGESTED_ROOT_CLAUDE_LINE =
     'Each folder may contain an ARCHLENS.md: a generated summary of that folder (its revision is in the first line). Read it when you need orientation in that folder; it may be stale if the folder changed since.';
 
+// @topic summary-tree-encoding
 export interface SummariesInput {
     repoName: string;
     revision: string | null;
@@ -86,6 +89,7 @@ export interface TestCommandFact {
     own: boolean;
 }
 
+// @topic summary-tree-encoding
 export interface ModuleSummaryFacts {
     physicalDir: string;
     module: string;
@@ -114,6 +118,7 @@ export interface RootAreaFact {
     lines: number;
 }
 
+// @topic summary-tree-encoding
 export interface RootSummaryFacts {
     prodFilesCount: number;
     totalLines: number;
@@ -130,6 +135,7 @@ export interface RootSummaryFacts {
     };
 }
 
+// @topic summary-tree-encoding
 export interface SummariesFacts {
     schemaVersion: 1;
     generatorVersion: 'v2r3';
@@ -144,6 +150,7 @@ export interface SummariesFacts {
     modules: ModuleSummaryFacts[];
 }
 
+// @topic summary-tree-encoding
 export interface SummariesManifestSection {
     module: string;
     physicalDir: string;
@@ -153,6 +160,7 @@ export interface SummariesManifestSection {
     overBudget: boolean;
 }
 
+// @topic summary-tree-encoding
 export interface SummariesManifest {
     schemaVersion: 1;
     generatorVersion: 'v2r3';
@@ -177,6 +185,7 @@ export interface SummariesManifest {
     sections: SummariesManifestSection[];
 }
 
+// @topic summary-tree-encoding
 export interface SummarySectionOutput extends SummariesManifestSection {
     text: string;
 }
@@ -186,6 +195,7 @@ export interface SummariesAuxiliaryFile {
     text: string;
 }
 
+// @topic summary-tree-encoding
 export interface SummariesBundle {
     manifest: SummariesManifest;
     manifestTsv: string;

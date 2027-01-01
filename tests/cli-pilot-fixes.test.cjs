@@ -144,7 +144,7 @@ test('both CLIs print phase progress and --timings includes phase durations and 
     assert.match(report.stderr, /Inventoried 2 → 2 paths \(1 → 1 selected\)/);
     assert.match(
         report.stderr,
-        /Capture: start[\s\S]*TS and execution analysis: start[\s\S]*Execution\/views assembly: start[\s\S]*Rust graph: start/,
+        /Capture: start[\s\S]*TS and execution analysis: start[\s\S]*Rust graph: start[\s\S]*Execution\/views assembly: start/,
     );
     assert.match(report.stderr, /Phase timings \(phase, ms\):[\s\S]*Peak RSS: \d+ MB/);
     assert.match(report.stderr, /Capture\t\d+/);
@@ -389,6 +389,6 @@ test('report facts surfaces nested tsconfigs when root tsconfig.json is absent a
         root,
     );
     assert.equal(projectFacts.status, 0, projectFacts.stderr);
-    assert.doesNotMatch(projectFacts.stdout, /no root tsconfig\.json at head/);
+    assert.doesNotMatch(projectFacts.stdout, /no root tsconfig\.json at head|relevant nested tsconfig/);
     assert.match(projectFacts.stderr, /\(4 stores, 2 bundles, /);
 });

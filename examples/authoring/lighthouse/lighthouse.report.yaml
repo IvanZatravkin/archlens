@@ -1,0 +1,59 @@
+format: archlens-report/1
+revision: directory
+title: How the lighthouse glows and the coast stays sharp
+lead: Bloom starts with a copy of the brightest pixels. Blur that copy, then add it back to the original.
+illustration:
+  credit: Original lighthouse study. The author exported each layer from a small Canvas program.
+  rows:
+    - steps:
+        - title: Draw the coast
+          png: sea.png
+          alt: A striped lighthouse above a bay. The white lamp has a hard edge.
+          caption: Keep this sharp copy. Look at the bars just below the lamp.
+          anchors:
+            - {file: bloom.js, lines: "4"}
+            - {file: bloom.js, lines: "44-150"}
+        - title: Pick out the lights
+          png: lit.png
+          alt: Only the lamp, four windows and flecks on the water remain against black.
+          caption: Keep a pixel if any RGB channel reaches 240 out of 255.
+          anchors:
+            - {file: bloom.js, lines: "5"}
+            - {file: bloom.js, lines: "12-24"}
+        - title: Spread the light
+          png: fog.png
+          alt: A soft gold disc floats above a fainter patch where the windows were.
+          caption: Blur the lights by 24 px and stack three copies to boost the glow.
+          anchors:
+            - {file: bloom.js, lines: "6"}
+            - {file: bloom.js, lines: "26-33"}
+        - title: Add the glow
+          png: glow.png
+          alt: A halo spills beyond the roof. The trees and gulls still have sharp edges.
+          caption: Black adds nothing. The trees keep their sharp edges.
+          anchors:
+            - {file: bloom.js, lines: "7"}
+            - {file: bloom.js, lines: "35-42"}
+    - title: The railing up close
+      crop: [220, 38, 258, 128]
+      compare:
+        - title: Blur the whole coast
+          png: soft.png
+          alt: The roof and railing dissolve into a blue haze with a pale centre.
+          caption: The lamp fades into the sky. The bars disappear.
+          anchors:
+            - {file: bloom.js, lines: "8"}
+            - {file: bloom.js, lines: "26-33"}
+        - title: Add the blurred lights to the sharp coast
+          png: glow.png
+          alt: Each upright is distinct, even where the halo crosses the railing.
+          caption: The halo crosses the railing. You can still count the bars.
+          anchors:
+            - {file: bloom.js, lines: "6-7"}
+            - {file: bloom.js, lines: "26-33"}
+            - {file: bloom.js, lines: "35-42"}
+      notes:
+        - title: Where to look
+          text: Both views enlarge the same patch around the lamp. The second is a detail of step 4.
+        - title: Both set the blur to 24 px
+          text: The first view blurs the coast once. In the second, the 3 in the code stacks three copies of the blurred lights before adding them to the sharp coast.

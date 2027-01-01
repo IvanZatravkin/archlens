@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 /** Same-origin, read-only hydration. Standalone reports never call fetch. */
 import type { ReviewViewsData } from '../review/model';
 import { callable } from '../review/queries';
@@ -43,6 +45,7 @@ async function compose(page: ReviewViewsData): Promise<ReviewViewsData> {
     if (rest) composer.add(JSON.parse(rest) as StoredRecord);
     return composer.finish();
 }
+// @topic review-tree-partitioning
 /** Read the page's review, composing a served one from its records, before the viewer starts. */
 export async function openReview(): Promise<void> {
     opened = undefined;
@@ -60,6 +63,7 @@ export async function openReview(): Promise<void> {
         );
     });
 }
+// @topic review-tree-partitioning
 export function openedReview(): ReviewViewsData {
     if (!opened) throw new Error('The review viewer started before its review was read.');
     return opened;
@@ -73,6 +77,7 @@ function once(data: ReviewViewsData, key: string, run: () => Promise<void>): Pro
     map.set(key, task);
     return task;
 }
+// @topic review-tree-partitioning
 export async function ensureSource(data: ReviewViewsData, side: 'base' | 'head', file: string): Promise<void> {
     if (!data.workspace?.lazy || Object.hasOwn(data.review.sources[side], file)) return;
     await once(data, `${side}:${file}`, async () => {
@@ -86,6 +91,7 @@ export async function ensureSource(data: ReviewViewsData, side: 'base' | 'head',
         });
     });
 }
+// @topic review-tree-partitioning
 export async function ensureFlow(data: ReviewViewsData, id: string): Promise<void> {
     if (!data.workspace?.lazy) return;
     if (!flows.has(data)) flows.set(data, new Set());
@@ -118,9 +124,11 @@ export async function ensureFlow(data: ReviewViewsData, id: string): Promise<voi
         flows.get(data)!.add(id);
     });
 }
+// @topic review-tree-partitioning
 export function hasFlow(data: ReviewViewsData, id: string): boolean {
     return !data.workspace?.lazy || !!flows.get(data)?.has(id);
 }
+// @topic review-tree-partitioning
 export async function ensureInspection(data: ReviewViewsData, target: InspectionTarget): Promise<void> {
     if (!data.workspace?.lazy) return;
     const files = new Set<string>();

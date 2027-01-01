@@ -1,0 +1,1 @@
+{"v":1,"steps":[["extensions",{"kind":"git-history-by-file"}],["join","head-file"],["orderBy",{"attr":"churn","direction":"desc"}],["limit",10]]}

@@ -1,5 +1,8 @@
+// @feature authored-module-diagrams
+
 import type { ArrowCheck, DiagramsData, LinkCount, OmittedLink, ResolvedBox, ResolvedDiagram } from './model';
 
+// @topic mermaid-diagram-checking
 /** An agent-facing form of one resolved diagram; another encoder can replace this one without touching resolution. */
 export interface DiagramEncoder {
     version: string;
@@ -61,6 +64,7 @@ function premises(data: DiagramsData) {
     return line('Premises (trusted configuration)', [...copies, ...folds]);
 }
 
+// @topic mermaid-diagram-checking
 export const compactText: DiagramEncoder = {
     version: 'compact-text/1',
     overview(data, d) {

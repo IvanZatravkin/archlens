@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import { parse as parseYaml } from 'yaml';
 import { FRAME_ACCESS_MODES, FRAME_LOAD_OPS } from '../connectors/model';
 import { validateDiagramConfig } from '../diagram/config';
@@ -153,6 +155,7 @@ function validateChannelsConfig(value: unknown): ChannelConfig[] {
     });
 }
 
+// @topic schema-validation
 /** Parse data-only configuration; reject typos rather than silently disabling checks. */
 export function validateConfig(value: unknown): Config {
     if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -232,6 +235,7 @@ export function validateConfig(value: unknown): Config {
     return data as Config;
 }
 
+// @topic schema-validation
 /** Parses data-only JSON or YAML configuration, refusing executable JS/TS config scripts. */
 export function parseDataOnlyConfig(text: string, filePath?: string): Config {
     if (filePath !== undefined && /\.(?:[cm]?[jt]s)$/i.test(filePath)) {

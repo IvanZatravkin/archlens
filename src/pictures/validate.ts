@@ -1,3 +1,5 @@
+// @feature review-picture-generation
+
 import {
     asObject,
     assertAllowedKeys,
@@ -8,6 +10,7 @@ import {
 } from '../core/validate';
 import type { ViewRegistryDescriptor } from './model';
 
+// @topic schema-validation
 export function validateViewRegistryDescriptor(value: unknown): ViewRegistryDescriptor {
     const obj = asObject(value, 'viewRegistryEntry');
     assertAllowedKeys(

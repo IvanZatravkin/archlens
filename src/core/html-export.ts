@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { constants } from 'node:buffer';
@@ -22,6 +24,7 @@ const viewers = {
     },
 };
 
+// @topic html-script-escaping
 /** Defend the HTML parser as well as JavaScript parsing. Source is always rendered as text. */
 export function safeJson(value: unknown): string {
     return JSON.stringify(value)

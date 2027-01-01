@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 /** History queries use explicit change units. Net endpoint equality is not inactivity. */
 import type {
     HistoryData,
@@ -21,6 +23,7 @@ export const RELATION_LABELS: Record<PartnerRelation, string> = {
     'not-analysable': 'not analysable',
 };
 export const chanceText = (p: number): string => (p < 0.001 ? p.toExponential(1) : p.toFixed(3));
+// @topic cochange-statistics
 /** Names every file by its path at the newest commit. Only renames Git detected per commit are followed; a re-added path starts a new file. */
 export function chainRenames(history: HistoryData): HistoryData {
     const forward = new Map<string, string>(),
@@ -84,6 +87,7 @@ function logChoose(n: number, k: number) {
     for (let i = logFactorials.length; i <= n; i++) logFactorials.push(logFactorials[i - 1]! + Math.log(i));
     return logFactorials[n]! - logFactorials[k]! - logFactorials[n - k]!;
 }
+// @topic cochange-statistics
 /** P(X >= shared) for X ~ Hypergeometric(all, selected, other): the one-sided Fisher's exact test. */
 export function hypergeometricTail(all: number, selected: number, other: number, shared: number): number {
     const from = Math.max(shared, other - (all - selected), 0),
@@ -93,6 +97,7 @@ export function hypergeometricTail(all: number, selected: number, other: number,
         p += Math.exp(logChoose(selected, x) + logChoose(all - selected, other - x) - logChoose(all, other));
     return Math.min(1, p);
 }
+// @topic cochange-statistics
 /** Events must carry one identity per file (see chainRenames); recorded previous names are not partners. */
 export function coChanges(events: ChangeEvent[], paths: Set<string>): CoChange[] {
     const units = events.map((e) => ({ id: e.id, paths: new Set(e.files.map((f) => f.path)) }));
@@ -143,6 +148,7 @@ function linkedFiles(index: WorkspaceIndex, paths: Set<string>): Set<string> {
     }
     return linked;
 }
+// @topic cochange-statistics
 /** Significant partners first, those without a captured link ahead; the rest keep chance order. */
 export function changePartners(
     index: WorkspaceIndex,

@@ -1,5 +1,8 @@
+// @feature decision-and-execution-analysis
+
 import type { ExecutionSnapshot } from './model';
 
+// @topic points-to-execution
 /** Keep review symbol IDs aligned with Git rename correspondence. Source spans stay
  * revision-local. Context families deliberately keep their construction identity:
  * moving an entry/factory can produce added/removed families, not a proven migration. */

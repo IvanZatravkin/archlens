@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import type {
     FrameAccessMode,
     FrameLoadOp,
@@ -30,11 +32,13 @@ const SYNTACTIC_LANGUAGE_BY_PROOF = new Map<string, SyntacticLanguage>(
     SYNTACTIC_LANGUAGES.map((lang) => [`syntactic-${lang}`, lang]),
 );
 
+// @topic report-claim-checking
 /** Returns the syntactic proof level for a language in `SYNTACTIC_LANGUAGES`. */
 export function syntacticProofFor(language: SyntacticLanguage): SyntacticProofLevel {
     return `syntactic-${language}`;
 }
 
+// @topic report-claim-checking
 /** Returns the `SyntacticLanguage` for a proof level, or `undefined` when it is not syntactic. */
 export function syntacticLanguageOf(level: string): SyntacticLanguage | undefined {
     return SYNTACTIC_LANGUAGE_BY_PROOF.get(level);
@@ -94,6 +98,13 @@ export const PROOF_DISPLAY: Record<ProofLevel, ProofDisplayMeta> = {
     fault: { label: 'fault', shortTag: 'fault', pillClass: 'proof-fault' },
 };
 
+// @topic report-claim-checking
+/** A detail to print beside its proof label, without the copy of that label it opens with. */
+export function besideLabel(proof: ProofLevel, detail: string): string {
+    const prefix = `${PROOF_DISPLAY[proof].label}: `;
+    return detail.startsWith(prefix) ? detail.slice(prefix.length) : detail;
+}
+
 export type ContractTypeKind = 'ts' | 'wgsl' | 'rust' | 'message' | 'authored';
 
 export interface ReportTypeSpec {
@@ -129,6 +140,7 @@ export type OutcomeSource = (typeof OUTCOME_SOURCES)[number];
 export type CrateMarker = (typeof CRATE_MARKERS)[number];
 export type CrateNodeMarker = (typeof CRATE_NODE_MARKERS)[number];
 
+// @topic report-claim-checking
 /** A symbol or file:line at one revision, with an optional quote that must appear in the anchored lines. */
 export interface ReportAnchorSpec {
     /** Required in a two-revision report; a single-revision report defaults it to `head`. */
@@ -282,6 +294,8 @@ export interface ReportCratePathSpec {
 export interface ReportCratesSpec {
     title?: string;
     caption?: string;
+    /** Also require changed `use` edges from `#[cfg(test)]` modules and Cargo test targets behind a drawn crate edge. */
+    testUses?: boolean;
     /** Labelled regions, drawn top-down in order; members are drawn crate or group ids. */
     bands?: Array<{ label: string; members: string[] }>;
     crates: ReportCrateSpec[];
@@ -338,6 +352,7 @@ export interface ReportFrameSpec {
     resources: ReportFrameResourceSpec[];
     steps: ReportFrameStepSpec[];
 }
+// @topic report-claim-checking
 /**
  * The authored `*.report.yaml`: bound either to base and head revisions with a fingerprint, or to one
  * `revision` (single-revision mode, where the fingerprint is optional); free text only in caption fields.
@@ -391,6 +406,7 @@ export interface ReportFinding {
     what: string;
     message: string;
 }
+// @topic report-claim-checking
 export interface ResolvedAnchor {
     side: FlowSide;
     file: string;
@@ -738,6 +754,7 @@ export interface PortFeedback {
     readonly proof: ArrowProofLevel;
 }
 
+// @topic report-claim-checking
 export function feedbackLabel(entries: readonly PortFeedback[]): string {
     return entries
         .map(({ label, proof }) =>
@@ -910,6 +927,7 @@ export interface ReportElement {
     panelId: string;
 }
 /** Serializable, resolved report: presenters read only this, never the bundle or files. */
+// @topic report-claim-checking
 export interface ReportModel {
     title: string;
     lead?: string;
@@ -948,6 +966,7 @@ export interface ReportModel {
     sources: Record<FlowSide, Record<string, string>>;
     previewFaults?: boolean;
 }
+// @topic report-claim-checking
 export interface ReportResult {
     findings: ReportFinding[];
     ok: boolean;

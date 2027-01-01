@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 /** Versioned, serialization-safe API. Never store compiler nodes in exported reports. */
 export type Status = 'added' | 'removed' | 'modified' | 'unchanged';
 export type EdgeKind =
@@ -98,8 +100,14 @@ export interface Unknown {
         | 'dynamic-import'
         | 'dynamic-boundary'
         | 'unresolved-call'
+        | 'unresolved-reference'
         | 'signature-unavailable';
     detail: string;
+    /** A selected signature describes a call's type even when several implementations are possible. */
+    selectedSignature?: Location;
+    location?: Location;
+    candidates?: Location[];
+    reason?: string;
     /** Parsed module-relative Worker URL and owner. Null means the examined site names no entry. */
     workerEntry?: { owner: string; specifier: string } | null;
 }

@@ -2,11 +2,14 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { gzipSync, gunzipSync } = require('node:zlib');
 const engineContract = require('../dist/core/engine-contract');
+const { cacheContentIdentity, computeCacheContentIdentity } = require('../dist/core/cache-identity');
+const { readCachedBundle, readCachedFacts, resolveCacheLayout } = require('../dist/cli/cache');
 const { snapshotFromText } = require('../dist/review/build');
 const { analysisCache } = require('../dist/workspace/cache');
 
@@ -53,27 +56,107 @@ test('cache keys follow engine-contract compilerIdentity and projection version'
     });
 
     const identity = originalIdentity();
-    assert.match(
-        identity,
-        /^(?:engine|arch-engine)\/\S+;ts-morph\/\S+;typescript\/\S+;yaml\/\S+;minimatch\/\S+;projection\/1$/,
-    );
+    const compiler = require('arch-engine/engine').compilerIdentity();
+    assert.match(compiler, /^typescript\/7\.1\.2:@typescript\/typescript-\S+;/);
+    assert.match(compiler, /;typescript-v4;facts\/8;/);
+    assert.doesNotMatch(compiler, /(?:^|;)ts-morph\//);
+    assert.doesNotMatch(compiler, /(?:^|;)typescript\/6\./);
+    assert.ok(identity.includes(`;${compiler};`));
+    assert.match(identity, /^arch-engine\/\S+;yaml\/\S+;minimatch\/\S+;projection\/3$/);
 
     const snap = snapshotFromText({ 'a.ts': 'export const a = 1;' }, 'one');
-    const cache = analysisCache(dir);
-    cache.analyze(snap);
+    const sha256 = (value) => createHash('sha256').update(value).digest('hex');
+    const v4Version = sha256(`workspace-cache/4\0${cacheContentIdentity()}\0${JSON.stringify({})}`);
+    const v4Key = sha256(
+        v4Version +
+            '\0' +
+            JSON.stringify({
+                files: Object.entries(snap.files).sort(([a], [b]) => a.localeCompare(b)),
+                scope: snap.scope,
+                scopeNote: snap.scopeNote,
+                inventory: snap.inventory,
+            }),
+    );
+    const staleAnalysis = { nodes: [], edges: [] };
+    fs.writeFileSync(
+        path.join(dir, `${v4Key}.json.gz`),
+        gzipSync(
+            JSON.stringify({ key: v4Key, digest: sha256(JSON.stringify(staleAnalysis)), analysis: staleAnalysis }),
+        ),
+    );
 
-    engineContract.compilerIdentity = () => identity.replace('projection/1', 'projection/2');
+    const cache = analysisCache(dir);
+    const first = cache.analyze(snap);
+    assert.ok(first.nodes.some((node) => node.file === 'a.ts'));
+    assert.deepEqual(cache.stats, { hits: 0, misses: 1, invalid: 0 });
+
+    engineContract.compilerIdentity = () => identity.replace('projection/3', 'projection/2');
     cache.analyze(snap);
     assert.deepEqual(cache.stats, { hits: 0, misses: 2, invalid: 0 });
 
     engineContract.compilerIdentity = () =>
-        'engine/0.0.0;ts-morph/0.0.0;typescript/0.0.0;yaml/0.0.0;minimatch/0.0.0;projection/1';
+        identity
+            .replace('typescript-v4;facts/8', 'ts-morph/28.0.0;typescript/6.0.2;typescript-v3;facts/7')
+            .replace('projection/3', 'projection/2');
     cache.analyze(snap);
     assert.deepEqual(cache.stats, { hits: 0, misses: 3, invalid: 0 });
 
+    engineContract.compilerIdentity = () =>
+        'engine/0.0.0;ts-morph/0.0.0;typescript/0.0.0;yaml/0.0.0;minimatch/0.0.0;projection/1';
+    cache.analyze(snap);
+    assert.deepEqual(cache.stats, { hits: 0, misses: 4, invalid: 0 });
+
     engineContract.compilerIdentity = originalIdentity;
     cache.analyze({ ...snap, label: 'renamed', revision: 'new' });
-    assert.deepEqual(cache.stats, { hits: 1, misses: 3, invalid: 0 });
+    assert.deepEqual(cache.stats, { hits: 1, misses: 4, invalid: 0 });
+});
+
+test('the installed engine must match the precise scope named in the npm alias', (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-engine-alias-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const manifest = path.join(dir, 'package.json');
+    const root = path.join(dir, 'node_modules', 'arch-engine');
+    const entry = path.join(root, 'dist', 'cjs', 'engine', 'index.js');
+    fs.mkdirSync(path.dirname(entry), { recursive: true });
+    fs.writeFileSync(manifest, JSON.stringify({ dependencies: { 'arch-engine': 'npm:@approved/arch-engine@0.2.2' } }));
+    const installed = path.join(root, 'package.json');
+    fs.writeFileSync(installed, JSON.stringify({ name: '@approved/arch-engine' }));
+    assert.equal(engineContract.resolvePackageRoot('arch-engine', entry, manifest), root);
+    for (const name of ['@other/arch-engine', '@approved/unrelated', 'arch-engine']) {
+        fs.writeFileSync(installed, JSON.stringify({ name }));
+        assert.throws(() => engineContract.resolvePackageRoot('arch-engine', entry, manifest), /Cannot resolve/);
+    }
+});
+
+test('missing identity bypasses warm workspace and CLI caches without publishing a replacement', (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-cache-bypass-'));
+    const original = engineContract.compilerIdentity;
+    t.after(() => {
+        engineContract.compilerIdentity = original;
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+    const snapshot = snapshotFromText({ 'a.ts': 'export const a = 1;' }, 'one');
+    const cache = analysisCache(dir);
+    const first = cache.analyze(snapshot);
+    const files = fs.readdirSync(dir);
+    assert.equal(files.length, 1);
+    const warm = cacheContentIdentity();
+    assert.ok(warm);
+    engineContract.compilerIdentity = () => undefined;
+    assert.equal(cacheContentIdentity(), undefined);
+    assert.equal(computeCacheContentIdentity(), undefined);
+    const layout = resolveCacheLayout({ repo: dir, cwd: dir, warn() {} });
+    assert.equal(layout.disabledReason, 'no-content-identity');
+    assert.equal(layout.enabled, false);
+    assert.equal(readCachedBundle(layout, '0'.repeat(64)), undefined);
+    assert.equal(readCachedFacts(layout, '0'.repeat(64)), undefined);
+    assert.deepEqual(cache.analyze(snapshot).nodes, first.nodes);
+    assert.deepEqual(cache.stats, { hits: 0, misses: 2, invalid: 0 });
+    assert.deepEqual(fs.readdirSync(dir), files);
+    engineContract.compilerIdentity = original;
+    assert.equal(cacheContentIdentity(), warm);
+    cache.analyze(snapshot);
+    assert.equal(cache.stats.hits, 1);
 });
 
 test('warmed old, corrupt, mismatched, or symlinked cache entries safely miss and rebuild', (t) => {

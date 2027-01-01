@@ -1,36 +1,17 @@
+// @feature workspace-review-viewer
+
 import { deltaFlow, type DeltaFlowNode } from '../decision/delta-flow';
 import type { FlowFunction } from '../decision/model';
 import { element as el, button } from '../atlas-viewer/dom';
 import type { Inspect } from './inspection';
 const NS = 'http://www.w3.org/2000/svg';
-/** One literal, readable column. Cross/skip edges use exterior rails, never travel through blocks. */
-export function renderDeltaFlow(
-    a: FlowFunction | undefined,
-    b: FlowFunction | undefined,
+function renderDeltaNodes(
+    graph: ReturnType<typeof deltaFlow>,
+    canvas: HTMLElement,
+    nodes: Map<string, HTMLElement>,
     id: string,
     inspect: Inspect,
-    choice?: string,
-): HTMLElement {
-    const graph = deltaFlow(a, b, choice),
-        host = el('div', 'delta-flow');
-    host.dataset.graph = JSON.stringify(graph);
-    host.setAttribute('role', 'group');
-    host.setAttribute('aria-label', 'Unified control-flow change');
-    const legend = el('div', 'delta-legend');
-    for (const [status, label] of [
-        ['unchanged', '· retained'],
-        ['removed', '− removed'],
-        ['added', '+ added'],
-    ])
-        legend.append(el('span', status, label));
-    host.append(legend);
-    const canvas = el('div', 'delta-canvas'),
-        nodes = new Map<string, HTMLElement>();
-    const svg = document.createElementNS(NS, 'svg');
-    svg.classList.add('delta-wires');
-    svg.setAttribute('aria-label', 'Revision-aware flow connections');
-    svg.setAttribute('role', 'img');
-    canvas.append(svg);
+): void {
     const open = (n: DeltaFlowNode) =>
         inspect({
             kind: 'decision-evidence',
@@ -69,6 +50,37 @@ export function renderDeltaFlow(
         canvas.append(div);
         nodes.set(n.id, div);
     }
+}
+// @topic viewer-dom-inspection
+/** One literal, readable column. Cross/skip edges use exterior rails, never travel through blocks. */
+export function renderDeltaFlow(
+    a: FlowFunction | undefined,
+    b: FlowFunction | undefined,
+    id: string,
+    inspect: Inspect,
+    choice?: string,
+): HTMLElement {
+    const graph = deltaFlow(a, b, choice),
+        host = el('div', 'delta-flow');
+    host.dataset.graph = JSON.stringify(graph);
+    host.setAttribute('role', 'group');
+    host.setAttribute('aria-label', 'Unified control-flow change');
+    const legend = el('div', 'delta-legend');
+    for (const [status, label] of [
+        ['unchanged', '· retained'],
+        ['removed', '− removed'],
+        ['added', '+ added'],
+    ])
+        legend.append(el('span', status, label));
+    host.append(legend);
+    const canvas = el('div', 'delta-canvas'),
+        nodes = new Map<string, HTMLElement>();
+    const svg = document.createElementNS(NS, 'svg');
+    svg.classList.add('delta-wires');
+    svg.setAttribute('aria-label', 'Revision-aware flow connections');
+    svg.setAttribute('role', 'img');
+    canvas.append(svg);
+    renderDeltaNodes(graph, canvas, nodes, id, inspect);
     host.append(canvas);
     const note = el('details', 'delta-path-help');
     note.append(

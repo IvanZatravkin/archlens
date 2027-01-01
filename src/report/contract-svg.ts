@@ -1,10 +1,14 @@
+// @feature checked-change-reports
+
 import { PROOF_DISPLAY, type ArrowKind, type PortBundleSummary, type PortModel, type ProofLevel } from './model';
 
+// @topic svg-diagram-drawing
 export interface SvgPoint {
     x: number;
     y: number;
 }
 
+// @topic svg-diagram-drawing
 export interface SvgRect extends SvgPoint {
     w: number;
     h: number;
@@ -19,6 +23,7 @@ export interface PortRowText {
     panelId?: string;
 }
 
+// @topic svg-diagram-drawing
 export interface PortRowGeometry {
     port: PortModel;
     boxId: string;
@@ -29,7 +34,8 @@ export interface PortRowGeometry {
     nameText: PortRowText;
     typeText?: PortRowText;
     toTagText?: PortRowText;
-    proofPill: SvgRect & { text: string; cls: string };
+    /** Only on a port whose claim is not checked, authored or at fault. */
+    proofPill?: SvgRect & { text: string; cls: string };
 }
 
 export interface BundleTextLine {
@@ -41,6 +47,7 @@ export interface BundleTextLine {
     proofFor?: string;
 }
 
+// @topic svg-diagram-drawing
 export interface BundleBracketGeometry {
     summary: PortBundleSummary;
     pictureId: string;
@@ -50,14 +57,17 @@ export interface BundleBracketGeometry {
     lines: BundleTextLine[];
 }
 
+// @topic xml-escaping
 export const escSvg = (s: unknown): string =>
     String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
+// @topic svg-diagram-drawing
 /** Maps any proof level to its shared visual-grammar CSS class(es). */
 export function proofWireClasses(proof: ProofLevel): string[] {
     return [PROOF_DISPLAY[proof].pillClass];
 }
 
+// @topic svg-diagram-drawing
 /** Renders a rounded pill badge SVG pair (`pill-r` + `pill-t`) with optional semantic classes. */
 export function renderBadgePillSvg(rect: SvgRect, text: string, cls = ''): string {
     const rx = Math.min(8, Math.floor(rect.h / 2));
@@ -66,6 +76,7 @@ export function renderBadgePillSvg(rect: SvgRect, text: string, cls = ''): strin
     return `<rect class="pill-r${clsPart}" x="${rect.x}" y="${rect.y}" width="${rect.w}" height="${rect.h}" rx="${rx}"/><text class="t-badge pill-t${clsPart}" x="${rect.x + rect.w / 2}" y="${ty}" text-anchor="middle">${escSvg(text)}</text>`;
 }
 
+// @topic svg-diagram-drawing
 /** Renders one module contract port row inside a box, including pin, tags, name, type/typeRef link, and proof pill. */
 export function renderPortRowSvg(port: PortRowGeometry): string {
     const p = port.port;
@@ -81,7 +92,7 @@ export function renderPortRowSvg(port: PortRowGeometry): string {
     const toTagPart = port.toTagText
         ? `<text class="t-port-tag" x="${port.toTagText.x}" y="${port.toTagText.y}">${escSvg(port.toTagText.text)}</text>`
         : '';
-    const proofPart = renderBadgePillSvg(port.proofPill, port.proofPill.text, port.proofPill.cls);
+    const proofPart = port.proofPill ? renderBadgePillSvg(port.proofPill, port.proofPill.text, port.proofPill.cls) : '';
     const fullType = p.displayType ?? p.typeRef;
     const ariaParts = [p.direction, p.name, fullType, PROOF_DISPLAY[p.proof].label].filter(Boolean);
     const titleParts = [
@@ -94,6 +105,7 @@ export function renderPortRowSvg(port: PortRowGeometry): string {
     return `<g class="port-row${port.twoLine ? ' port-row-2l' : ''}${wiringCls} ${proofCls}" data-open="${escSvg(p.panelId)}" tabindex="0" role="button" aria-label="${escSvg(ariaParts.join(' '))}"><title>${escSvg(titleParts.join(' — '))}</title><rect class="port-row-bg" x="${port.rowRect.x}" y="${port.rowRect.y}" width="${port.rowRect.w}" height="${port.rowRect.h}" rx="3"/><circle class="port-pin ${p.direction} ${proofCls}" cx="${port.pin.x}" cy="${port.pin.y}" r="3.5"/>${sourceTagPart}<text class="t-port-name" x="${port.nameText.x}" y="${port.nameText.y}">${escSvg(port.nameText.text)}</text>${typePart}${toTagPart}${proofPart}</g>`;
 }
 
+// @topic svg-diagram-drawing
 /** Renders a bundled wire group with bracket rail paths, `stroke-width: 3.5` bundled wire, and `N ports: ...` label. */
 export function renderBundleBracketSvg(bundle: BundleBracketGeometry): string {
     const s = bundle.summary;
@@ -110,6 +122,7 @@ export function renderBundleBracketSvg(bundle: BundleBracketGeometry): string {
     return `<g class="wire bundle ${bundle.arrowKind} ${proofCls}" data-open="${escSvg(s.panelId)}" tabindex="0" role="button" aria-label="${escSvg(`${s.label} (${PROOF_DISPLAY[s.proof].label})`)}" data-wire-id="${escSvg(s.id)}">${rails}<path class="bundle-wire w" d="${d}" stroke-width="3.5" marker-end="url(#${escSvg(bundle.pictureId)}-tip-${bundle.arrowKind}${tipSuffix})"/><path class="hit" d="${d}"/>${labels}</g>`;
 }
 
+// @topic svg-diagram-drawing
 /** Shared CSS rules for contract ports, bundles, navigation links, and proof grammar using `--al-*` tokens only. */
 export function contractCssRules(): string {
     return [

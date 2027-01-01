@@ -1,0 +1,13 @@
+[package]
+name = "archlens-inputs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+archlens-core.workspace = true
+archlens-runtime.workspace = true
+indexmap.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import type { Engine, Entity } from 'arch-engine/engine';
 import type { WgslIrStructFact } from 'arch-engine/wgsl';
 import type { SourceNode } from '../core/model';
@@ -357,6 +359,7 @@ function normalizeBodyDelimiters(text: string): string {
         .replace(/;+$/, '');
 }
 
+// @topic report-claim-checking
 /**
  * Strips outer declaration wrappers (`export`, `declare`, `pub`, `interface <Name>`, `type <Name> =`,
  * `struct <Name>`) and normalizes whitespace, punctuation spacing, and `{...}` field delimiters (`;` vs `,`).
@@ -522,6 +525,7 @@ function elideSingleParam(param: string, isRustOrMethodContext: boolean): string
     return `${rawLhs}${suffix}: ${elidedRhs}`;
 }
 
+// @topic report-claim-checking
 /**
  * Strips parameter identifiers before `:` in function signatures (`(doc: A, f?: B) => R` -> `(A, B?) => R`)
  * while preserving Rust receiver parameters (`self`, `&self`, `&mut self`, `&'a mut self`) and non-signature types.
@@ -737,6 +741,7 @@ function normalizeSingleArgArrowParens(norm: string): string {
     return norm;
 }
 
+// @topic report-claim-checking
 /**
  * Compares authored and derived type/signature texts semantically: strips matching outer declaration
  * wrappers (`export interface Name`, `struct Name`, `type Name =`), normalizes `{...}` field delimiters,
@@ -912,6 +917,7 @@ function findRustTypeDef(src: string, ident: string): { definition: string; line
     return undefined;
 }
 
+// @topic report-claim-checking
 export interface ResolvePortDefsInput {
     spec: ReportPortSpec;
     authoredType?: string;
@@ -1095,6 +1101,7 @@ function resolveRustTypeDef(
  * Resolves `typeRef` definitions and referenced PascalCase WGSL/TS/Rust struct/interface/type
  * declarations from captured snapshots and active engines for display inside port click panels.
  */
+// @topic report-claim-checking
 export function resolveReferencedPortDefinitions(input: ResolvePortDefsInput): ResolvedPortTypeDef[] {
     const {
         spec,

@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import { parse } from 'yaml';
 import {
     asObject,
@@ -118,6 +120,7 @@ function parseLane(raw: unknown, where: string): AuthoredFlowLaneSpec {
     };
 }
 
+// @topic schema-validation
 export function parseAuthoredFlows(raw: string | Buffer, sourcePath?: string): AuthoredFlowsDocument {
     const bytes = typeof raw === 'string' ? Buffer.byteLength(raw, 'utf8') : raw.byteLength;
     if (bytes > FLOWS_MAX_INPUT_BYTES) {

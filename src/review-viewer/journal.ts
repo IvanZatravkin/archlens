@@ -1,9 +1,13 @@
+// @feature workspace-review-viewer
+
+// @topic viewer-dom-inspection
 /** Bounded, in-session review history. Breadcrumbs are deliberately not stored here. */
 export interface Visit<T> {
     id: number;
     value: T;
     label: string;
 }
+// @topic viewer-dom-inspection
 export class Journal<T> {
     private visits: Visit<T>[] = [];
     private cursor = -1;

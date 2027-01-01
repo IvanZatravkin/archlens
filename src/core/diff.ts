@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import {
     Analysis,
     Config,
@@ -20,6 +22,7 @@ function signatureChanged(before: SourceNode | undefined, after: SourceNode | un
     if ([before, after].some((n) => n.signatureEvidence?.some((e) => e.status === 'unavailable'))) return null;
     return before.signature !== after.signature;
 }
+// @feature impact-depth-review
 export function compare(
     base: Analysis,
     head: Analysis,

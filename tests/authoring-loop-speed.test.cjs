@@ -7,22 +7,35 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { Writable } = require('node:stream');
 const { wgslFactsKey } = require('arch-engine/wgsl');
 const { rustParserWasmPath } = require('arch-engine/rust');
+const { storeCacheFileName } = require('arch-engine/snapshot');
 const { cacheContentIdentity, computeCacheContentIdentity } = require('../dist/core/cache-identity');
 const { validateConfig } = require('../dist/core/config');
 const {
     bundleCacheKey,
     createCacheRunStats,
+    createDeferredStoreCache,
     formatCacheSummary,
     openWrappedStoreCache,
     pruneCache,
     readCachedBundle,
+    readCachedFacts,
     resolveCacheLayout,
     writeCachedBundle,
+    writeCachedFacts,
 } = require('../dist/cli/cache');
+const {
+    PARALLEL_ANALYSIS_MIN_FREE_BYTES,
+    availableMemoryBytes,
+    canAnalyzeSidesInParallel,
+    startReviewAnalysisWorkers,
+} = require('../dist/cli/review-workers');
+const { writeFactsAndPersist } = require('../dist/cli/report');
 const { getRustParserKey, getWgslParser } = require('../dist/cli/wgsl-loader');
 const { openReportEngine, reportQueryAnchorSides, sideHasWgslSources } = require('../dist/report/engine-anchor');
+const { renderFactsText, reportFacts } = require('../dist/report/facts');
 const { parseReportFile } = require('../dist/report/file');
 const { resolveReport } = require('../dist/report/resolve');
 const { assembleReviewBundle } = require('../dist/review/assemble');
@@ -31,6 +44,8 @@ const { getRustParser } = require('../dist/rust/modules');
 
 const ROOT = path.resolve(__dirname, '..');
 const REV = 'a'.repeat(40);
+const storeCacheSuffix = storeCacheFileName('cache-key').slice('cache-key'.length);
+const isStoreCacheFile = (file) => file.endsWith(storeCacheSuffix);
 
 function runGit(repo, args) {
     const res = spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8', timeout: 20_000 });
@@ -161,7 +176,7 @@ test('resolveCacheLayout rejects cache directories inside repo, review, or cwd g
     assert.equal(fromEnv.cacheRoot, path.resolve(outsideDir));
 });
 
-test('wrapped StoreCache uses gzip files and pruneCache removes legacy JSON stores', (t) => {
+test('wrapped StoreCache uses the engine codec filename and pruneCache removes stale stores', (t) => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-gzip-store-cache-'));
     t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -172,10 +187,10 @@ test('wrapped StoreCache uses gzip files and pruneCache removes legacy JSON stor
         contentIdentity: 'a'.repeat(64),
     });
     const key = 'gzip-store-key';
-    const payload = { v: 6, key, outputs: [], catalogs: [] };
+    const payload = { v: 8, key, outputs: [], catalogs: [] };
     const stats = createCacheRunStats();
     const storeCache = openWrappedStoreCache(layout, layout.excludeRoots, stats);
-    const storeFile = path.join(layout.engineDir, `${key}.json.gz`);
+    const storeFile = path.join(layout.engineDir, storeCacheFileName(key));
 
     storeCache.set(key, payload);
     assert.equal(fs.existsSync(storeFile), true);
@@ -186,12 +201,15 @@ test('wrapped StoreCache uses gzip files and pruneCache removes legacy JSON stor
 
     const legacyFile = path.join(layout.engineDir, 'legacy.json');
     fs.writeFileSync(legacyFile, JSON.stringify(payload));
+    const oldGzipFile = path.join(layout.engineDir, 'previous-v7.json.gz');
+    fs.writeFileSync(oldGzipFile, 'previous cache payload');
     const pruned = pruneCache(layout, { maxEngineBytes: 0, stats });
 
     assert.equal(fs.existsSync(storeFile), true);
     assert.equal(fs.existsSync(legacyFile), false);
+    assert.equal(fs.existsSync(oldGzipFile), false);
     assert.equal(pruned.engineCount, 1);
-    assert.equal(pruned.prunedStores, 1);
+    assert.equal(pruned.prunedStores, 2);
 });
 
 test('StoreCache hits deterministically with Rust + WGSL parserKeys, touches mtime, cleans orphans, and preserves active files on prune', async (t) => {
@@ -392,6 +410,36 @@ test('bundleCacheKey invalidates on manifest references, writeCachedBundle/readC
     fs.writeFileSync(path.join(layout.bundleDir, key1, 'report', 'folder.json'), '{broken');
     assert.equal(readCachedBundle(layout, key1, statsRead), undefined);
     assert.equal(statsRead.bundleMisses, 1);
+});
+
+test('CLI bundles from a previous compiler miss before either revision is reused', async (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-bundle-producer-'));
+    const contract = require('../dist/core/engine-contract');
+    const current = contract.compilerIdentity;
+    t.after(() => {
+        contract.compilerIdentity = current;
+        fs.rmSync(tmp, { recursive: true, force: true });
+    });
+    const config = validateConfig({});
+    const snap = { ...snapshotFromText({ 'a.ts': 'export const a = 1;' }, 'One'), revision: REV };
+    const data = await assembleReviewBundle(snap, snap, { config, title: 'repo' });
+    const paths = { repo: path.join(tmp, 'repo'), cacheDir: path.join(tmp, 'cache'), cwd: tmp };
+    const input = { baseRevision: REV, headRevision: REV, config, allowRevisionMismatch: false, repoTitle: 'repo' };
+    contract.compilerIdentity = () => 'arch-engine/0.2.1;ts-morph/28.0.0;typescript/6.0.2;projection/1';
+    const old = resolveCacheLayout(paths);
+    const oldKey = bundleCacheKey(old, input);
+    writeCachedBundle(old, oldKey, data);
+    assert.ok(readCachedBundle(old, oldKey));
+
+    contract.compilerIdentity = current;
+    const layout = resolveCacheLayout(paths);
+    const key = bundleCacheKey(layout, input);
+    assert.notEqual(layout.engineDir, old.engineDir);
+    assert.notEqual(layout.bundleDir, old.bundleDir);
+    assert.notEqual(key, oldKey);
+    assert.equal(readCachedBundle(layout, key), undefined);
+    writeCachedBundle(layout, key, data);
+    assert.equal(readCachedBundle(layout, key).review.head.revision, REV);
 });
 
 test('storedReviewSnapshot compatibility and reportQueryAnchorSides walking types and box ports', async () => {
@@ -657,8 +705,8 @@ test('cache temp cleanup preserves live sibling PIDs, tolerates concurrent ENOEN
     fs.mkdirSync(deadBundleTmp, { recursive: true });
 
     // Simulate concurrent ENOENT between readdirSync and statSync / unlinkSync during pruneCache.
-    const vanishingStore = path.join(layout.engineDir, 'vanishing.json.gz');
-    const evictedStore = path.join(layout.engineDir, 'evicted.json.gz');
+    const vanishingStore = path.join(layout.engineDir, storeCacheFileName('vanishing'));
+    const evictedStore = path.join(layout.engineDir, storeCacheFileName('evicted'));
     fs.writeFileSync(vanishingStore, '{"v":5}');
     fs.writeFileSync(evictedStore, '{"v":5,"pad":"123456"}');
 
@@ -771,48 +819,33 @@ test('facts populates store cache, non-execution config reuses stores, review ho
             }),
         );
 
-        const facts1 = spawnSync(
-            process.execPath,
-            [
-                path.join(ROOT, 'dist/cli/report.js'),
-                'facts',
-                '--repo',
-                repo,
-                '--base',
-                baseSha,
-                '--head',
-                headSha,
-                '--config',
-                cfgA,
-                '--cache',
-                cacheDir,
-            ],
-            { encoding: 'utf8', timeout: 60_000 },
-        );
+        const runFacts = (config, ...args) =>
+            spawnSync(
+                process.execPath,
+                [
+                    path.join(ROOT, 'dist/cli/report.js'),
+                    'facts',
+                    '--repo',
+                    repo,
+                    '--base',
+                    baseSha,
+                    '--head',
+                    headSha,
+                    '--config',
+                    config,
+                    '--cache',
+                    cacheDir,
+                    ...args,
+                ],
+                { encoding: 'utf8', timeout: 60_000 },
+            );
+        const facts1 = runFacts(cfgA);
         assert.equal(facts1.status, 0, facts1.stderr);
         assert.match(facts1.stderr, /\(2 stores, 1 bundles, /);
         const fp = facts1.stdout.match(/fingerprint: (\S+)/)[1];
 
         // Changing non-execution config misses bundle cache but hits both TS+execution stores.
-        const facts2 = spawnSync(
-            process.execPath,
-            [
-                path.join(ROOT, 'dist/cli/report.js'),
-                'facts',
-                '--repo',
-                repo,
-                '--base',
-                baseSha,
-                '--head',
-                headSha,
-                '--config',
-                cfgB,
-                '--cache',
-                cacheDir,
-                '--timings',
-            ],
-            { encoding: 'utf8', timeout: 60_000 },
-        );
+        const facts2 = runFacts(cfgB, '--timings');
         assert.equal(facts2.status, 0, facts2.stderr);
         assert.match(facts2.stderr, /\(2 stores, 2 bundles, /);
 
@@ -882,7 +915,395 @@ test('facts populates store cache, non-execution config reuses stores, review ho
         );
         assert.equal(checkTimed.status, 0, checkTimed.stdout + checkTimed.stderr);
         assert.match(checkTimed.stderr, /Phase timings \(phase, ms\):\nBundle cache read\t\d+\nReport check\t\d+/);
+
+        const bundleRoot = path.join(cacheDir, 'review-bundles');
+        for (const contentId of fs.readdirSync(bundleRoot)) {
+            const contentDir = path.join(bundleRoot, contentId);
+            for (const key of fs.readdirSync(contentDir)) {
+                const bundleDir = path.join(contentDir, key);
+                if (fs.existsSync(path.join(bundleDir, 'facts.json'))) {
+                    fs.rmSync(path.join(bundleDir, 'report'), { recursive: true, force: true });
+                }
+            }
+        }
+        const sidecarHit = runFacts(cfgB, '--timings');
+        assert.equal(sidecarHit.status, 0, sidecarHit.stderr);
+        assert.equal(sidecarHit.stdout, facts2.stdout);
+        assert.match(sidecarHit.stderr, /\(3 stores, 2 bundles,/);
+        assert.doesNotMatch(sidecarHit.stderr, /Bundle cache read|Inventoried /);
     } finally {
         fs.rmSync(tmp, { recursive: true, force: true });
     }
+});
+
+test('facts sidecar rejects checksum corruption and recovers on rewrite', (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-facts-cache-'));
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+    const layout = resolveCacheLayout({
+        repo: path.join(tmp, 'repo'),
+        cacheDir: path.join(tmp, 'cache'),
+        cwd: tmp,
+        contentIdentity: 'b'.repeat(64),
+    });
+    const key = 'c'.repeat(64);
+    const text = 'facts output\n';
+    assert.equal(writeCachedFacts(layout, key, text), true);
+    assert.equal(readCachedFacts(layout, key), text);
+
+    const factsPath = path.join(layout.bundleDir, key, 'facts.json');
+    const payload = JSON.parse(fs.readFileSync(factsPath, 'utf8'));
+    payload.sha256 = '0'.repeat(64);
+    fs.writeFileSync(factsPath, JSON.stringify(payload));
+    assert.equal(readCachedFacts(layout, key), undefined);
+    assert.equal(writeCachedFacts(layout, key, text), true);
+    assert.equal(readCachedFacts(layout, key), text);
+});
+
+test('a linked bundle directory cannot redirect facts reads or writes into the repo', (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-linked-bundle-'));
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    const repo = path.join(tmp, 'repo');
+    const layout = resolveCacheLayout({
+        repo,
+        cacheDir: path.join(tmp, 'cache'),
+        cwd: tmp,
+        contentIdentity: 'b'.repeat(64),
+    });
+    const key = 'a'.repeat(64);
+    const directory = path.join(layout.bundleDir, key);
+    assert.equal(writeCachedFacts(layout, key, 'original'), true);
+    fs.renameSync(directory, repo);
+    fs.symlinkSync(repo, directory, 'junction');
+    assert.equal(readCachedFacts(layout, key), undefined);
+    assert.equal(writeCachedFacts(layout, key, 'replacement'), false);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(repo, 'facts.json'), 'utf8')).text, 'original');
+});
+
+test('facts cache separates validated config orders with different fingerprints', async (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-facts-config-order-'));
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+    const layout = resolveCacheLayout({
+        repo: path.join(tmp, 'repo'),
+        cacheDir: path.join(tmp, 'cache'),
+        cwd: tmp,
+        contentIdentity: 'e'.repeat(64),
+    });
+    const configA = validateConfig({
+        execution: { entries: [{ file: 'src/lib.ts', kind: 'node-main' }] },
+        frame: { callShapes: [{ mode: 'sample', pattern: 'draw(', label: 'draw' }] },
+    });
+    const configB = validateConfig({
+        frame: { callShapes: [{ label: 'draw', pattern: 'draw(', mode: 'sample' }] },
+        execution: { entries: [{ kind: 'node-main', file: 'src/lib.ts' }] },
+    });
+    const keyFor = (config) =>
+        bundleCacheKey(layout, {
+            baseRevision: REV,
+            headRevision: REV,
+            config,
+            allowRevisionMismatch: false,
+            repoTitle: 'repo',
+        });
+    const keyA = keyFor(configA);
+    const keyB = keyFor(configB);
+    assert.notEqual(keyA, keyB);
+
+    const snapshot = {
+        ...snapshotFromText({ 'tsconfig.json': '{}', 'src/lib.ts': 'export function draw() {}\n' }, 'repo'),
+        revision: REV,
+    };
+    const dataA = await assembleReviewBundle(snapshot, snapshot, { config: configA, title: 'repo' });
+    const dataB = await assembleReviewBundle(snapshot, snapshot, { config: configB, title: 'repo' });
+    const factsA = renderFactsText(reportFacts(dataA));
+    const factsB = renderFactsText(reportFacts(dataB));
+    assert.notEqual(factsA, factsB);
+    assert.equal(writeCachedFacts(layout, keyA, factsA), true);
+    assert.equal(readCachedFacts(layout, keyA), factsA);
+    assert.equal(readCachedFacts(layout, keyB), undefined);
+});
+
+test('facts persistence waits for the writable completion callback', async () => {
+    let releaseWrite;
+    let persisted = false;
+    let written = '';
+    const output = new Writable({
+        write(chunk, _encoding, callback) {
+            written += chunk.toString();
+            releaseWrite = callback;
+        },
+    });
+    const completion = writeFactsAndPersist(
+        'facts',
+        async () => {
+            assert.equal(written, 'facts');
+            persisted = true;
+        },
+        output,
+    );
+
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(written, 'facts');
+    assert.equal(persisted, false);
+    assert.equal(typeof releaseWrite, 'function');
+    releaseWrite();
+    await completion;
+    assert.equal(persisted, true);
+    output.end();
+});
+
+test('facts output errors reject without running cache persistence', async () => {
+    let persisted = false;
+    const output = new Writable({ write() {} });
+    const completion = writeFactsAndPersist(
+        'facts',
+        async () => {
+            persisted = true;
+        },
+        output,
+    );
+
+    await new Promise((resolve) => setImmediate(resolve));
+    output.destroy(new Error('broken stdout'));
+    await assert.rejects(completion, /broken stdout/);
+    assert.equal(persisted, false);
+});
+
+test('review workers preserve synchronous facts and store bytes', { timeout: 60_000 }, async (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-review-workers-'));
+    let workers;
+    t.after(async () => {
+        await workers?.cancel();
+        fs.rmSync(tmp, { recursive: true, force: true });
+    });
+
+    const config = validateConfig({ execution: { entries: [{ file: 'src/lib.ts', kind: 'node-main' }] } });
+    const files = (result) => ({
+        'tsconfig.json': '{"compilerOptions":{"strict":true}}',
+        'src/lib.ts': `export function work(): number { return ${result}; }\n`,
+    });
+    const base = { ...snapshotFromText(files(1), 'base'), revision: 'base' };
+    const head = { ...snapshotFromText(files(2), 'head'), revision: 'head' };
+    const layout = resolveCacheLayout({
+        repo: path.join(tmp, 'repo'),
+        cacheDir: path.join(tmp, 'cache'),
+        cwd: tmp,
+        contentIdentity: 'd'.repeat(64),
+    });
+    const serialLayout = resolveCacheLayout({
+        repo: path.join(tmp, 'repo'),
+        cacheDir: path.join(tmp, 'serial-cache'),
+        cwd: tmp,
+        contentIdentity: 'd'.repeat(64),
+    });
+    workers = startReviewAnalysisWorkers(base, head, config, layout);
+
+    const workerData = await assembleReviewBundle(base, head, {
+        config,
+        title: 'Worker parity',
+        analysis: workers.ready,
+    });
+    const serialData = await assembleReviewBundle(base, head, {
+        config,
+        title: 'Worker parity',
+        storeCache: openWrappedStoreCache(serialLayout, serialLayout.excludeRoots, createCacheRunStats()),
+    });
+    assert.equal(renderFactsText(reportFacts(workerData)), renderFactsText(reportFacts(serialData)));
+    assert.deepEqual(
+        fs.existsSync(layout.engineDir) ? fs.readdirSync(layout.engineDir).filter(isStoreCacheFile) : [],
+        [],
+    );
+
+    const flushed = await workers.flush();
+    assert.deepEqual(flushed.errors, []);
+    assert.deepEqual(
+        flushed.summaries.map((summary) => summary.pendingKeys.length),
+        [1, 1],
+    );
+    assert.equal(flushed.writtenKeys.length, 2);
+    const workerFiles = flushed.writtenKeys.map((key) => storeCacheFileName(key)).sort();
+    const workerDirectoryFiles = fs.readdirSync(layout.engineDir).filter(isStoreCacheFile).sort();
+    const serialDirectoryFiles = fs.readdirSync(serialLayout.engineDir).filter(isStoreCacheFile).sort();
+    assert.deepEqual(workerDirectoryFiles, workerFiles);
+    assert.deepEqual(serialDirectoryFiles, workerFiles);
+    for (const file of workerFiles) {
+        assert.deepEqual(
+            fs.readFileSync(path.join(layout.engineDir, file)),
+            fs.readFileSync(path.join(serialLayout.engineDir, file)),
+        );
+    }
+});
+
+test('workers write a shared store key once across distinct snapshots', { timeout: 60_000 }, async (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-shared-key-'));
+    const layout = resolveCacheLayout({
+        repo: path.join(tmp, 'repo'),
+        cacheDir: path.join(tmp, 'cache'),
+        cwd: tmp,
+        contentIdentity: 'f'.repeat(64),
+    });
+    const base = snapshotFromText({ 'tsconfig.json': '{}', 'src/lib.ts': 'export const x = 1;' }, 'repo');
+    const workers = startReviewAnalysisWorkers(base, { ...base }, validateConfig({}), layout);
+    t.after(async () => {
+        await workers.cancel();
+        fs.rmSync(tmp, { recursive: true, force: true });
+    });
+    await workers.ready;
+    const { writtenKeys, errors, summaries } = await workers.flush();
+    assert.deepEqual(errors, []);
+    assert.equal(writtenKeys.length, 1);
+    assert.deepEqual(
+        summaries.map(({ pendingKeys }) => pendingKeys),
+        [writtenKeys, writtenKeys],
+    );
+});
+
+test('one invalid project rejects the worker pair and allows cleanup', { timeout: 60_000 }, async (t) => {
+    const base = snapshotFromText({ 'tsconfig.json': '{}', 'lib.ts': 'export const x = 1;' }, 'base');
+    const head = snapshotFromText({ 'lib.ts': 'export const x = 2;' }, 'head');
+    const workers = startReviewAnalysisWorkers(base, head, validateConfig({ project: 'tsconfig.json' }), {
+        enabled: false,
+    });
+    t.after(workers.cancel);
+    await assert.rejects(workers.ready, /Project config not present in snapshot: tsconfig.json/);
+});
+
+test('parallel worker gate uses cgroup v2 headroom when tighter than host free memory', () => {
+    const gib = 1024 ** 3;
+    const readCgroup = (max, current) => (file) => (file.endsWith('memory.max') ? max : current);
+    assert.equal(
+        availableMemoryBytes({
+            freemem: () => 32 * gib,
+            readFile: readCgroup(`${50 * gib}\n`, `${30 * gib}\n`),
+        }),
+        20 * gib,
+    );
+    assert.equal(
+        availableMemoryBytes({
+            freemem: () => 16 * gib,
+            readFile: readCgroup('max\n', `${30 * gib}\n`),
+        }),
+        16 * gib,
+    );
+    assert.equal(
+        availableMemoryBytes({
+            freemem: () => 16 * gib,
+            readFile: readCgroup(`${50 * gib}\n`, `${55 * gib}\n`),
+        }),
+        0,
+    );
+    assert.equal(
+        availableMemoryBytes({
+            freemem: () => 16 * gib,
+            readFile: () => {
+                throw new Error('ENOENT');
+            },
+        }),
+        16 * gib,
+    );
+    assert.equal(canAnalyzeSidesInParallel(PARALLEL_ANALYSIS_MIN_FREE_BYTES - 1), false);
+    assert.equal(canAnalyzeSidesInParallel(PARALLEL_ANALYSIS_MIN_FREE_BYTES), true);
+});
+
+test('sequential review workers flush base before head and preserve parity', { timeout: 60_000 }, async (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-seq-workers-'));
+    let workers;
+    t.after(async () => {
+        await workers?.cancel();
+        fs.rmSync(tmp, { recursive: true, force: true });
+    });
+
+    const config = validateConfig({});
+    const base = {
+        ...snapshotFromText({ 'tsconfig.json': '{}', 'src/lib.ts': 'export const x = 1;\n' }, 'base'),
+        revision: 'base',
+    };
+    const head = {
+        ...snapshotFromText({ 'tsconfig.json': '{}', 'src/lib.ts': 'export const x = 2;\n' }, 'head'),
+        revision: 'head',
+    };
+    const layout = resolveCacheLayout({
+        repo: path.join(tmp, 'repo'),
+        cacheDir: path.join(tmp, 'cache'),
+        cwd: tmp,
+        contentIdentity: 'a'.repeat(64),
+    });
+    workers = startReviewAnalysisWorkers(base, head, config, layout, undefined, { parallel: false });
+    const data = await assembleReviewBundle(base, head, { config, title: 'Seq', analysis: workers.ready });
+    const serial = await assembleReviewBundle(base, head, { config, title: 'Seq' });
+    assert.equal(renderFactsText(reportFacts(data)), renderFactsText(reportFacts(serial)));
+    const beforeFlush = fs.readdirSync(layout.engineDir).filter(isStoreCacheFile);
+    assert.equal(beforeFlush.length, 1);
+
+    const flushed = await workers.flush();
+    assert.deepEqual(flushed.errors, []);
+    assert.equal(flushed.writtenKeys.length, 2);
+    const afterFlush = fs.readdirSync(layout.engineDir).filter(isStoreCacheFile);
+    assert.equal(afterFlush.length, 2);
+});
+
+test('pruneCache never follows linked engine-store or review-bundles kind folders', (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-linked-kind-'));
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    const cacheRoot = path.join(tmp, 'cache');
+    fs.mkdirSync(cacheRoot, { recursive: true });
+
+    const markers = [];
+    for (const kind of ['engine-store', 'review-bundles']) {
+        const target = path.join(tmp, `target-${kind}`);
+        const entryDir = path.join(target, '0'.repeat(24), 'entry');
+        fs.mkdirSync(entryDir, { recursive: true });
+        const legacy = path.join(target, '0'.repeat(24), 'legacy.json');
+        const bundleFile = path.join(entryDir, 'data.txt');
+        fs.writeFileSync(legacy, '{}');
+        fs.writeFileSync(bundleFile, 'keep');
+        fs.symlinkSync(target, path.join(cacheRoot, kind));
+        markers.push(legacy, bundleFile);
+    }
+
+    const layout = resolveCacheLayout({
+        repo: path.join(tmp, 'repo'),
+        cacheDir: cacheRoot,
+        cwd: tmp,
+        contentIdentity: 'a'.repeat(64),
+    });
+    pruneCache(layout, { maxEngineBytes: 0, maxBundleEntries: 0 });
+    for (const marker of markers) {
+        assert.equal(fs.existsSync(marker), true, `expected ${marker} to stay untouched`);
+    }
+});
+
+test('openWrappedStoreCache and createDeferredStoreCache refuse linked engine-store directories', (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'archlens-linked-open-'));
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    const cacheRoot = path.join(tmp, 'cache');
+    const outside = path.join(tmp, 'outside');
+    const contentId = 'a'.repeat(24);
+    const outsideCid = path.join(outside, contentId);
+    fs.mkdirSync(cacheRoot, { recursive: true });
+    fs.mkdirSync(outsideCid, { recursive: true });
+    const marker = path.join(outsideCid, '.entry.0.1.tmp');
+    fs.writeFileSync(marker, 'keep');
+    fs.symlinkSync(outside, path.join(cacheRoot, 'engine-store'));
+
+    const layout = resolveCacheLayout({
+        repo: path.join(tmp, 'repo'),
+        cacheDir: cacheRoot,
+        cwd: tmp,
+        contentIdentity: 'a'.repeat(64),
+    });
+
+    assert.equal(openWrappedStoreCache(layout, layout.excludeRoots), undefined);
+    assert.equal(fs.existsSync(marker), true, 'openWrappedStoreCache must not delete through linked engine-store');
+
+    assert.equal(createDeferredStoreCache(layout.engineDir, layout.excludeRoots, layout.cacheRoot), undefined);
+    assert.equal(fs.existsSync(marker), true, 'createDeferredStoreCache must not delete through linked engine-store');
+
+    assert.equal(createDeferredStoreCache(layout.engineDir, layout.excludeRoots), undefined);
+    assert.equal(
+        fs.existsSync(marker),
+        true,
+        'createDeferredStoreCache without cacheRoot must not delete through linked engine-store',
+    );
 });

@@ -1,0 +1,846 @@
+{
+  "baseFiles": {
+    "src/app.ts": "export function load(): number { return 1; }\n",
+    "tests/total.test.ts": "import { load } from \"../src/app\";\nexport const t = load();\n"
+  },
+  "headFiles": {
+    "src/app.ts": "export function load(x = 1): number { return x; }\n",
+    "tests/total.test.ts": "import { load } from \"../src/app\";\nexport const t = load(2);\n"
+  },
+  "raw": {
+    "jestBase": {
+      "numTotalTests": 2,
+      "numPassedTests": 2,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "success": true,
+      "startTime": 1000,
+      "testResults": [
+        {
+          "name": "/ci/demo/tests/total.test.ts",
+          "status": "passed",
+          "startTime": 1000,
+          "endTime": 1200,
+          "message": "",
+          "assertionResults": [
+            {
+              "ancestorTitles": [
+                "cart"
+              ],
+              "fullName": "cart totals",
+              "title": "totals",
+              "status": "passed",
+              "duration": 5,
+              "failureMessages": [],
+              "location": {
+                "line": 2,
+                "column": 1
+              }
+            },
+            {
+              "ancestorTitles": [
+                "cart"
+              ],
+              "fullName": "cart prices",
+              "title": "prices",
+              "status": "passed",
+              "duration": 3,
+              "failureMessages": [],
+              "location": null
+            }
+          ]
+        }
+      ]
+    },
+    "jestHead": {
+      "numTotalTests": 3,
+      "numPassedTests": 1,
+      "numFailedTests": 1,
+      "numPendingTests": 1,
+      "success": false,
+      "startTime": 1000,
+      "testResults": [
+        {
+          "name": "/ci/demo/tests/total.test.ts",
+          "status": "failed",
+          "startTime": 1000,
+          "endTime": 1500,
+          "message": "",
+          "assertionResults": [
+            {
+              "ancestorTitles": [
+                "cart"
+              ],
+              "fullName": "cart totals",
+              "title": "totals",
+              "status": "failed",
+              "duration": 12.5,
+              "failureMessages": [
+                "Error: expected 1\n    at tests/total.test.ts:2:1"
+              ],
+              "location": {
+                "line": 2,
+                "column": 1
+              }
+            },
+            {
+              "ancestorTitles": [
+                "cart"
+              ],
+              "fullName": "cart prices",
+              "title": "prices",
+              "status": "passed",
+              "duration": null,
+              "failureMessages": [],
+              "location": null
+            },
+            {
+              "ancestorTitles": [],
+              "fullName": "later",
+              "title": "later",
+              "status": "todo",
+              "failureMessages": []
+            }
+          ]
+        }
+      ]
+    },
+    "pwBase": {
+      "config": {
+        "rootDir": "/ci/demo/tests"
+      },
+      "suites": [
+        {
+          "title": "e2e.spec.ts",
+          "file": "e2e.spec.ts",
+          "specs": [
+            {
+              "title": "opens",
+              "ok": true,
+              "line": 3,
+              "file": "e2e.spec.ts",
+              "tests": [
+                {
+                  "status": "expected",
+                  "expectedStatus": "passed",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "status": "passed",
+                      "duration": 20,
+                      "retry": 0,
+                      "errors": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "suites": []
+        }
+      ],
+      "errors": [],
+      "stats": {
+        "duration": 20
+      }
+    },
+    "pwHead": {
+      "config": {
+        "rootDir": "/ci/demo/tests"
+      },
+      "suites": [
+        {
+          "title": "e2e.spec.ts",
+          "file": "e2e.spec.ts",
+          "specs": [
+            {
+              "title": "opens",
+              "ok": true,
+              "line": 3,
+              "file": "e2e.spec.ts",
+              "tests": [
+                {
+                  "status": "flaky",
+                  "expectedStatus": "passed",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "status": "failed",
+                      "duration": 30,
+                      "retry": 0,
+                      "errors": [
+                        {
+                          "message": "late"
+                        }
+                      ]
+                    },
+                    {
+                      "status": "passed",
+                      "duration": 20,
+                      "retry": 1,
+                      "errors": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "times out",
+              "ok": false,
+              "line": 9,
+              "file": "e2e.spec.ts",
+              "tests": [
+                {
+                  "status": "unexpected",
+                  "expectedStatus": "passed",
+                  "results": [
+                    {
+                      "status": "timedOut",
+                      "duration": 30000,
+                      "errors": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "suites": []
+        }
+      ],
+      "errors": [],
+      "stats": {
+        "duration": 60
+      }
+    },
+    "traceBase": {
+      "traceEvents": [
+        {
+          "ph": "M",
+          "name": "thread_name",
+          "pid": 1,
+          "tid": 2,
+          "args": {
+            "name": "main"
+          }
+        },
+        {
+          "ph": "X",
+          "name": "load",
+          "cat": "app",
+          "pid": 1,
+          "tid": 2,
+          "ts": 1000.5,
+          "dur": 2000,
+          "args": {
+            "file": "src/app.ts",
+            "line": 1
+          }
+        }
+      ],
+      "displayTimeUnit": "ms"
+    },
+    "traceHead": {
+      "traceEvents": [
+        {
+          "ph": "M",
+          "name": "thread_name",
+          "pid": 1,
+          "tid": 2,
+          "args": {
+            "name": "main"
+          }
+        },
+        {
+          "ph": "X",
+          "name": "load",
+          "cat": "app",
+          "pid": 1,
+          "tid": 2,
+          "ts": 1000.5,
+          "dur": 3000,
+          "args": {
+            "file": "src/app.ts",
+            "line": 1
+          }
+        },
+        {
+          "ph": "B",
+          "name": "draw",
+          "pid": 1,
+          "tid": 2,
+          "ts": 5000
+        },
+        {
+          "ph": "E",
+          "name": "draw",
+          "pid": 1,
+          "tid": 2,
+          "ts": 5600
+        }
+      ],
+      "displayTimeUnit": "ms"
+    },
+    "gpuHead": {
+      "schemaVersion": 1,
+      "backend": "webgpu",
+      "scope": "partial",
+      "scenario": {
+        "w": 10,
+        "hdr": true
+      },
+      "measured": {
+        "passCounts": true,
+        "timestamps": true,
+        "resourceAccesses": false
+      },
+      "passes": [
+        {
+          "id": "p",
+          "kind": "render-pass",
+          "recordedOps": 3,
+          "encodedPasses": 1,
+          "durationUs": 12.5,
+          "target": "t",
+          "loadOp": "clear",
+          "anchor": {
+            "file": "src/app.ts",
+            "line": 1
+          }
+        }
+      ]
+    }
+  },
+  "expected": {
+    "jestBase": {
+      "schemaVersion": 1,
+      "connectorId": "test-results",
+      "facts": {
+        "schemaVersion": 1,
+        "framework": "jest",
+        "totalDurationMs": 200,
+        "totalSuites": 1,
+        "totalTests": 2,
+        "passedTests": 2,
+        "failedTests": 0,
+        "skippedTests": 0,
+        "mappingAvailable": false,
+        "suites": [
+          {
+            "file": "/ci/demo/tests/total.test.ts",
+            "status": "passed",
+            "durationMs": 200,
+            "totalTests": 2,
+            "passedTests": 2,
+            "failedTests": 0,
+            "skippedTests": 0,
+            "tests": [
+              {
+                "name": "cart totals",
+                "file": "/ci/demo/tests/total.test.ts",
+                "line": 2,
+                "status": "passed",
+                "durationMs": 5,
+                "failureMessages": []
+              },
+              {
+                "name": "cart prices",
+                "file": "/ci/demo/tests/total.test.ts",
+                "status": "passed",
+                "durationMs": 3,
+                "failureMessages": []
+              }
+            ]
+          }
+        ],
+        "failures": [],
+        "testToFiles": {}
+      },
+      "checks": {
+        "revision": {
+          "status": "missing"
+        },
+        "content": {
+          "status": "not-available",
+          "kind": "not-available",
+          "matchedFiles": 0,
+          "mappedFiles": 0
+        },
+        "presence": "present",
+        "schema": "accepted",
+        "inputs": [
+          {
+            "kind": "jest-json",
+            "presence": "present",
+            "schema": "accepted",
+            "bytes": 542
+          }
+        ],
+        "missingInputs": [
+          {
+            "kind": "test-file-coverage",
+            "reason": "missing",
+            "impact": "Per-test source file mapping is unavailable (testToFiles omitted)."
+          }
+        ]
+      },
+      "statusLines": [
+        "Revision: missing (no revision recorded; capture head is unknown).",
+        "Content check: not available.",
+        "Missing input: test-file-coverage (Per-test source file mapping is unavailable (testToFiles omitted))."
+      ]
+    },
+    "jestHead": {
+      "schemaVersion": 1,
+      "connectorId": "test-results",
+      "facts": {
+        "schemaVersion": 1,
+        "framework": "jest",
+        "totalDurationMs": 500,
+        "totalSuites": 1,
+        "totalTests": 3,
+        "passedTests": 1,
+        "failedTests": 1,
+        "skippedTests": 1,
+        "mappingAvailable": false,
+        "suites": [
+          {
+            "file": "/ci/demo/tests/total.test.ts",
+            "status": "failed",
+            "durationMs": 500,
+            "totalTests": 3,
+            "passedTests": 1,
+            "failedTests": 1,
+            "skippedTests": 1,
+            "tests": [
+              {
+                "name": "cart totals",
+                "file": "/ci/demo/tests/total.test.ts",
+                "line": 2,
+                "status": "failed",
+                "durationMs": 12.5,
+                "failureMessages": [
+                  "Error: expected 1\n    at tests/total.test.ts:2:1"
+                ]
+              },
+              {
+                "name": "cart prices",
+                "file": "/ci/demo/tests/total.test.ts",
+                "status": "passed",
+                "durationMs": 0,
+                "failureMessages": []
+              },
+              {
+                "name": "later",
+                "file": "/ci/demo/tests/total.test.ts",
+                "status": "skipped",
+                "durationMs": 0,
+                "failureMessages": []
+              }
+            ]
+          }
+        ],
+        "failures": [
+          {
+            "name": "cart totals",
+            "file": "/ci/demo/tests/total.test.ts",
+            "line": 2,
+            "status": "failed",
+            "durationMs": 12.5,
+            "failureMessages": [
+              "Error: expected 1\n    at tests/total.test.ts:2:1"
+            ]
+          }
+        ],
+        "testToFiles": {}
+      },
+      "checks": {
+        "revision": {
+          "status": "missing"
+        },
+        "content": {
+          "status": "not-available",
+          "kind": "not-available",
+          "matchedFiles": 0,
+          "mappedFiles": 0
+        },
+        "presence": "present",
+        "schema": "accepted",
+        "inputs": [
+          {
+            "kind": "jest-json",
+            "presence": "present",
+            "schema": "accepted",
+            "bytes": 694
+          }
+        ],
+        "missingInputs": [
+          {
+            "kind": "test-file-coverage",
+            "reason": "missing",
+            "impact": "Per-test source file mapping is unavailable (testToFiles omitted)."
+          }
+        ]
+      },
+      "statusLines": [
+        "Revision: missing (no revision recorded; capture head is unknown).",
+        "Content check: not available.",
+        "Missing input: test-file-coverage (Per-test source file mapping is unavailable (testToFiles omitted))."
+      ]
+    },
+    "pwBase": {
+      "schemaVersion": 1,
+      "connectorId": "test-results",
+      "facts": {
+        "schemaVersion": 1,
+        "framework": "playwright",
+        "totalDurationMs": 20,
+        "totalSuites": 1,
+        "totalTests": 1,
+        "passedTests": 1,
+        "failedTests": 0,
+        "skippedTests": 0,
+        "mappingAvailable": false,
+        "suites": [
+          {
+            "file": "e2e.spec.ts",
+            "status": "passed",
+            "durationMs": 20,
+            "totalTests": 1,
+            "passedTests": 1,
+            "failedTests": 0,
+            "skippedTests": 0,
+            "tests": [
+              {
+                "name": "opens [chromium]",
+                "file": "e2e.spec.ts",
+                "line": 3,
+                "status": "passed",
+                "durationMs": 20,
+                "failureMessages": []
+              }
+            ]
+          }
+        ],
+        "failures": [],
+        "testToFiles": {}
+      },
+      "checks": {
+        "revision": {
+          "status": "missing"
+        },
+        "content": {
+          "status": "not-available",
+          "kind": "not-available",
+          "matchedFiles": 0,
+          "mappedFiles": 0
+        },
+        "presence": "present",
+        "schema": "accepted",
+        "inputs": [
+          {
+            "kind": "playwright-json",
+            "presence": "present",
+            "schema": "accepted",
+            "bytes": 362
+          }
+        ],
+        "missingInputs": [
+          {
+            "kind": "test-file-coverage",
+            "reason": "missing",
+            "impact": "Per-test source file mapping is unavailable (testToFiles omitted)."
+          }
+        ]
+      },
+      "statusLines": [
+        "Revision: missing (no revision recorded; capture head is unknown).",
+        "Content check: not available.",
+        "Missing input: test-file-coverage (Per-test source file mapping is unavailable (testToFiles omitted))."
+      ]
+    },
+    "pwHead": {
+      "schemaVersion": 1,
+      "connectorId": "test-results",
+      "facts": {
+        "schemaVersion": 1,
+        "framework": "playwright",
+        "totalDurationMs": 60,
+        "totalSuites": 1,
+        "totalTests": 2,
+        "passedTests": 1,
+        "failedTests": 1,
+        "skippedTests": 0,
+        "mappingAvailable": false,
+        "suites": [
+          {
+            "file": "e2e.spec.ts",
+            "status": "failed",
+            "durationMs": 30050,
+            "totalTests": 2,
+            "passedTests": 1,
+            "failedTests": 1,
+            "skippedTests": 0,
+            "tests": [
+              {
+                "name": "opens [chromium]",
+                "file": "e2e.spec.ts",
+                "line": 3,
+                "status": "passed",
+                "durationMs": 50,
+                "failureMessages": []
+              },
+              {
+                "name": "times out",
+                "file": "e2e.spec.ts",
+                "line": 9,
+                "status": "failed",
+                "durationMs": 30000,
+                "failureMessages": []
+              }
+            ]
+          }
+        ],
+        "failures": [
+          {
+            "name": "times out",
+            "file": "e2e.spec.ts",
+            "line": 9,
+            "status": "failed",
+            "durationMs": 30000,
+            "failureMessages": []
+          }
+        ],
+        "testToFiles": {}
+      },
+      "checks": {
+        "revision": {
+          "status": "missing"
+        },
+        "content": {
+          "status": "not-available",
+          "kind": "not-available",
+          "matchedFiles": 0,
+          "mappedFiles": 0
+        },
+        "presence": "present",
+        "schema": "accepted",
+        "inputs": [
+          {
+            "kind": "playwright-json",
+            "presence": "present",
+            "schema": "accepted",
+            "bytes": 619
+          }
+        ],
+        "missingInputs": [
+          {
+            "kind": "test-file-coverage",
+            "reason": "missing",
+            "impact": "Per-test source file mapping is unavailable (testToFiles omitted)."
+          }
+        ]
+      },
+      "statusLines": [
+        "Revision: missing (no revision recorded; capture head is unknown).",
+        "Content check: not available.",
+        "Missing input: test-file-coverage (Per-test source file mapping is unavailable (testToFiles omitted))."
+      ]
+    },
+    "traceBase": {
+      "schemaVersion": 1,
+      "connectorId": "trace-spans",
+      "facts": {
+        "schemaVersion": 1,
+        "displayTimeUnit": "ms",
+        "minTsUs": 1000.5,
+        "maxTsUs": 3000.5,
+        "processes": [
+          {
+            "pid": 1
+          }
+        ],
+        "threads": [
+          {
+            "pid": 1,
+            "tid": 2,
+            "name": "main"
+          }
+        ],
+        "spans": [
+          {
+            "name": "load",
+            "cat": "app",
+            "pid": 1,
+            "tid": 2,
+            "ts": 1000.5,
+            "dur": 2000,
+            "file": "src/app.ts",
+            "line": 1,
+            "args": {
+              "file": "src/app.ts",
+              "line": 1
+            }
+          }
+        ],
+        "instants": []
+      },
+      "checks": {
+        "revision": {
+          "status": "missing"
+        },
+        "content": {
+          "status": "not-available",
+          "kind": "not-available",
+          "matchedFiles": 0,
+          "mappedFiles": 0
+        },
+        "presence": "present",
+        "schema": "accepted",
+        "inputs": [
+          {
+            "kind": "trace-events",
+            "presence": "present",
+            "schema": "accepted",
+            "bytes": 225
+          }
+        ],
+        "missingInputs": []
+      },
+      "statusLines": [
+        "Revision: missing (no revision recorded; capture head is unknown).",
+        "Content check: not available."
+      ]
+    },
+    "traceHead": {
+      "schemaVersion": 1,
+      "connectorId": "trace-spans",
+      "facts": {
+        "schemaVersion": 1,
+        "displayTimeUnit": "ms",
+        "minTsUs": 1000.5,
+        "maxTsUs": 5600,
+        "processes": [
+          {
+            "pid": 1
+          }
+        ],
+        "threads": [
+          {
+            "pid": 1,
+            "tid": 2,
+            "name": "main"
+          }
+        ],
+        "spans": [
+          {
+            "name": "load",
+            "cat": "app",
+            "pid": 1,
+            "tid": 2,
+            "ts": 1000.5,
+            "dur": 3000,
+            "file": "src/app.ts",
+            "line": 1,
+            "args": {
+              "file": "src/app.ts",
+              "line": 1
+            }
+          },
+          {
+            "name": "draw",
+            "pid": 1,
+            "tid": 2,
+            "ts": 5000,
+            "dur": 600
+          }
+        ],
+        "instants": []
+      },
+      "checks": {
+        "revision": {
+          "status": "missing"
+        },
+        "content": {
+          "status": "not-available",
+          "kind": "not-available",
+          "matchedFiles": 0,
+          "mappedFiles": 0
+        },
+        "presence": "present",
+        "schema": "accepted",
+        "inputs": [
+          {
+            "kind": "trace-events",
+            "presence": "present",
+            "schema": "accepted",
+            "bytes": 327
+          }
+        ],
+        "missingInputs": []
+      },
+      "statusLines": [
+        "Revision: missing (no revision recorded; capture head is unknown).",
+        "Content check: not available."
+      ]
+    },
+    "gpuHead": {
+      "schemaVersion": 1,
+      "connectorId": "gpu-frame",
+      "facts": {
+        "schemaVersion": 1,
+        "backend": "webgpu",
+        "scope": "partial",
+        "scenario": {
+          "w": 10,
+          "hdr": true
+        },
+        "measured": {
+          "passCounts": true,
+          "timestamps": true,
+          "resourceAccesses": false
+        },
+        "passes": [
+          {
+            "id": "p",
+            "kind": "render-pass",
+            "recordedOps": 3,
+            "encodedPasses": 1,
+            "target": "t",
+            "loadOp": "clear",
+            "durationUs": 12.5,
+            "anchor": {
+              "file": "src/app.ts",
+              "line": 1
+            }
+          }
+        ]
+      },
+      "checks": {
+        "revision": {
+          "status": "missing"
+        },
+        "content": {
+          "status": "not-available",
+          "kind": "not-available",
+          "matchedFiles": 0,
+          "mappedFiles": 0
+        },
+        "presence": "present",
+        "schema": "accepted",
+        "inputs": [
+          {
+            "kind": "gpu-frame",
+            "presence": "present",
+            "schema": "accepted",
+            "bytes": 326
+          }
+        ],
+        "missingInputs": []
+      },
+      "statusLines": [
+        "Revision: missing (no revision recorded; capture head is unknown).",
+        "Content check: not available."
+      ]
+    }
+  }
+}

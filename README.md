@@ -4,9 +4,22 @@
 
 Nothing is uploaded, and your target code is never executed.
 
+## Install
+
+Run ArchLens from a checkout (see the next section). You need Node 22.20 or newer; it is not on the npm registry.
+
+The Rust program is optional and built from source, on Linux x64 with the toolchain named in `rust-toolchain.toml`. `import { query, run, rule }` from `clients/query/index.mjs` and `archlens-query` need it; the six existing commands stay TypeScript unless `ARCHLENS_ENGINE=rust` is set.
+
+```sh
+pnpm install --frozen-lockfile && pnpm run build
+CARGO_TARGET_DIR="$PWD/target" node scripts/build-rust.cjs
+node dist/cli/query.js --help
+ARCHLENS_ENGINE=rust node dist/cli/report.js --help
+```
+
 ## Try the authoring loop
 
-You need Node 22.13+ (or 24 LTS), Git, and pnpm 12.
+To run the examples from a checkout, you also need Git and pnpm 12.
 
 ```sh
 git clone https://github.com/IvanZatravkin/archlens arch-lens && cd arch-lens
@@ -93,9 +106,9 @@ node dist/cli/review.js \
   --base-dir examples/authoring/diagram-sample \
   --head-dir examples/authoring/diagram-sample \
   --links examples/authoring/diagram-sample/arch.links.yaml \
-  --out out/diagram-check
+  --out ../diagram-check
 
-node dist/cli/diagram.js --report out/diagram-check --diagram arch
+node dist/cli/diagram.js --report ../diagram-check --diagram arch
 ```
 
 Real output:
@@ -167,12 +180,17 @@ node dist/cli/serve.js --report ./reviews/my-branch
 - **Omitted links (`archlens-diagram` and `archlens-report`):** `archlens-report` reports omitted resolved internal TypeScript `call` links between drawn boxes per picture (with warnings in `check` and notes in `report.html` / `report.txt`), while `archlens-diagram` checks `.links.yaml` + Mermaid diagrams on the newest revision in compact text.
 - **No interactive editing in HTML:** `report.html` and `review.html` are read-only; correcting an authored report happens in YAML and is re-checked with `archlens-report check`. `archlens-diagram` currently outputs compact text only (no HTML viewer).
 - **Never runs target code:** everything is built from an immutable Git or directory capture; nothing is executed or uploaded.
+- **Leaves `.env` files out:** `.env`, `.env.*`, `.envrc` and `*.env` are listed as added, changed or removed, but their contents are not captured. `.env.example`, `.env.sample` and `.env.template` stay readable.
 - **Large repositories need `serve`:** reviews too big for a single HTML string open only through `node dist/cli/serve.js`. Keep review outputs private — they contain your source code.
 
 ## Commands
 
+`archlens-query` needs the Rust program (see Install).
+
 | Command              | Script                  | What it does                                                                                             |
 | -------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `archlens-query`     | `dist/cli/query.js`     | Runs the Rust query engine (`--batch -|@file`, single queries); `<package>/query` exposes `query`, `fromJSON`, `run`, `rule` |
+| `archlens query`, `archlens report facts --query` | Rust CLI (`cargo run -p archlens-cli --`) | Runs a Git-history query and returns rows and gaps as JSON |
 | `archlens-report`    | `dist/cli/report.js`    | Prints `facts`, checks `*.report.yaml` claims, and renders `report.html`, `diffs.html`, and `report.txt` |
 | `archlens-diagram`   | `dist/cli/diagram.js`   | Prints compact agent text from checked `.links.yaml` + Mermaid diagram claims                            |
 | `archlens-pictures`  | `dist/cli/pictures.js`  | Writes compact text summaries (`overview.txt`, `cards/`) or PNG overviews for review views               |
@@ -182,7 +200,7 @@ node dist/cli/serve.js --report ./reviews/my-branch
 
 ## Status and licence
 
-Early release, before 1.0. Expect interfaces and the report format to change. It is not on the npm registry; run it from a clone as above.
+Early release, before 1.0. Expect interfaces and the report format to change.
 
 MIT licensed. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

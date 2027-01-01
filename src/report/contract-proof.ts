@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import type { WgslIrEntryAccessMode, WgslIrResourceClass, WgslIrStorageAccess } from 'arch-engine/wgsl';
 import type { FrameAccessMode } from '../connectors/model';
 import {
@@ -10,25 +12,32 @@ import {
     type SyntacticProofLevel,
 } from './model';
 
+// @topic wgsl-shader-analysis
 export interface WgslSlotInfo {
     group?: number;
     binding?: number;
     stage?: 'vertex' | 'fragment' | 'compute';
 }
 
+// @topic report-claim-checking
 export interface SignatureArity {
     min: number;
     max: number;
 }
 
+// @topic wgsl-shader-analysis
 export interface NagaFrameModeCheck {
     readonly compatible: readonly FrameAccessMode[];
     contradicts(mode: FrameAccessMode): boolean;
 }
 
+// @topic wgsl-shader-analysis
+export type NagaModeCompatibility = 'compatible' | 'contradiction' | 'unsupported';
+
 const WRITE_MODES = new Set<FrameAccessMode>(['clear-write', 'load-write', 'storage-write', 'cpu-upload']);
 const READ_MODES = new Set<FrameAccessMode>(['sample', 'storage-read', 'blit-read']);
 
+// @topic report-claim-checking
 /** Normalizes a port identifier using an explicit non-empty `id` or a deterministic slug of `name`. */
 export function normalizePortId(port: Pick<ReportPortSpec, 'id' | 'name'>): string {
     const rawId = typeof port.id === 'string' ? port.id.trim() : '';
@@ -41,6 +50,7 @@ export function normalizePortId(port: Pick<ReportPortSpec, 'id' | 'name'>): stri
     return slug || 'port';
 }
 
+// @topic wgsl-shader-analysis
 /** Parses WGSL `@group(G)`, `@binding(B)`, and `@vertex`/`@fragment`/`@compute` attributes from text. */
 export function parseWgslSlot(text: string): WgslSlotInfo {
     const out: WgslSlotInfo = {};
@@ -53,6 +63,7 @@ export function parseWgslSlot(text: string): WgslSlotInfo {
     return out;
 }
 
+// @topic wgsl-shader-analysis
 /** Maps Naga IR resource class and access modes to compatible FrameAccessMode values and contradiction checks. */
 export function nagaAccessToFrameModes(
     resourceClass: WgslIrResourceClass,
@@ -109,6 +120,18 @@ export function nagaAccessToFrameModes(
         compatible: [],
         contradicts: () => false,
     };
+}
+
+// @topic wgsl-shader-analysis
+export function nagaModeCompatibility(
+    resourceClass: WgslIrResourceClass,
+    storageAccess: WgslIrStorageAccess | null,
+    entryAccess: WgslIrEntryAccessMode | undefined,
+    mode: FrameAccessMode,
+): NagaModeCompatibility {
+    const check = nagaAccessToFrameModes(resourceClass, storageAccess, entryAccess);
+    if (check.contradicts(mode)) return 'contradiction';
+    return check.compatible.includes(mode) ? 'compatible' : 'unsupported';
 }
 
 /** Advances past a string, char literal, or comment at `index`, returning the index after it (or `index` if none). */
@@ -536,6 +559,7 @@ function splitTopLevelLines(sig: string): string[] {
     return lines;
 }
 
+// @topic report-claim-checking
 /**
  * Extracts `[min, max]` argument arity from a TS, WGSL, or Rust callable signature.
  * Strips Rust `&self`/`&mut self`/`self` and TS `this` receivers and respects nested generics/tuples/callbacks.
@@ -576,6 +600,7 @@ export const PROOF_RANK: Record<ArrowProofLevel, number> = {
     'verified-ts': 0,
 };
 
+// @topic report-claim-checking
 /** Folds from `verified-ts`, the best verdict, so an empty list yields `verified-ts`. */
 export function worstProof(levels: readonly ArrowProofLevel[]): ArrowProofLevel {
     let worst: ArrowProofLevel = 'verified-ts';
@@ -592,11 +617,13 @@ const VERIFIED_PROOFS: ReadonlySet<ArrowProofLevel> = new Set<ArrowProofLevel>([
     ...SYNTACTIC_PROOF_LEVELS,
 ]);
 
+// @topic report-claim-checking
 /** True only for proofs confirmed by a checker; `authored`, `not-checked` and `fault` are not. */
 export function isVerifiedProof(level: ArrowProofLevel): boolean {
     return VERIFIED_PROOFS.has(level);
 }
 
+// @topic wgsl-shader-analysis
 /** Returns the sample or storage scalar (`f32`, `u32`, `i32`) of a WGSL texture type, or `null` if it has none. */
 export function wgslTextureScalar(typeText: string): 'f32' | 'u32' | 'i32' | null {
     const t = typeText.trim();
@@ -643,6 +670,7 @@ function splitEndpoint(
     return { box: owner, port };
 }
 
+// @topic report-claim-checking
 /**
  * Rewrites `box.port` arrow endpoints into a box and a port, once per report, so no later stage parses dots.
  * Returns copies and never mutates the input. An endpoint that cannot be read is left as written and reported.
@@ -720,6 +748,7 @@ function describeBundle(bucket: BundleBucket, boxes: readonly ReportElement[]): 
     };
 }
 
+// @topic report-claim-checking
 /**
  * Chooses the parallel arrows that draw as one bundle, with the label and port names the bundle shows.
  * A `group` is the author's claim that its arrows belong together, so it bundles from two arrows at any level.

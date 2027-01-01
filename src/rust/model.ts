@@ -1,10 +1,14 @@
+// @feature rust-and-wgsl-analysis
+
 export type DependencyKind = 'normal' | 'dev' | 'build';
 export type RustModuleKind = 'root' | 'file' | 'inline';
 
+// @topic rust-cargo-analysis
 export interface RustAnchor {
     file: string;
     line: number;
 }
+// @topic rust-cargo-analysis
 export interface RustCrate {
     /** The package name, or `<name>@<dir>` when names collide across workspaces or standalone crates. */
     id: string;
@@ -13,6 +17,7 @@ export interface RustCrate {
     /** Dependencies on packages outside the workspace: counted, never drawn. */
     external: number;
 }
+// @topic rust-cargo-analysis
 export interface RustEdge {
     from: string;
     to: string;
@@ -24,6 +29,7 @@ export interface RustEdge {
     optional?: { features: string[] };
     anchor: RustAnchor;
 }
+// @topic rust-cargo-analysis
 export interface RustModule {
     /** Canonical module id, e.g. `audio-render`, `audio-render::layers::dsp`, or `audio-render/example:capture_mix`. */
     id: string;
@@ -41,6 +47,7 @@ export interface RustModule {
     /** Where the module is declared (`mod name;`), or line 1 of the file for target roots. */
     anchor: RustAnchor;
 }
+// @topic rust-cargo-analysis
 export interface RustUseEdge {
     /** Enclosing module id. */
     from: string;
@@ -54,6 +61,7 @@ export interface RustUseEdge {
     cfg?: string;
     anchor: RustAnchor;
 }
+// @topic rust-cargo-analysis
 export interface RustLimit {
     kind:
         | 'manifest-uncaptured'
@@ -73,6 +81,7 @@ export interface RustLimit {
     line?: number;
     detail: string;
 }
+// @topic rust-cargo-analysis
 export interface RustGraphSide {
     revision: string;
     workspaces: Array<{ manifest: string; members: string[] }>;
@@ -82,24 +91,28 @@ export interface RustGraphSide {
     uses: RustUseEdge[];
     limits: RustLimit[];
 }
+// @topic rust-cargo-analysis
 export interface RustEdgeChange {
     change: 'added' | 'removed' | 'modified';
     key: string;
     base?: RustEdge;
     head?: RustEdge;
 }
+// @topic rust-cargo-analysis
 export interface RustModuleChange {
     change: 'added' | 'removed' | 'modified';
     id: string;
     base?: RustModule;
     head?: RustModule;
 }
+// @topic rust-cargo-analysis
 export interface RustUseChange {
     change: 'added' | 'removed' | 'modified';
     key: string;
     base?: RustUseEdge;
     head?: RustUseEdge;
 }
+// @topic rust-cargo-analysis
 /** A side is absent when its revision captured no Cargo manifest. */
 export interface RustGraphData {
     base?: RustGraphSide;
@@ -109,9 +122,11 @@ export interface RustGraphData {
     useChanges: RustUseChange[];
 }
 
+// @topic rust-cargo-analysis
 /** Edge identity: a moved line or a changed optional/feature set keeps the same key. */
 export const rustEdgeKey = (e: Pick<RustEdge, 'from' | 'to' | 'kind' | 'dependencyKind' | 'platform'>): string =>
     [e.from, e.to, e.kind, e.dependencyKind, e.platform ?? ''].join(' > ');
 
+// @topic rust-cargo-analysis
 /** Use-edge identity: a moved line keeps the same key. */
 export const rustUseKey = (u: Pick<RustUseEdge, 'from' | 'to' | 'path'>): string => [u.from, u.to, u.path].join(' > ');

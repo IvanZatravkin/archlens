@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import {
     asObject,
     assertAllowedKeys,
@@ -8,7 +10,7 @@ import {
 import {
     buildConnectorResult,
     byteSizeOfRaw,
-    checkRevision,
+    compareRevisions,
     DEFAULT_MAX_INPUT_BYTES,
     makeFailedConnectorResult,
     notAvailableContentCheck,
@@ -16,6 +18,7 @@ import {
 } from './checks';
 import type { ConnectorChecks, ConnectorResult, GateEntryFact, GatesFacts } from './model';
 
+// @topic external-input-connectors
 export interface GatesRawInput {
     raw: string | Buffer;
     sourcePath?: string;
@@ -23,6 +26,7 @@ export interface GatesRawInput {
     revision?: string;
 }
 
+// @topic external-input-connectors
 export function validateGatesDocument(parsed: unknown, sourcePath?: string, manifestRevision?: string): GatesFacts {
     const root = asObject(parsed, 'gatesDocument');
     assertAllowedKeys(root, ['schemaVersion', 'revision', 'command', 'createdAt', 'gates'], 'gatesDocument');
@@ -65,7 +69,8 @@ export function validateGatesDocument(parsed: unknown, sourcePath?: string, mani
         });
     }
 
-    const revision = manifestRevision ?? docRevision;
+    // Document revision wins so manifest metadata cannot relabel stale evidence.
+    const revision = docRevision ?? manifestRevision;
     return {
         schemaVersion: 1,
         ...(sourcePath ? { sourcePath } : {}),
@@ -78,6 +83,7 @@ export function validateGatesDocument(parsed: unknown, sourcePath?: string, mani
     };
 }
 
+// @topic external-input-connectors
 export function parseGates(
     input: GatesRawInput | string | Buffer,
     context?: CaptureContext,
@@ -126,9 +132,9 @@ export function parseGates(
         });
     }
 
-    let facts: GatesFacts;
+    let docFacts: GatesFacts;
     try {
-        facts = validateGatesDocument(parsed, normalized.sourcePath, normalized.revision);
+        docFacts = validateGatesDocument(parsed, normalized.sourcePath);
     } catch (error) {
         return makeFailedConnectorResult({
             connectorId: 'gates',
@@ -147,7 +153,15 @@ export function parseGates(
         });
     }
 
-    const revision = checkRevision(context?.headRevision, facts.revision, context?.revisionSide);
+    const embeddedRevision = docFacts.revision;
+    const facts: GatesFacts =
+        !docFacts.revision && normalized.revision ? { ...docFacts, revision: normalized.revision } : docFacts;
+    const revision = compareRevisions({
+        expectedRevision: context?.headRevision,
+        declaredRevision: normalized.revision,
+        embeddedRevision,
+        expectedSide: context?.revisionSide,
+    });
     const checks: ConnectorChecks = {
         revision,
         content: notAvailableContentCheck(),

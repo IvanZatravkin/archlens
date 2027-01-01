@@ -15,4 +15,4 @@ Workspace hierarchy index, visible-cut projection, grid/spring layout, guide clu
 - At any depth: viewer folders, `cli`, `server`, `tools/`, `typescript`. May read files (`cache.ts`).
 
 ## Commands
-- `pnpm run build`, then `node --test tests/workspace.test.cjs tests/workspace-grid.test.cjs tests/cluster-guide.test.cjs tests/history.test.cjs tests/review-images.test.cjs tests/citation.test.cjs tests/compiler.test.cjs tests/runtime.test.cjs tests/server.test.cjs tests/u10-cache.test.cjs`
+- `pnpm run build`, then `node --test tests/workspace.test.cjs tests/workspace-grid.test.cjs tests/cluster-guide.test.cjs tests/history.test.cjs tests/review-images.test.cjs tests/citation.test.cjs tests/compiler.test.cjs tests/server.test.cjs tests/u10-cache.test.cjs`

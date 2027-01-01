@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import {
     createTreeSitterProvider,
     getTreeSitterTable,
@@ -6,7 +8,6 @@ import {
     openEngine,
     QueryError,
     rust,
-    typescript,
     unavailable,
     yaml,
     type Engine,
@@ -21,8 +22,10 @@ import { resolveSnapshotTsconfig, storedReviewSnapshot } from '../core/engine-sn
 import type { ChannelConfig, WgslConfig } from '../core/model';
 import type { FlowSide, ReviewViewsData } from '../review/model';
 import type { ReportDocument } from './model';
+import { withReportCompiler, type ReportCompiler, type ReportQuery } from './ts-scope';
 import { createComposedWgslProvider } from './wgsl-compose';
 
+// @topic report-claim-checking
 export interface ReportCheckOptions {
     engines?: Partial<Record<FlowSide, Engine>>;
     rustParser?: RustParser;
@@ -42,6 +45,7 @@ export interface ReportCheckOptions {
     includeTypeScript?: boolean;
 }
 
+// @topic report-claim-checking
 /** Opens an `arch-engine` instance for one review side with TypeScript, Rust, WGSL, YAML, and tree-sitter providers as needed. */
 export function openReportEngine(
     data: ReviewViewsData,
@@ -49,6 +53,81 @@ export function openReportEngine(
     options?: ReportCheckOptions,
 ): Engine | undefined {
     const snapshot = storedReviewSnapshot(data, side, { label: side });
+    return withReportCompiler(snapshot, side, options, (compiler) => reportGraph(data, compiler, options));
+}
+
+// @topic report-claim-checking
+export interface ReportEngines {
+    engineFor: (side: FlowSide) => Engine | undefined;
+    queryFor: (side: FlowSide) => ReportQuery;
+}
+
+// @topic report-claim-checking
+export function withReportEngines<T>(
+    doc: ReportDocument,
+    data: ReviewViewsData,
+    options: ReportCheckOptions | undefined,
+    run: (engines: ReportEngines) => T,
+): T {
+    const { review } = data;
+    const needs = (side: FlowSide) => options?.includeTypeScript ?? reportNeedsTypeScript(doc, data, side);
+    const sharedSources = review.sources.base === review.sources.head && review.base.revision === review.head.revision;
+    const base = needs('base');
+    const head = needs('head');
+    const capture = (side: FlowSide) => storedReviewSnapshot(data, side, { label: side });
+    const before = base || (sharedSources && head) ? capture('base') : undefined;
+    const after = head || (sharedSources && base) ? capture('head') : undefined;
+    const check = (left?: ReportCompiler, right?: ReportCompiler): T => {
+        const cache = new Map<FlowSide, Engine | undefined>();
+        const compiler = (side: FlowSide) => (side === 'base' ? left : right);
+        return run({
+            engineFor(side) {
+                const provided = options?.engines?.[side];
+                if (provided) return provided;
+                const active = compiler(side);
+                const key = active && left === right ? 'head' : side;
+                if (!cache.has(key)) {
+                    cache.set(
+                        key,
+                        active
+                            ? reportGraph(data, active, options)
+                            : openReportEngine(data, side, { ...options, includeTypeScript: false }),
+                    );
+                }
+                return cache.get(key);
+            },
+            queryFor: (side) =>
+                compiler(side)?.query ??
+                (() => ({
+                    status: 'not-checked',
+                    reason: 'compiler-unavailable',
+                    detail: 'TypeScript disabled',
+                })),
+        });
+    };
+    // An injected graph has no live checker. Only identical captures may share one lease.
+    if (
+        before &&
+        after &&
+        before.revision === after.revision &&
+        before.root === after.root &&
+        before.source === after.source &&
+        before.fingerprint === after.fingerprint &&
+        resolveSnapshotTsconfig(after, options).captured
+    ) {
+        return withReportCompiler(after, 'head', options, (compiler) => check(compiler, compiler));
+    }
+    const withHead = (left?: ReportCompiler) =>
+        head && after ? withReportCompiler(after, 'head', options, (right) => check(left, right)) : check(left);
+    return base && before ? withReportCompiler(before, 'base', options, withHead) : withHead();
+}
+
+function reportGraph(
+    data: ReviewViewsData,
+    compiler: ReportCompiler,
+    options?: ReportCheckOptions,
+): Engine | undefined {
+    const snapshot = compiler.files.snapshot;
     const paths = [...Object.keys(snapshot.files), ...snapshot.uncaptured.map((entry) => entry.path)];
     const presentLanguages = new Set<string>();
     for (const filePath of paths) {
@@ -60,13 +139,7 @@ export function openReportEngine(
         if (!presentLanguages.has(entry.id)) continue;
         switch (entry.collector) {
             case 'typescript': {
-                if (options?.includeTypeScript === false || !paths.some(isSourceFile)) break;
-                const { tsconfig = 'tsconfig.json', captured } = resolveSnapshotTsconfig(snapshot, options);
-                providers.push(
-                    captured
-                        ? typescript({ tsconfig })
-                        : unavailable('typescript', `TypeScript files exist but ${tsconfig} was not captured`),
-                );
+                if (compiler.provider && paths.some(isSourceFile)) providers.push(compiler.provider);
                 break;
             }
             case 'rust':
@@ -129,7 +202,7 @@ export function openReportEngine(
     // Omit cacheDirectory when a StoreCache adapter is supplied; otherwise arch-engine opens a
     // second diskStoreCache and re-writes the full store JSON payload on every cache hit.
     const hasCustomStoreCache = options?.cache !== undefined && options.cache !== false;
-    return openEngine(snapshot, {
+    return openEngine(compiler.files, {
         providers,
         ...(options?.cache !== undefined ? { cache: options.cache } : {}),
         ...(!hasCustomStoreCache && options?.cacheDirectory !== undefined
@@ -141,6 +214,7 @@ export function openReportEngine(
     });
 }
 
+// @topic anchor-resolution
 export interface ResolvedQueryEntity {
     readonly kind: string;
     readonly subkind: string;
@@ -149,6 +223,7 @@ export interface ResolvedQueryEntity {
     readonly qualifiedName?: string;
 }
 
+// @topic anchor-resolution
 export function resolveQueryAnchor(
     engine: Engine,
     query: unknown,
@@ -262,6 +337,7 @@ function visitReportAnchors(
     }
 }
 
+// @topic anchor-resolution
 export function reportQueryAnchorSides(doc: ReportDocument): { base: boolean; head: boolean } {
     const sides = { base: false, head: false };
     visitReportAnchors(doc, (anc, side) => {
@@ -284,6 +360,7 @@ function queryTargetsOnlyNonTs(query: unknown): boolean {
     return patterns.length > 0 && patterns.every((p) => typeof p === 'string' && /\.(?:rs|wgsl)$/i.test(p));
 }
 
+// @topic report-claim-checking
 /**
  * True when checking `doc` on `side` touches any TypeScript/JavaScript source, symbol, query, or arrow kind
  * that requires the TypeScript compiler provider.
@@ -326,14 +403,17 @@ export function reportNeedsTypeScript(doc: ReportDocument, data: ReviewViewsData
     return needed;
 }
 
+// @topic source-classification
 export function sideHasRustSources(data: ReviewViewsData, side: FlowSide): boolean {
     return sidePaths(data, side).some((filePath) => languageForPath(filePath)?.id === 'rust');
 }
 
+// @topic source-classification
 export function sideHasWgslSources(data: ReviewViewsData, side: FlowSide): boolean {
     return sidePaths(data, side).some((filePath) => languageForPath(filePath)?.id === 'wgsl');
 }
 
+// @topic source-classification
 /** Returns sorted unique tree-sitter language ids present in `side` sources or inventory. */
 export function sideTreeSitterLanguages(data: ReviewViewsData, side: FlowSide): readonly string[] {
     const ids = new Set<string>();

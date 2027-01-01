@@ -40,6 +40,25 @@ async function makeBundle(baseFiles, headFiles = baseFiles, config = {}) {
     });
 }
 
+test('contract symbol anchors use their declared file when TypeScript twins exist', async () => {
+    const data = await makeBundle({
+        'src/selected.ts': 'export interface Payload { selected: true; }\n',
+        'src/other.ts': 'export interface Payload { other: true; }\n',
+    });
+    const type = {
+        kind: 'authored',
+        label: 'Payload',
+        anchor: { at: 'head', file: 'src/selected.ts', symbol: 'Payload' },
+    };
+    const doc = { format: 'archlens-report/1', types: { Payload: type } };
+    const out = checkReportContracts(doc, reportFacts(data));
+
+    assert.deepEqual(
+        out.anchors.get(type).map((anchor) => anchor.file),
+        ['src/selected.ts'],
+    );
+});
+
 function loadNagaParser() {
     const wgslEntry = require.resolve('arch-engine/wgsl');
     const wasm = fs.readFileSync(path.join(path.dirname(wgslEntry), 'naga_bridge.wasm'));
@@ -232,11 +251,14 @@ test('Worker mN payload/transfer verifies to verified-message and mismatches emi
                 "    const dsp = new Worker(new URL('./dsp.worker.ts', import.meta.url));",
                 '    const out = new Float32Array(128);',
                 '    dsp.postMessage(out, [out.buffer]);',
+                '    const second = new Float32Array(64);',
+                '    dsp.postMessage(second, [second.buffer]);',
                 '}',
                 'startAudio();',
                 '',
             ].join('\n'),
             'src/dsp.worker.ts': 'self.onmessage = (event) => { void event.data; };\n',
+            'src/payload.ts': 'export type Payload = Float32Array;\n',
         },
         undefined,
         {
@@ -246,11 +268,18 @@ test('Worker mN payload/transfer verifies to verified-message and mismatches emi
         },
     );
     const facts = reportFacts(data);
-    assert.equal(facts.side.head.messages.length, 1);
+    assert.equal(facts.side.head.messages.length, 2);
 
     const doc = {
         format: 'archlens-report/1',
         revision: REV,
+        types: {
+            Payload: {
+                kind: 'ts',
+                label: 'Payload',
+                anchor: { at: 'head', file: 'src/payload.ts', lines: '1' },
+            },
+        },
         lanes: [
             { id: 'main_lane', context: 'main' },
             { id: 'worker_lane', context: 'dsp.worker' },
@@ -265,6 +294,8 @@ test('Worker mN payload/transfer verifies to verified-message and mismatches emi
                         lane: 'main_lane',
                         outputs: [
                             { id: 'ok_msg', name: 'audioOut', message: 'm1', type: 'Float32Array' },
+                            { id: 'conflict_out', name: 'otherAudio', message: 'm1', typeRef: 'Payload' },
+                            { id: 'half_out', name: 'halfAudio', message: 'm1', typeRef: 'Payload' },
                             { id: 'missing_msg', name: 'badMsg', message: 'm9' },
                             { id: 'clone_claim', name: 'wrongKind', message: 'm1', type: 'structured-clone payload' },
                         ],
@@ -272,7 +303,11 @@ test('Worker mN payload/transfer verifies to verified-message and mismatches emi
                     {
                         id: 'worker_box',
                         lane: 'worker_lane',
-                        inputs: [{ id: 'ok_in', name: 'audioIn', message: 'm1' }],
+                        inputs: [
+                            { id: 'ok_in', name: 'audioIn', message: 'm1' },
+                            { id: 'conflict_in', name: 'otherAudio', message: 'm2', typeRef: 'Payload' },
+                            { id: 'half_in', name: 'halfAudio', typeRef: 'Payload' },
+                        ],
                     },
                     {
                         id: 'wrong_ctx_box',
@@ -289,6 +324,29 @@ test('Worker mN payload/transfer verifies to verified-message and mismatches emi
                         toPort: 'ok_in',
                         kind: 'transfer',
                     },
+                    {
+                        id: 'conflicting_wire',
+                        from: 'main_box',
+                        to: 'worker_box',
+                        fromPort: 'conflict_out',
+                        toPort: 'conflict_in',
+                        kind: 'transfer',
+                    },
+                    {
+                        id: 'half_wire',
+                        from: 'main_box',
+                        to: 'worker_box',
+                        fromPort: 'half_out',
+                        toPort: 'half_in',
+                        kind: 'transfer',
+                    },
+                    {
+                        id: 'missing_endpoint',
+                        from: 'main_box',
+                        to: 'worker_box',
+                        fromPort: 'half_out',
+                        kind: 'transfer',
+                    },
                 ],
             },
         ],
@@ -301,6 +359,21 @@ test('Worker mN payload/transfer verifies to verified-message and mismatches emi
 
     assert.equal(mainPorts.outputs.find((p) => p.id === 'ok_msg').proof, 'verified-message');
     assert.equal(workerPorts.inputs[0].proof, 'verified-message');
+    assert.equal(out.types.find((type) => type.id === 'Payload').proof, 'verified-ts');
+    assert.equal(mainPorts.outputs.find((p) => p.id === 'half_out').proof, 'verified-message');
+    // The worker's `onmessage` names no `Payload`: the type exists, what the box takes is not checked.
+    assert.equal(workerPorts.inputs.find((p) => p.id === 'half_in').proof, 'not-checked');
+    assert.equal(out.arrowWiring.get(doc.pictures[0].arrows[0]).messageId, 'm1');
+    assert.equal(out.arrowWiring.get(doc.pictures[0].arrows[1]).proof, 'fault');
+    assert.match(
+        out.arrowWiring.get(doc.pictures[0].arrows[1]).proofDetail,
+        /output port message "m1" contradicts input port message "m2"/,
+    );
+    assert.equal(out.arrowWiring.get(doc.pictures[0].arrows[2]).messageId, 'm1');
+    assert.equal(out.arrowWiring.get(doc.pictures[0].arrows[2]).proof, 'not-checked');
+    assert.equal(out.arrowWiring.get(doc.pictures[0].arrows[2]).typeCheck.proof, 'not-checked');
+    assert.equal(out.arrowWiring.get(doc.pictures[0].arrows[3]).messageId, 'm1');
+    assert.equal(out.arrowWiring.get(doc.pictures[0].arrows[3]).proof, 'not-checked');
     assert.equal(mainPorts.outputs.find((p) => p.id === 'missing_msg').proof, 'fault');
     assert.equal(mainPorts.outputs.find((p) => p.id === 'clone_claim').proof, 'fault');
     assert.equal(wrongCtxPorts.outputs[0].proof, 'fault');
@@ -359,6 +432,13 @@ test('WGSL bindings, stage, doc.types structs via Naga IR verify to ir-wgsl and 
                         inputs: [
                             { id: 'cam_ok', name: 'camera', slot: '@group(0) @binding(0)', mode: 'sample' },
                             {
+                                id: 'cam_unsupported',
+                                name: 'camera',
+                                slot: '@group(0) @binding(0)',
+                                mode: 'storage-read',
+                            },
+                            { id: 'partial_slot', name: 'sceneTex', slot: '@binding(1)' },
+                            {
                                 id: 'tex_ro_write',
                                 name: 'sceneTex',
                                 slot: '@group(0) @binding(1)',
@@ -386,11 +466,173 @@ test('WGSL bindings, stage, doc.types structs via Naga IR verify to ir-wgsl and 
 
     const ports = out.boxPorts.get(doc.pictures[0].boxes[0]);
     assert.equal(ports.inputs.find((p) => p.id === 'cam_ok').proof, 'ir-wgsl');
+    assert.equal(ports.inputs.find((p) => p.id === 'cam_unsupported').proof, 'not-checked');
+    assert.deepEqual(out.resolvedSlots.get(ports.inputs.find((p) => p.id === 'partial_slot')), {
+        group: 0,
+        binding: 1,
+    });
     assert.equal(ports.inputs.find((p) => p.id === 'tex_ro_write').proof, 'fault');
     assert.equal(ports.inputs.find((p) => p.id === 'bad_slot').proof, 'fault');
     assert.equal(ports.outputs.find((p) => p.id === 'accum_ok').proof, 'ir-wgsl');
     assert.equal(ports.outputs.find((p) => p.id === 'entry_ok').proof, 'ir-wgsl');
     assert.equal(ports.outputs.find((p) => p.id === 'bad_stage').proof, 'fault');
+
+    const frameResult = resolveReport(
+        {
+            format: 'archlens-report/1',
+            revision: REV,
+            frame: {
+                resources: [{ id: 'camera', seeded: true }],
+                steps: [
+                    {
+                        id: 'draw',
+                        kind: 'render-pass',
+                        anchors: [{ at: 'head', file: 'src/pass.wgsl', lines: '7-12' }],
+                        reads: [
+                            {
+                                resource: 'camera',
+                                mode: 'storage-read',
+                                slot: '@group(0) @binding(0)',
+                                anchor: { at: 'head', file: 'src/pass.wgsl', lines: '4' },
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        data,
+        { engines: { head: engine } },
+    );
+    assert.equal(frameResult.ok, true);
+    assert.equal(frameResult.model.frame.steps[0].reads[0].proof, 'authored');
+    assert.match(frameResult.model.frame.steps[0].reads[0].proofDetail, /unsupported by Naga/);
+});
+
+test('Rust type and port proofs stay unchecked when the anchored file has a parse error', async () => {
+    const file = 'crates/dsp/src/lib.rs';
+    const source = 'pub fn valid(samples: &[f32]) -> usize { samples.len() }\npub fn broken( {\n';
+    const files = { [file]: source };
+    const rustParser = await getRustParser();
+    const engine = openEngine(createSnapshot({ files, label: 'head' }), {
+        providers: [rust({ parser: rustParser })],
+    });
+    const validDecl = engine.graph
+        .entities('declaration')
+        .find((entity) => entity.provider === 'rust' && entity.name === 'valid');
+    assert.equal(validDecl?.attrs?.signature, '(samples: &[f32]) -> usize');
+
+    const data = await makeBundle(files);
+    const doc = {
+        format: 'archlens-report/1',
+        revision: REV,
+        types: {
+            Buffer: {
+                kind: 'rust',
+                label: 'Buffer',
+                definition: '(samples: &[f32]) -> usize',
+                anchor: { at: 'head', file, lines: '1' },
+            },
+        },
+        pictures: [
+            {
+                id: 'rust',
+                side: 'head',
+                boxes: [
+                    {
+                        id: 'consumer',
+                        inputs: [{ id: 'valid', name: 'valid', typeRef: 'Buffer' }],
+                    },
+                ],
+            },
+        ],
+    };
+    const out = checkReportContracts(doc, reportFacts(data), { engines: { head: engine } });
+    const bufferType = out.types.find((type) => type.id === 'Buffer');
+    assert.equal(bufferType.proof, 'not-checked');
+    assert.equal(bufferType.proofDetail, `Rust parse limit in ${file}`);
+    const consumerPorts = out.boxPorts.get(doc.pictures[0].boxes[0]);
+    assert.equal(consumerPorts.inputs[0].proof, 'not-checked');
+});
+
+test('qualified Rust and WGSL port symbols resolve through the production report resolver', async () => {
+    const file = 'crates/dsp/src/lib.rs';
+    const wgslFile = 'shaders/pass.wgsl';
+    const files = {
+        [file]: 'pub fn mix(samples: &[f32]) -> usize { samples.len() }\n',
+        [wgslFile]: '@compute @workgroup_size(1)\nfn cs_main() {}\n',
+    };
+    const rustParser = await getRustParser();
+    const { parser, parserKey } = loadNagaParser();
+    const engine = openEngine(createSnapshot({ files, label: 'head' }), {
+        providers: [rust({ parser: rustParser }), wgsl({ parser, parserKey })],
+    });
+    const data = await makeBundle(files);
+    const resolved = resolveReport(
+        {
+            format: 'archlens-report/1',
+            revision: REV,
+            lanes: [
+                {
+                    id: 'rust_lane',
+                    label: 'Rust',
+                    anchor: { at: 'head', file, lines: '1' },
+                },
+                {
+                    id: 'wgsl_lane',
+                    label: 'WGSL',
+                    anchor: { at: 'head', file: wgslFile, lines: '1-2' },
+                },
+            ],
+            pictures: [
+                {
+                    id: 'rust',
+                    side: 'head',
+                    boxes: [
+                        {
+                            id: 'mixer',
+                            lane: 'rust_lane',
+                            anchors: [{ at: 'head', file, lines: '1' }],
+                            outputs: [
+                                {
+                                    id: 'mix',
+                                    name: 'mix',
+                                    type: '(samples: &[f32]) -> usize',
+                                    anchor: { at: 'head', symbol: `${file}#mix` },
+                                },
+                            ],
+                        },
+                    ],
+                },
+                {
+                    id: 'wgsl',
+                    side: 'head',
+                    boxes: [
+                        {
+                            id: 'compute',
+                            lane: 'wgsl_lane',
+                            anchors: [{ at: 'head', file: wgslFile, lines: '1-2' }],
+                            outputs: [
+                                {
+                                    id: 'dispatch',
+                                    name: 'cs_main',
+                                    slot: '@compute',
+                                    anchor: { at: 'head', symbol: `${wgslFile}#cs_main` },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        },
+        data,
+        { engines: { head: engine } },
+    );
+
+    assert.equal(resolved.ok, true, JSON.stringify(resolved.findings));
+    const mixPort = resolved.model.panels.find((panel) => panel.port?.id === 'mix');
+    assert.equal(mixPort.port.proof, 'syntactic-rust');
+    const dispatchPort = resolved.model.panels.find((panel) => panel.port?.id === 'dispatch');
+    assert.equal(dispatchPort.port.proof, 'ir-wgsl');
 });
 
 test('Rust fn signatures including &self receiver verify to syntactic-rust and bad arity emits fault', async () => {
@@ -982,7 +1224,7 @@ test('per-file WGSL not-collected limit does not mark other valid WGSL files una
     assert.equal(ports.outputs.find((p) => p.id === 'vert_explicit').proof, 'ir-wgsl');
 });
 
-test('composed WGSL entry points vs_hud(VsIn)->VsOut and vs_emitter(VsIn)->EmitterVertex verify and resolve preamble structs', async () => {
+test('composed WGSL entry points vs_panel(VsIn)->VsOut and vs_sprite(VsIn)->SpriteVertex verify and resolve preamble structs', async () => {
     const { parser, parserKey } = loadNagaParser();
     const { createComposedWgslProvider } = require('../dist/report/wgsl-compose');
     const files = {
@@ -1003,30 +1245,30 @@ struct VsOut {
 };
 "#;
 `,
-        'shaders/battle_hud.wgsl': [
+        'shaders/panel_overlay.wgsl': [
             'struct Material { bounds: vec4<f32>, color: vec4<f32>, };',
             '@group(1) @binding(0) var<uniform> mat: Material;',
             '@vertex',
-            'fn vs_hud(v: VsIn) -> VsOut {',
+            'fn vs_panel(v: VsIn) -> VsOut {',
             '    var o: VsOut;',
             '    o.clip = vec4<f32>(v.pos + frame.viewport, 0.0, 1.0);',
             '    o.uv = v.uv;',
             '    return o;',
             '}',
             '@fragment',
-            'fn fs_hud(v: VsOut) -> @location(0) vec4<f32> {',
+            'fn fs_panel(v: VsOut) -> @location(0) vec4<f32> {',
             '    return vec4<f32>(v.uv, mat.color.b, frame.time_s);',
             '}',
             '',
         ].join('\n'),
-        'shaders/vfx/distortion.wgsl': [
-            'struct EmitterVertex {',
+        'shaders/vfx/ripple.wgsl': [
+            'struct SpriteVertex {',
             '    @builtin(position) clip: vec4<f32>,',
             '    @location(0) local: vec2<f32>,',
             '};',
             '@vertex',
-            'fn vs_emitter(v: VsIn) -> EmitterVertex {',
-            '    var o: EmitterVertex;',
+            'fn vs_sprite(v: VsIn) -> SpriteVertex {',
+            '    var o: SpriteVertex;',
             '    o.clip = vec4<f32>(v.pos, 0.0, 1.0);',
             '    o.local = v.uv;',
             '    return o;',
@@ -1067,17 +1309,17 @@ struct VsOut {
                 boxes: [
                     {
                         id: 'hud',
-                        anchors: [{ at: 'head', file: 'shaders/battle_hud.wgsl', lines: '1-13' }],
+                        anchors: [{ at: 'head', file: 'shaders/panel_overlay.wgsl', lines: '1-13' }],
                         inputs: [{ id: 'frame_in', name: 'frame', slot: '@group(0) @binding(0)' }],
                         outputs: [
-                            { id: 'vs_out', name: 'vs_hud', slot: '@vertex', type: '(VsIn) -> VsOut' },
-                            { id: 'fs_out', name: 'fs_hud', slot: '@fragment', type: 'VsOut -> vec4<f32>' },
+                            { id: 'vs_out', name: 'vs_panel', slot: '@vertex', type: '(VsIn) -> VsOut' },
+                            { id: 'fs_out', name: 'fs_panel', slot: '@fragment', type: 'VsOut -> vec4<f32>' },
                         ],
                     },
                     {
                         id: 'dist',
-                        anchors: [{ at: 'head', file: 'shaders/vfx/distortion.wgsl', lines: '1-11' }],
-                        outputs: [{ id: 'emit_out', name: 'vs_emitter', slot: '@vertex' }],
+                        anchors: [{ at: 'head', file: 'shaders/vfx/ripple.wgsl', lines: '1-11' }],
+                        outputs: [{ id: 'emit_out', name: 'vs_sprite', slot: '@vertex' }],
                     },
                 ],
             },
@@ -1098,7 +1340,7 @@ struct VsOut {
 
     const vsOut = hudPorts.outputs.find((p) => p.id === 'vs_out');
     assert.equal(vsOut.proof, 'ir-wgsl');
-    assert.equal(vsOut.derivedType, 'fn vs_hud(v: VsIn) -> VsOut');
+    assert.equal(vsOut.derivedType, 'fn vs_panel(v: VsIn) -> VsOut');
     assert.deepEqual(
         vsOut.resolvedDefinitions.map((d) => d.name),
         ['VsIn', 'VsOut'],
@@ -1114,10 +1356,10 @@ struct VsOut {
     const distPorts = out.boxPorts.get(doc.pictures[0].boxes[1]);
     const emitOut = distPorts.outputs.find((p) => p.id === 'emit_out');
     assert.equal(emitOut.proof, 'ir-wgsl');
-    assert.equal(emitOut.derivedType, 'fn vs_emitter(v: VsIn) -> EmitterVertex');
+    assert.equal(emitOut.derivedType, 'fn vs_sprite(v: VsIn) -> SpriteVertex');
     assert.deepEqual(
         emitOut.resolvedDefinitions.map((d) => d.name),
-        ['VsIn', 'EmitterVertex'],
+        ['VsIn', 'SpriteVertex'],
     );
 });
 
@@ -1191,6 +1433,15 @@ test('TS port pairs with different typeRef declarations batch through the real c
                         toPort: 'sub_in',
                         kind: 'call',
                     },
+                    {
+                        id: 'message_base_to_sub',
+                        from: 'producer',
+                        to: 'consumer',
+                        fromPort: 'base_out',
+                        toPort: 'sub_in',
+                        kind: 'transfer',
+                        message: 'm1',
+                    },
                 ],
             },
         ],
@@ -1204,7 +1455,7 @@ test('TS port pairs with different typeRef declarations batch through the real c
         },
     });
 
-    assert.deepEqual(batchCalls, [{ side: 'head', count: 2 }]);
+    assert.deepEqual(batchCalls, [{ side: 'head', count: 3 }]);
 
     const subToBase = out.arrowWiring.get(doc.pictures[0].arrows[0]);
     assert.equal(subToBase.proof, 'verified-ts');
@@ -1217,6 +1468,13 @@ test('TS port pairs with different typeRef declarations batch through the real c
     assert.equal(baseToSub.typeCheck.proof, 'fault');
     assert.equal(baseToSub.typeCheck.outType, 'BaseConfig');
     assert.equal(baseToSub.typeCheck.inType, 'SubConfig');
+
+    const messageBaseToSub = out.arrowWiring.get(doc.pictures[0].arrows[2]);
+    assert.equal(messageBaseToSub.proof, 'fault');
+    assert.equal(messageBaseToSub.typeCheck.proof, 'fault');
+    assert.equal(messageBaseToSub.typeCheck.outType, 'BaseConfig');
+    assert.equal(messageBaseToSub.typeCheck.inType, 'SubConfig');
+    assert.equal(messageBaseToSub.messageId, 'm1');
 
     const arrowFails = out.findings.filter((f) => f.level === 'fail' && f.what === 'ts_pairs/arrow base_to_sub');
     assert.equal(arrowFails.length, 1);
@@ -1450,4 +1708,76 @@ test('typed or explicitly anchored TS/Rust outputs ports do not require module e
     );
     assert.equal(out.boxPorts.get(doc.pictures[0].boxes[0]).outputs[0].proof, 'verified-ts');
     assert.equal(out.boxPorts.get(doc.pictures[0].boxes[1]).outputs[0].proof, 'authored');
+});
+
+test('a port reads verified only when its box signature names the type, and only other ports carry a badge', async () => {
+    const data = await makeBundle({
+        'src/world.ts': 'export interface World { size: number }\n',
+        'src/net.ts': [
+            "import type { World } from './world';",
+            'export function load(): World {',
+            '    return { size: 1 };',
+            '}',
+            'export function listen(port: number): number {',
+            '    return port;',
+            '}',
+            'export function draw(world: World): number {',
+            '    return world.size;',
+            '}',
+            '',
+        ].join('\n'),
+    });
+    const box = (id, row, lines, ports) => ({
+        id,
+        lane: 'main',
+        row,
+        title: id,
+        anchors: [{ at: 'head', file: 'src/net.ts', lines }],
+        ...ports,
+    });
+    const port = (id) => ({ id, name: id, typeRef: 'world' });
+    const doc = {
+        format: 'archlens-report/1',
+        revision: REV,
+        lanes: [{ id: 'main', label: 'Main', anchor: { at: 'head', file: 'src/net.ts', lines: '1' } }],
+        types: {
+            world: { label: 'World', kind: 'ts', anchor: { at: 'head', file: 'src/world.ts', symbol: 'World' } },
+        },
+        pictures: [
+            {
+                id: 'net',
+                title: 'Net',
+                side: 'head',
+                boxes: [
+                    box('load', 0, '2-4', { outputs: [port('loaded')] }),
+                    box('listen', 1, '5-7', { outputs: [port('listened')] }),
+                    box('draw', 2, '8-10', { inputs: [port('drawn')] }),
+                ],
+                arrows: [{ id: 'wire', from: 'load', to: 'draw', fromPort: 'loaded', toPort: 'drawn', kind: 'call' }],
+            },
+        ],
+    };
+
+    const facts = reportFacts(data);
+    const [load, listen, draw] = doc.pictures[0].boxes;
+    const out = checkReportContracts(doc, facts);
+    assert.equal(out.boxPorts.get(load).outputs[0].proof, 'verified-ts');
+    assert.equal(out.boxPorts.get(draw).inputs[0].proof, 'verified-ts');
+    const listened = out.boxPorts.get(listen).outputs[0];
+    assert.equal(listened.proof, 'not-checked');
+    assert.equal(listened.proofDetail, 'type exists; whether this box produces it was not checked');
+
+    const resolved = resolveReport(doc, data);
+    assert.ok(resolved.model, resolved.findings.map((f) => `${f.level} ${f.what}: ${f.message}`).join('\n'));
+    const report = resolved.model;
+    const { page: html } = await renderReportPages(report);
+    const row = (name) => html.slice(html.indexOf(`aria-label="output ${name}`)).split('class="port-row ', 1)[0];
+    assert.doesNotMatch(row('loaded'), /pill-t/);
+    assert.match(row('listened'), /pill-t [^>]*>not checked<\/text><\/g>/);
+    assert.match(html, /a badge on a port means not checked, authored or fault/);
+    assert.doesNotMatch(html, /(\(|<\/span>)verified \(TypeScript\): /);
+    assert.doesNotMatch(
+        renderReportTextWithLedger(report).text,
+        /\(verified \(TypeScript\)\) \(verified \(TypeScript\): /,
+    );
 });

@@ -296,3 +296,48 @@ test('bounded structured clone stops at maxCloneDepth and records analysis-limit
     const c1 = h.values.get([...c0.fields.get('next')][0]);
     assert.equal(c1.fields.has('next'), false);
 });
+
+test('deliverMessages updates an existing message link when event movement changes during convergence', () => {
+    const h = harness();
+    const [sender, receiver] = h.messages.pair('channel-sab', h.portValue);
+    h.messages.listen({
+        eventId: 'receive-sab',
+        context: 'worker',
+        procedure: 'worker.ts#file',
+        callback: 'handler',
+        endpoint: receiver,
+        rawPayload: true,
+    });
+    const payload = h.valueState.value('sab-payload', 'object');
+    h.messages.send({
+        eventId: 'send-sab',
+        context: 'main',
+        endpoint: sender,
+        payload: new Set([payload.id]),
+        transfers: new Set(),
+    });
+    const events = new Map([['send-sab', h.makeEvent('send-sab', 'main', 'structured-clone-request')]]);
+    const run = () =>
+        deliverMessages({
+            messages: h.messages,
+            values: h.valueState,
+            events,
+            receive: () => {},
+            key: (...parts) => parts.join('|'),
+        });
+
+    run();
+    assert.equal(h.messages.messages.size, 1);
+    assert.equal([...h.messages.messages.values()][0].movement, 'structured-clone-request');
+
+    const growthBeforeUpdate = h.growth();
+    events.set('send-sab', h.makeEvent('send-sab', 'main', 'shared-memory-reference'));
+    run();
+    assert.equal(h.messages.messages.size, 1);
+    assert.equal([...h.messages.messages.values()][0].movement, 'shared-memory-reference');
+    assert.ok(h.growth() > growthBeforeUpdate);
+
+    const growthAfterConverge = h.growth();
+    run();
+    assert.equal(h.growth(), growthAfterConverge);
+});

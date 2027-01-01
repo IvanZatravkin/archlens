@@ -130,7 +130,7 @@ function portRowItemRects(pr) {
         { x: pr.nameText.x, y: pr.nameText.y - 12, w: pr.nameText.w, h: 14 },
         ...(pr.typeText ? [{ x: pr.typeText.x, y: pr.typeText.y - 11, w: pr.typeText.w, h: 13 }] : []),
         ...(pr.toTagText ? [{ x: pr.toTagText.x, y: pr.toTagText.y - 11, w: pr.toTagText.w, h: 13 }] : []),
-        pr.proofPill,
+        ...(pr.proofPill ? [pr.proofPill] : []),
     ];
 }
 

@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import ELK, { type ElkNode } from 'elkjs/lib/elk.bundled.js';
 import { escSvg, proofWireClasses, renderBadgePillSvg } from './contract-svg';
 import {
@@ -40,7 +42,9 @@ function badgeInfoFor(step: FrameStepModel): { text: string; cls: string } | und
     }
     if (step.coalesces) {
         return {
-            text: `coalesces [${PROOF_DISPLAY[step.coalesces.proof].shortTag}]`,
+            text: ['ir-wgsl', 'call-shape'].includes(step.coalesces.proof)
+                ? 'coalesces'
+                : `coalesces [${PROOF_DISPLAY[step.coalesces.proof].shortTag}]`,
             cls: step.hazard ? PROOF_DISPLAY.fault.pillClass : PROOF_DISPLAY[step.coalesces.proof].pillClass,
         };
     }
@@ -347,6 +351,7 @@ function renderRow(row: LaidRow, y: number): string {
     return `<g class="frame-row" transform="translate(0,${y})">${edgeSvg.join('')}${nodeSvg.join('')}</g>`;
 }
 
+// @topic [svg-diagram-drawing, elk-graph-layout]
 /** Lays an ordered `frame:` graph out as left-to-right rows of ELK layered steps; returns inline SVG. */
 export async function frameSvg(frame: ReportFrame): Promise<string> {
     const rows = await wrapRowsWithinAspectLimit(frame, await layoutRows(frame, frame.steps));

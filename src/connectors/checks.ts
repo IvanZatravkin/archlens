@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import { createHash } from 'node:crypto';
 import type {
     ConnectorChecks,
@@ -14,6 +16,7 @@ import type {
 /** Default 64 MiB cap per inert input file so oversized captures (e.g. 300 MB profiles) are refused before reading. */
 export const DEFAULT_MAX_INPUT_BYTES = 64 * 1024 * 1024;
 
+// @topic external-input-connectors
 export interface CaptureContext {
     headRevision?: string;
     /** Which capture revision `headRevision` represents (`'head'` by default, or `'base'` for base profiles). */
@@ -30,14 +33,17 @@ export interface CaptureContext {
     maxFileBytes?: number;
 }
 
+// @topic sha256-hashing
 export function sha256Hex(data: string | Buffer): string {
     return createHash('sha256').update(data).digest('hex');
 }
 
+// @topic path-safety-normalization
 export function normalizeSlash(value: string): string {
     return value.replace(/\\/g, '/');
 }
 
+// @topic external-input-connectors
 export function revisionsAgree(a: string, b: string): boolean {
     const la = a.trim().toLowerCase();
     const lb = b.trim().toLowerCase();
@@ -45,6 +51,7 @@ export function revisionsAgree(a: string, b: string): boolean {
     return la.startsWith(lb) || lb.startsWith(la);
 }
 
+// @topic external-input-connectors
 export function checkRevision(
     expectedRevision?: string,
     actualRevision?: string,
@@ -83,6 +90,104 @@ export function checkRevision(
     };
 }
 
+// @topic external-input-connectors
+export interface RevisionComparisonInput {
+    expectedRevision?: string;
+    declaredRevision?: string;
+    embeddedRevision?: string;
+    expectedSide?: 'head' | 'base';
+}
+
+// @topic external-input-connectors
+/**
+ * Compares both a manifest-declared revision and an embedded payload revision against
+ * the capture revision. Any disagreement between claims or with the capture is a mismatch.
+ */
+export function compareRevisions(input: RevisionComparisonInput): RevisionCheck {
+    const expected = input.expectedRevision?.trim() || undefined;
+    const declared = input.declaredRevision?.trim() || undefined;
+    const embedded = input.embeddedRevision?.trim() || undefined;
+    const sideField = input.expectedSide === 'base' ? { expectedSide: 'base' as const } : {};
+
+    if (!declared && !embedded) {
+        return checkRevision(expected, undefined, input.expectedSide);
+    }
+    if (declared && !embedded) {
+        return checkRevision(expected, declared, input.expectedSide);
+    }
+    if (!declared && embedded) {
+        return checkRevision(expected, embedded, input.expectedSide);
+    }
+
+    const claimsAgree = revisionsAgree(declared!, embedded!);
+    if (!expected) {
+        if (claimsAgree) {
+            return { status: 'unchecked', actualRevision: declared, ...sideField };
+        }
+        return {
+            status: 'mismatch',
+            actualRevision: embedded,
+            ...sideField,
+            detail: `declared revision ${declared} conflicts with embedded revision ${embedded}`,
+        };
+    }
+
+    const declaredMatches = revisionsAgree(expected, declared!);
+    const embeddedMatches = revisionsAgree(expected, embedded!);
+    if (declaredMatches && embeddedMatches && claimsAgree) {
+        return {
+            status: 'matched',
+            expectedRevision: expected,
+            actualRevision: declared,
+            ...sideField,
+        };
+    }
+    if (declaredMatches && embeddedMatches) {
+        // Omit expectedRevision because validateRevisionCheck rejects mismatch when expected and actual agree.
+        const side = input.expectedSide ?? 'head';
+        return {
+            status: 'mismatch',
+            actualRevision: declared,
+            ...sideField,
+            detail: `declared revision ${declared} conflicts with embedded revision ${embedded} (capture ${side} is ${expected})`,
+        };
+    }
+    if (declaredMatches && !embeddedMatches) {
+        return {
+            status: 'mismatch',
+            expectedRevision: expected,
+            actualRevision: embedded,
+            ...sideField,
+            detail: `embedded revision ${embedded} conflicts with declared revision ${declared}`,
+        };
+    }
+    if (!declaredMatches && embeddedMatches) {
+        return {
+            status: 'mismatch',
+            expectedRevision: expected,
+            actualRevision: declared,
+            ...sideField,
+            detail: `declared revision ${declared} conflicts with embedded revision ${embedded}`,
+        };
+    }
+    if (!claimsAgree) {
+        return {
+            status: 'mismatch',
+            expectedRevision: expected,
+            actualRevision: declared,
+            ...sideField,
+            detail: `declared revision ${declared} also conflicts with embedded revision ${embedded}`,
+        };
+    }
+    return {
+        status: 'mismatch',
+        expectedRevision: expected,
+        actualRevision: declared,
+        ...sideField,
+    };
+}
+
+// @topic external-input-connectors
 export function enforceRevisionMatch(
     connectorId: string,
     revision: RevisionCheck,
@@ -90,12 +195,19 @@ export function enforceRevisionMatch(
 ): void {
     if (revision.status === 'mismatch' && !allowRevisionMismatch) {
         const side = revision.expectedSide ?? 'head';
+        if (!revision.expectedRevision && revision.detail) {
+            throw new Error(
+                `${connectorId}: revision mismatch (${revision.detail}). Pass --allow-revision-mismatch to proceed.`,
+            );
+        }
+        const suffix = revision.detail ? ` ${revision.detail}.` : '';
         throw new Error(
-            `${connectorId}: revision mismatch (${revision.actualRevision} does not match capture ${side} revision ${revision.expectedRevision}). Pass --allow-revision-mismatch to proceed.`,
+            `${connectorId}: revision mismatch (${revision.actualRevision} does not match capture ${side} revision ${revision.expectedRevision ?? 'unknown'}).${suffix} Pass --allow-revision-mismatch to proceed.`,
         );
     }
 }
 
+// @topic external-input-connectors
 export function notAvailableContentCheck(detail?: string): ContentCheck {
     return {
         status: 'not-available',
@@ -106,6 +218,7 @@ export function notAvailableContentCheck(detail?: string): ContentCheck {
     };
 }
 
+// @topic external-input-connectors
 export function buildContentCheck(params: {
     kind: Exclude<ContentCheckKind, 'not-available'>;
     matchedFiles: number;
@@ -128,13 +241,18 @@ export function buildContentCheck(params: {
     };
 }
 
+// @topic external-input-connectors
 export function formatRevisionStatusLine(revision: RevisionCheck): string {
     const side = revision.expectedSide ?? 'head';
     if (revision.status === 'matched') {
         return `Revision: matched (${revision.actualRevision}).`;
     }
     if (revision.status === 'mismatch') {
-        return `Revision: mismatch (${revision.actualRevision} does not match capture ${side} ${revision.expectedRevision ?? 'unknown'}).`;
+        if (!revision.expectedRevision && revision.detail) {
+            return `Revision: mismatch (${revision.detail}).`;
+        }
+        const suffix = revision.detail ? ` ${revision.detail}.` : '';
+        return `Revision: mismatch (${revision.actualRevision} does not match capture ${side} ${revision.expectedRevision ?? 'unknown'}).${suffix}`;
     }
     if (revision.status === 'unchecked') {
         return `Revision: unchecked (${revision.actualRevision ?? 'input'} could not be checked against capture ${side}).`;
@@ -142,6 +260,7 @@ export function formatRevisionStatusLine(revision: RevisionCheck): string {
     return `Revision: missing (no revision recorded; capture ${side} is ${revision.expectedRevision ?? 'unknown'}).`;
 }
 
+// @topic external-input-connectors
 export function formatContentStatusLine(content: ContentCheck): string {
     if (content.status === 'not-available') {
         return 'Content check: not available.';
@@ -162,6 +281,7 @@ export function formatContentStatusLine(content: ContentCheck): string {
     return `Content check: ${content.matchedFiles} of ${content.mappedFiles} mapped files match captured paths and line bounds (${mismatched} out of bounds, ${missing} missing from capture).`;
 }
 
+// @topic external-input-connectors
 export function formatMissingInputStatusLine(missing: MissingInputReport): string {
     const target = missing.path ?? missing.kind;
     const impact = missing.impact.replace(/\.+$/, '');
@@ -171,6 +291,7 @@ export function formatMissingInputStatusLine(missing: MissingInputReport): strin
     return `Missing input: ${target} (${missing.reason}; ${impact}).`;
 }
 
+// @topic external-input-connectors
 export function buildConnectorStatusLines(checks: ConnectorChecks): string[] {
     return [
         formatRevisionStatusLine(checks.revision),
@@ -179,6 +300,7 @@ export function buildConnectorStatusLines(checks: ConnectorChecks): string[] {
     ];
 }
 
+// @topic external-input-connectors
 export function buildConnectorResult<F>(
     connectorId: string,
     facts: F | null,
@@ -193,6 +315,7 @@ export function buildConnectorResult<F>(
     };
 }
 
+// @topic external-input-connectors
 export function makeFailedConnectorResult<F>(params: {
     connectorId: string;
     kind: string;
@@ -234,6 +357,7 @@ export function makeFailedConnectorResult<F>(params: {
     return buildConnectorResult<F>(params.connectorId, null, checks);
 }
 
+// @topic external-input-connectors
 export function capturedPathSet(context?: CaptureContext): Set<string> {
     const set = new Set<string>();
     if (context?.capturedPaths) {
@@ -251,6 +375,7 @@ export function capturedPathSet(context?: CaptureContext): Set<string> {
     return set;
 }
 
+// @topic external-input-connectors
 export function capturedLineCountFor(path: string, context?: CaptureContext): number | undefined {
     const norm = normalizeSlash(path);
     const explicit = context?.capturedLineCounts?.[norm];
@@ -260,12 +385,14 @@ export function capturedLineCountFor(path: string, context?: CaptureContext): nu
     return text.split('\n').length;
 }
 
+// @topic external-input-connectors
 export function byteSizeOfRaw(raw: string | Buffer): number {
     return typeof raw === 'string' ? Buffer.byteLength(raw, 'utf8') : raw.byteLength;
 }
 
 export const SOFT_FAIL_MEASURED_CONNECTORS = ['trace-spans', 'gates', 'gpu-frame'] as const;
 
+// @topic external-input-connectors
 /** Throws when any required connector result is missing, unreadable, unaccepted or has no facts. */
 export function assertLoadedConnectorsAccepted(
     results: readonly ConnectorResult[],

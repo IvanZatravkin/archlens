@@ -1,0 +1,123 @@
+{
+ "data": {
+  "schemaVersion": 3,
+  "title": "a <b> & é 𐀀  ",
+  "review": {
+   "schemaVersion": 1,
+   "toolVersion": "0.8.0",
+   "title": "a <b>",
+   "fingerprint": "f",
+   "base": {
+    "label": "Before",
+    "diagnostics": [],
+    "scope": "fixture",
+    "inventory": [
+     "src/a.ts"
+    ],
+    "metrics": {
+     "files": 1,
+     "nodes": 1,
+     "edges": 0,
+     "calls": 0,
+     "resolvedCalls": 0
+    }
+   },
+   "head": {
+    "label": "After",
+    "diagnostics": [],
+    "scope": "fixture",
+    "inventory": [
+     "src/a.ts"
+    ],
+    "metrics": {
+     "files": 1,
+     "nodes": 1,
+     "edges": 0,
+     "calls": 0,
+     "resolvedCalls": 0
+    }
+   },
+   "nodes": [
+    {
+     "id": "src/a.ts#file",
+     "file": "src/a.ts",
+     "name": "a.ts",
+     "qualifiedName": "a.ts",
+     "kind": "file",
+     "location": {
+      "file": "src/a.ts",
+      "line": 1,
+      "endLine": 1,
+      "column": 1
+     },
+     "fingerprint": "n",
+     "signature": "",
+     "exported": false,
+     "test": false,
+     "generated": false,
+     "status": "modified",
+     "apiChanged": false,
+     "impact": true
+    }
+   ],
+   "edges": [],
+   "files": [],
+   "findings": [],
+   "unknowns": {
+    "base": [],
+    "head": []
+   },
+   "sources": {
+    "base": {
+     "src/a.ts": "a < b"
+    },
+    "head": {
+     "2": "two",
+     "src/a.ts": "a > b"
+    }
+   },
+   "summary": {
+    "changedFiles": 1,
+    "formattingOnly": 0,
+    "changedSymbols": 1,
+    "addedEdges": 0,
+    "removedEdges": 0,
+    "impactedUnchanged": 0
+   },
+   "limitations": []
+  },
+  "artifacts": [
+   {
+    "path": "docs/x.md",
+    "category": "markdown",
+    "status": "added"
+   }
+  ],
+  "inventoryComplete": true,
+  "note": "",
+  "history": {
+   "schemaVersion": 1,
+   "events": [
+    {
+     "files": [
+      {
+       "path": "src/a.ts",
+       "status": "added"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "files": {
+  "history.json": "{\"schemaVersion\":1,\"events\":[{\"files\":[{\"path\":\"src/a.ts\",\"status\":\"added\"}]}]}",
+  "report/docs/folder.json": "{\"path\":\"docs\",\"digest\":\"7a6853c0cae1e8a1d1ef430fe8444566d6a9cd6a6440870237c8835a51fb2f21\",\"records\":1,\"children\":[]}",
+  "report/docs/items.ndjson": "{\"f\":\"artifact\",\"i\":0,\"v\":{\"path\":\"docs/x.md\",\"category\":\"markdown\",\"status\":\"added\"}}\n",
+  "report/folder.json": "{\"format\":\"archlens-review-tree/1\",\"path\":\"\",\"digest\":\"24526083b7f074133eb45be3f003cf67f69caa126aea42f26af409b5bfc72da2\",\"records\":1,\"children\":[{\"name\":\"docs\",\"digest\":\"e67da53bdc20f72c661f0d725e3f854f78578dc876f8d74c8e97b2aa8a60f076\"},{\"name\":\"src\",\"digest\":\"45f6d531ca5562f236fe312a0f87ae847e8fe41920ffc68fe451fe43a132be36\"}],\"repository\":{\"schemaVersion\":3,\"title\":\"a <b> & é 𐀀  \",\"review\":{\"schemaVersion\":1,\"toolVersion\":\"0.8.0\",\"title\":\"a <b>\",\"fingerprint\":\"f\",\"base\":{\"label\":\"Before\",\"diagnostics\":[],\"scope\":\"fixture\",\"inventory\":[],\"metrics\":{\"files\":1,\"nodes\":1,\"edges\":0,\"calls\":0,\"resolvedCalls\":0}},\"head\":{\"label\":\"After\",\"diagnostics\":[],\"scope\":\"fixture\",\"inventory\":[],\"metrics\":{\"files\":1,\"nodes\":1,\"edges\":0,\"calls\":0,\"resolvedCalls\":0}},\"nodes\":[],\"edges\":[],\"files\":[],\"findings\":[],\"unknowns\":{\"base\":[],\"head\":[]},\"sources\":{\"base\":{},\"head\":{}},\"summary\":{\"changedFiles\":1,\"formattingOnly\":0,\"changedSymbols\":1,\"addedEdges\":0,\"removedEdges\":0,\"impactedUnchanged\":0},\"limitations\":[]},\"artifacts\":[],\"inventoryComplete\":true,\"note\":\"\"},\"history\":\"60e20cc09f428b732a6da999546c041630b3ff0ea09c8c561d669e057b1ee8f7\"}",
+  "report/items.ndjson": "{\"f\":\"source\",\"s\":\"head\",\"k\":\"2\",\"i\":0,\"v\":\"two\"}\n",
+  "report/src/folder.json": "{\"path\":\"src\",\"digest\":\"38f0ec91ba5602375929fa846a7b0e5f27330e0812b3d6a8d8bd712314dc48e9\",\"records\":5,\"children\":[]}",
+  "report/src/items.ndjson": "{\"f\":\"node\",\"i\":0,\"v\":{\"id\":\"src/a.ts#file\",\"file\":\"src/a.ts\",\"name\":\"a.ts\",\"qualifiedName\":\"a.ts\",\"kind\":\"file\",\"location\":{\"file\":\"src/a.ts\",\"line\":1,\"endLine\":1,\"column\":1},\"fingerprint\":\"n\",\"signature\":\"\",\"exported\":false,\"test\":false,\"generated\":false,\"status\":\"modified\",\"apiChanged\":false,\"impact\":true}}\n{\"f\":\"source\",\"s\":\"base\",\"k\":\"src/a.ts\",\"i\":0,\"v\":\"a < b\"}\n{\"f\":\"source\",\"s\":\"head\",\"k\":\"src/a.ts\",\"i\":1,\"v\":\"a > b\"}\n{\"f\":\"inventory\",\"s\":\"base\",\"i\":0,\"v\":\"src/a.ts\"}\n{\"f\":\"inventory\",\"s\":\"head\",\"i\":0,\"v\":\"src/a.ts\"}\n"
+ },
+ "digest": "ec0ba7e3197e169f5904528bb97d341a73202ec6341d557705b4453863397579",
+ "jsonChars": 1919
+}

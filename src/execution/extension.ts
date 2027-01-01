@@ -1,3 +1,5 @@
+// @feature decision-and-execution-analysis
+
 import {
     engineExtension,
     type EngineExtension,
@@ -40,6 +42,7 @@ type ExtensionKind = (typeof kinds)[number];
 type Attrs = NonNullable<Entity['attrs']>;
 type CollectorBase = Pick<EngineExtensionOutput, 'entities' | 'relations'>;
 
+// @topic points-to-execution
 export interface ExecutionFacts {
     readonly schemaVersion: 1;
     readonly snapshot: ExecutionSnapshot;
@@ -47,7 +50,7 @@ export interface ExecutionFacts {
 
 export type ExecutionCollector = (context: QueryContext, snapshot: Pick<Snapshot, 'files'>) => ExecutionSnapshot;
 
-export const executionFactsKey = defineFactKey<ExecutionFacts>('archlens.execution.v1');
+export const executionFactsKey = defineFactKey<ExecutionFacts>('archlens.execution.v2');
 
 function locationOf(location: EngineLocation): EngineLocation {
     return {
@@ -799,6 +802,7 @@ function canonicalExecutionValue(value: unknown): unknown {
     return sorted;
 }
 
+// @topic [points-to-execution, query-engine-evaluation]
 /** Register raw execution facts and navigable execution extension entities and links. */
 export function executionEngineExtension(
     snapshot?: Pick<Snapshot, 'files'> | ExecutionConfig,
@@ -809,13 +813,13 @@ export function executionEngineExtension(
     const collector = typeof collect === 'function' ? collect : undefined;
     const queryCacheKey = collector
         ? undefined
-        : `archlens.execution.v1:${JSON.stringify(canonicalExecutionValue(config ?? {}))}`;
+        : `${executionFactsKey.id}:ts7:${JSON.stringify(canonicalExecutionValue(config ?? {}))}`;
 
     const query: FactQuery<ExecutionFacts> = {
         ...(queryCacheKey !== undefined ? { cacheKey: queryCacheKey } : {}),
         key: executionFactsKey,
         collect(context: QueryContext): readonly ExecutionFacts[] {
-            if (context.typescript === undefined || context.project === undefined) {
+            if (context.typescript === undefined || context.session === undefined) {
                 throw new Error('Execution facts require the captured TypeScript collection.');
             }
             const resolvedSnapshot = explicitSnapshot ?? snapshotFilesFromContext(context);
@@ -825,5 +829,5 @@ export function executionEngineExtension(
             return [{ schemaVersion: 1, snapshot: result }];
         },
     };
-    return engineExtension(query, normaliseExecution, collector ? undefined : 'archlens.execution.normalizer.v1');
+    return engineExtension(query, normaliseExecution, collector ? undefined : 'archlens.execution.normalizer.v2');
 }

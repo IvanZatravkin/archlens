@@ -1,12 +1,16 @@
+// @feature standalone-code-atlas
+
 /** Line diff via jsdiff's Myers algorithm with a bounded edit length; no target execution or model service. */
 import { diffArrays } from 'diff';
 import type { AtlasIndex } from './index';
+// @topic line-diffing
 export interface DiffLine {
     kind: 'same' | 'add' | 'remove';
     text: string;
     before?: number;
     after?: number;
 }
+// @topic line-diffing
 export function declarationSource(index: AtlasIndex, id: string, side: 'base' | 'head') {
     const entity = index.entities.get(id),
         node = side === 'base' ? entity?.node?.before : entity?.node?.after;
@@ -26,6 +30,7 @@ export function declarationSource(index: AtlasIndex, id: string, side: 'base' | 
 }
 /** Myers edit-script bound: beyond it the whole files are shown as removal plus addition. */
 const maxEditLength = 5000;
+// @topic line-diffing
 /**
  * Myers line diff (jsdiff), then each changed run slides to an equal-cost position (`slideRuns`) so
  * placements usually match `git diff`. It is not git's algorithm and can still differ.

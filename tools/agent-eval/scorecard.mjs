@@ -114,18 +114,16 @@ function evaluateAgentRound(round, thresholds, preferredRival) {
     };
 }
 
-export function evaluateScorecard(input) {
-    const thresholds = mergeThresholds(input.thresholds);
+function evaluateAgentProgress(input, thresholds) {
     const roundsInput = Array.isArray(input.rounds) ? input.rounds : [];
-    const roundsUsed = roundsInput.length;
-    const roundCap = thresholds.roundCap;
-    const roundCapExceeded = roundsUsed >= roundCap;
+    const roundsUsed = roundsInput.length,
+        roundCap = thresholds.roundCap,
+        roundCapExceeded = roundsUsed >= roundCap;
 
     const agentRounds = roundsInput.map((r, i) =>
         evaluateAgentRound({ round: r.round ?? i + 1, ...r }, thresholds, input.rivalArm),
     );
-    const latestAgent = agentRounds.at(-1) ?? null;
-    const anyAgentPassed = Boolean(latestAgent?.passed);
+    const latestAgent = agentRounds.at(-1) ?? null, anyAgentPassed = Boolean(latestAgent?.passed);
 
     const splits = Array.isArray(input.readerSplits) ? input.readerSplits : [];
     const splitMismatch = splits.length > 1 && new Set(splits.map((s) => Boolean(s.passed))).size > 1;
@@ -137,8 +135,23 @@ export function evaluateScorecard(input) {
     else if (roundsUsed >= roundCap) agentDecision = input.agentFallbackDecision ?? 'drop';
     else agentDecision = 'research';
 
-    const hardGates = input.hardGates ?? {};
-    const gateEntries = Object.entries(hardGates);
+    return {
+        roundsUsed,
+        roundCap,
+        roundCapExceeded,
+        agentSurface: {
+            decision: agentDecision,
+            latest: latestAgent,
+            rounds: agentRounds,
+            readerSplits: splits,
+            splitMismatch,
+        },
+    };
+}
+
+function evaluatePeopleProgress(input, thresholds, roundsUsed, roundCap) {
+    const hardGates = input.hardGates ?? {},
+        gateEntries = Object.entries(hardGates);
     const failedHardGates = gateEntries.filter(([, g]) => g?.pass === false).map(([k]) => k);
     const missingHardGates = gateEntries.filter(([, g]) => g?.pass !== true && g?.pass !== false).map(([k]) => k);
     const hardGatesPassed = !gateEntries.length || missingHardGates.length ? null : failedHardGates.length === 0;
@@ -149,9 +162,9 @@ export function evaluateScorecard(input) {
         ]),
     );
 
-    const vision = input.visionJudge ?? null;
-    const calibration = vision?.calibration ?? null;
-    const critique = vision?.critique ?? null;
+    const vision = input.visionJudge ?? null,
+        calibration = vision?.calibration ?? null,
+        critique = vision?.critique ?? null;
     const openDefects = (input.openDefects ?? critique?.defects ?? []).filter((d) => !d.resolved);
     const blockingDefects = openDefects.filter((d) => d.severity === 'blocking').length;
     const critiqueComplete = critique?.evidenceComplete === true && critique?.validationVersion === 1;
@@ -189,22 +202,24 @@ export function evaluateScorecard(input) {
         peopleDecision = 'research';
     }
 
-    const overallDecision =
-        input.decision ??
-        (agentDecision === 'ship' && (peopleDecision === 'ship' || peopleDecision === 'pending-owner')
-            ? peopleDecision === 'ship'
-                ? 'ship'
-                : 'ship-agent-pending-owner'
-            : agentDecision === 'ship'
-              ? 'ship-agent-only'
-              : peopleDecision === 'ship'
-                ? 'ship-people-only'
-                : peopleDecision === 'pending-owner'
-                  ? 'pending-owner'
-                  : roundsUsed >= roundCap && agentDecision === 'drop' && peopleDecision === 'drop'
-                    ? 'drop'
-                    : 'research');
+    return {
+        peopleDecision, vision, calibration, critique,
+        openDefects, blockingDefects, critiqueComplete,
+        peopleSurface() {
+            return {
+                decision: peopleDecision, hardGates: evaluatedHardGates,
+                failedHardGates, missingHardGates, hardGatesPassed,
+                pictureAlone: picAlone
+                    ? { ...picAlone, accuracy: picAloneAcc, passed: picAlonePassed }
+                    : null,
+                qualityMeasures: input.peopleQuality ?? null, ownerSample: input.ownerSample ?? { status: 'pending' },
+                noBlockingDefects, blockingDefects, critiqueStatus,
+            };
+        },
+    };
+}
 
+function summarizeVisionJudges(vision, calibration, critique) {
     const judgeFamilies = new Set(
         [
             vision?.judgeFamily,
@@ -215,62 +230,60 @@ export function evaluateScorecard(input) {
     );
     const soleFamily = judgeFamilies.size === 1 ? [...judgeFamilies][0] : null;
     let sameFamilyLabel = null;
-    if (vision?.sameFamilyJudging === false) {
-        sameFamilyLabel = null;
-    } else if (typeof vision?.sameFamilyJudging === 'string' && vision.sameFamilyJudging.trim()) {
+    if (vision?.sameFamilyJudging === false) sameFamilyLabel = null;
+    else if (typeof vision?.sameFamilyJudging === 'string' && vision.sameFamilyJudging.trim()) {
         const s = vision.sameFamilyJudging.trim();
         sameFamilyLabel = s.startsWith('same-family judging') ? s : `same-family judging (${s})`;
-    } else if (soleFamily) {
-        sameFamilyLabel = `same-family judging (${soleFamily})`;
-    } else if (vision?.sameFamilyJudging === true) {
-        sameFamilyLabel = 'same-family judging';
-    }
+    } else if (soleFamily || vision?.sameFamilyJudging === true) sameFamilyLabel = soleFamily ? `same-family judging (${soleFamily})` : 'same-family judging';
+
+    return { judgeFamilies, sameFamilyLabel };
+}
+
+export function evaluateScorecard(input) {
+    const thresholds = mergeThresholds(input.thresholds);
+    const agent = evaluateAgentProgress(input, thresholds);
+    const people = evaluatePeopleProgress(input, thresholds, agent.roundsUsed, agent.roundCap);
+    const overallDecision =
+        input.decision ??
+        (agent.agentSurface.decision === 'ship' &&
+        (people.peopleDecision === 'ship' || people.peopleDecision === 'pending-owner')
+            ? people.peopleDecision === 'ship'
+                ? 'ship'
+                : 'ship-agent-pending-owner'
+            : agent.agentSurface.decision === 'ship'
+              ? 'ship-agent-only'
+              : people.peopleDecision === 'ship'
+                ? 'ship-people-only'
+                : people.peopleDecision === 'pending-owner'
+                  ? 'pending-owner'
+                  : agent.roundsUsed >= agent.roundCap &&
+                    agent.agentSurface.decision === 'drop' &&
+                    people.peopleDecision === 'drop'
+                    ? 'drop'
+                    : 'research');
+    const visionSummary = summarizeVisionJudges(people.vision, people.calibration, people.critique);
 
     return {
         view: input.view,
         title: input.title ?? input.view,
         generatedAt: input.generatedAt ?? new Date().toISOString(),
         thresholds,
-        roundCap,
-        roundsUsed,
-        roundCapExceeded,
-        agentSurface: {
-            decision: agentDecision,
-            latest: latestAgent,
-            rounds: agentRounds,
-            readerSplits: splits,
-            splitMismatch,
-        },
-        peopleSurface: {
-            decision: peopleDecision,
-            hardGates: evaluatedHardGates,
-            failedHardGates,
-            missingHardGates,
-            hardGatesPassed,
-            pictureAlone: picAlone ? { ...picAlone, accuracy: picAloneAcc, passed: picAlonePassed } : null,
-            qualityMeasures: input.peopleQuality ?? null,
-            ownerSample: input.ownerSample ?? { status: 'pending' },
-            noBlockingDefects,
-            blockingDefects,
-            critiqueStatus,
-        },
-        visionJudge: vision
+        ...agent,
+        peopleSurface: people.peopleSurface(),
+        visionJudge: people.vision
             ? {
-                  calibrated: Boolean(calibration?.canRank),
-                  agreement: calibration?.agreement ?? null,
-                  uncertainty: calibration?.uncertainty ?? null,
-                  floor: calibration?.floor ?? thresholds.people.minJudgeCalibrationAgreement,
-                  underpowered: calibration?.underpowered ?? null,
-                  judgeFamilies: [...judgeFamilies],
-                  sameFamilyJudging: sameFamilyLabel,
-                  critiqueScore: critique?.overallScore ?? null,
-                  critiqueEvidenceComplete: critique ? critiqueComplete : null,
-                  blockingDefects,
-                  passedCritique: critique?.passedCritique ?? null,
+                  calibrated: Boolean(people.calibration?.canRank), agreement: people.calibration?.agreement ?? null,
+                  uncertainty: people.calibration?.uncertainty ?? null,
+                  floor: people.calibration?.floor ?? thresholds.people.minJudgeCalibrationAgreement,
+                  underpowered: people.calibration?.underpowered ?? null,
+                  judgeFamilies: [...visionSummary.judgeFamilies], sameFamilyJudging: visionSummary.sameFamilyLabel,
+                  critiqueScore: people.critique?.overallScore ?? null,
+                  critiqueEvidenceComplete: people.critique ? people.critiqueComplete : null,
+                  blockingDefects: people.blockingDefects, passedCritique: people.critique?.passedCritique ?? null,
               }
             : null,
         realTaskEval: input.realTaskEval ?? null,
-        openDefects,
+        openDefects: people.openDefects,
         changes: Array.isArray(input.changes) ? input.changes : [],
         pictures: Array.isArray(input.pictures) ? input.pictures : [],
         decision: overallDecision,

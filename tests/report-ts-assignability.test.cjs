@@ -268,3 +268,44 @@ test('an unresolved import reached through a nested property or keyof keeps port
         assert.match(outcome.detail, /\.\/unavailable/);
     }
 });
+
+test('reduced keyof inline imports block only the affected directional checks and receipts', () => {
+    const file = 'src/inline.ts';
+    const data = makeViews({
+        'tsconfig.json': '{}',
+        'src/available.ts': 'export interface Available { id: string }',
+        [file]: [
+            "import type { Noise } from './unrelated';",
+            "export type Key = 'id';",
+            "export type Broken = keyof import('./unavailable').Missing;",
+            "export type Valid = keyof import('./available').Available;",
+            "declare function bad(): keyof import('./unavailable').Missing;",
+            "declare function good(): keyof import('./available').Available;",
+            'const x = bad();',
+            'const y = good();',
+        ].join('\n'),
+    });
+    const at = (name, line) => ({ file, line, endLine: line, name });
+    const key = at('Key', 2);
+    const broken = at('Broken', 3);
+    const [forward, reverse, valid] = checkTsAssignability(data, 'head', [
+        { key: 'forward', source: key, target: broken },
+        { key: 'reverse', source: broken, target: key },
+        { key: 'valid', source: key, target: at('Valid', 4) },
+    ]);
+    const [bad, good] = createTsReturnReceiptChecker(
+        data,
+        'head',
+    )([
+        { file, line: 7, column: 11 },
+        { file, line: 8, column: 11 },
+    ]);
+    for (const outcome of [forward, reverse, bad]) {
+        assert.equal(outcome.status, 'not-checked', outcome.key);
+        assert.equal(outcome.reason, 'unresolved-import', outcome.key);
+        assert.match(outcome.detail, /\.\/unavailable/);
+        assert.doesNotMatch(outcome.detail, /unrelated/);
+    }
+    assert.equal(valid.status, 'assignable');
+    assert.equal(good.status, 'received');
+});

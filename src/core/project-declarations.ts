@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import path from 'node:path';
 import type { DeclRef, DeclarationEvidence, TypeScriptEvidence } from 'arch-engine/querying';
 import type { Snapshot as EngineSnapshot } from 'arch-engine/snapshot';
@@ -14,6 +16,7 @@ export interface DeclarationProjection {
 /** Map an occurrence reference (with byte offset) to its stable logical ArchLens node ID. */
 export const idOf: DeclarationIdOf = (ref: DeclRef): string => `${ref.file}#${ref.kind}:${ref.qualifiedName}`;
 
+// @topic ts-compiler-adapter
 /** Project canonical engine declaration and module evidence into ArchLens logical nodes and file summaries. */
 export function projectDeclarations(
     facts: TypeScriptEvidence,

@@ -15,4 +15,4 @@ Browser UI bundle for the standalone code atlas, plus shared DOM helpers and wor
 - At any depth: Node built-ins, `tools/`, `typescript`. The browser build accepts no external package except `diff`.
 
 ## Commands
-- `pnpm run build`, then `node --test tests/atlas.test.cjs tests/ui-model.test.cjs tests/quality.test.cjs tests/runtime.test.cjs`
+- `pnpm run build`, then `node --test tests/atlas.test.cjs tests/ui-model.test.cjs tests/quality.test.cjs`

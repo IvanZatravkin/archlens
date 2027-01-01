@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import path from 'node:path';
 import {
     createSnapshot,
@@ -136,6 +138,7 @@ function setOwnProperty(target: Record<string, string>, key: string, value: stri
     });
 }
 
+// @topic ts-compiler-adapter
 /** Convert ArchLens captured text, omitted inventory, excludes and scope into an Engine snapshot once per side. */
 export function toEngineSnapshot(snapshot: ArchLensSnapshotInput, config: EngineSnapshotConfig = {}): EngineSnapshot {
     const explicitConfig = config.tsconfig ?? config.project;
@@ -213,6 +216,7 @@ export function toEngineSnapshot(snapshot: ArchLensSnapshotInput, config: Engine
     });
 }
 
+// @topic ts-compiler-adapter
 /** Reconstruct one side of a stored or saved review bundle into an Engine snapshot. */
 export function storedReviewSnapshot(
     data: StoredReviewData,
@@ -239,6 +243,7 @@ export function storedReviewSnapshot(
     );
 }
 
+// @topic ts-compiler-adapter
 /** Resolve the effective tsconfig path and verify whether its bytes were captured. */
 export function resolveSnapshotTsconfig(
     snapshot: Pick<EngineSnapshot, 'files'>,
@@ -254,6 +259,7 @@ export function resolveSnapshotTsconfig(
     return { tsconfig: undefined, captured: false };
 }
 
+// @topic ts-compiler-adapter
 /** Lists captured nested tsconfig.json paths (excluding root and node_modules) in deterministic order. */
 export function discoverNestedTsconfigs(paths: Iterable<string>): string[] {
     const found: string[] = [];

@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import { authoredDiagramsConnector } from './authored-diagrams';
 import { gatesConnector } from './gates';
 import { gitHistoryConnector } from './git-history';
@@ -34,6 +36,7 @@ export const CONNECTOR_REGISTRY: Record<string, AnyConnector> = Object.fromEntri
     CONNECTORS.map((connector) => [connector.id, connector]),
 );
 
+// @topic external-input-connectors
 export function getConnector(id: string): AnyConnector {
     const connector = CONNECTOR_REGISTRY[id];
     if (!connector) {
@@ -42,10 +45,12 @@ export function getConnector(id: string): AnyConnector {
     return connector;
 }
 
+// @topic external-input-connectors
 export function findConnectorForKind(kind: string): AnyConnector | undefined {
     return CONNECTORS.find((connector) => (connector.kinds as readonly string[]).includes(kind));
 }
 
+// @topic external-input-connectors
 export function describeConnectors(): Array<{ id: string; version: 1; kinds: readonly string[] }> {
     return CONNECTORS.map((c) => ({ id: c.id, version: c.version, kinds: [...c.kinds] }));
 }
@@ -54,6 +59,7 @@ export type NormalizedManifest =
     | { kind: 'runtime'; manifest: RuntimeManifest }
     | { kind: 'inputs'; manifest: InputsManifest };
 
+// @topic schema-validation
 /** Recognizes either `runtime.json` (RuntimeManifest) or `archlens-inputs.json` (InputsManifest). */
 export function parseManifest(raw: unknown): NormalizedManifest {
     if (raw && typeof raw === 'object' && !Array.isArray(raw) && 'cpuProfilePath' in raw) {

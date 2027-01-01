@@ -1,6 +1,9 @@
+// @feature workspace-review-viewer
+
 import { Journal } from './journal';
 import { element as el, button } from '../atlas-viewer/dom';
 import type { InspectionTarget } from './inspection';
+// @topic viewer-dom-inspection
 export interface NavigationState {
     view: 'composition' | 'function' | 'files';
 }
@@ -64,6 +67,7 @@ function restore(root: HTMLElement, m: DomMemory, page = false) {
     }
     if (page) window.scrollTo({ left: m.x, top: m.y, behavior: 'instant' });
 }
+// @topic viewer-dom-inspection
 /** Session-local navigation. No source, locations or telemetry leave the report. */
 export class ReviewNavigation<S extends NavigationState> {
     readonly journal = new Journal<Place<S>>(48);

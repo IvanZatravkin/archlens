@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import { Report, Review } from './model';
 import { renderReportHtml } from './html-export';
 export function renderHtml(report: Report): string {

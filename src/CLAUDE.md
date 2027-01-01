@@ -1,5 +1,5 @@
 # src
-ArchLens source modules: analysis (I/O owners and pure), entry points, and browser viewers.
+ArchLens modules: analysis, entry points, and viewers.
 
 ## Folder map
 - `core`: capture, TS analysis, diff, ELK layout, legacy HTML export (`package.json` `main`)
@@ -23,4 +23,5 @@ ArchLens source modules: analysis (I/O owners and pure), entry points, and brows
 ## Data direction & rules
 - Analysis (`atlas`, `connectors`, `core`, `review`, `workspace`, plus pure `decision`, `diagram`, `execution`, `pictures`, `report`, `runtime`, `rust`, `summaries`, `visual-language`) -> `cli`/`server` or viewers (`viewer`, `*-viewer`).
 - Viewers never import Node built-ins; analysis never imports viewers, `cli`, `server`, `tools/`, or `typescript`.
+- Tags: `@topic`/`@feature` in `.archlens/tags.yaml`, `skills/code-tags/SKILL.md`.
 - Commands: `pnpm run build`, then `node --test tests/<name>.test.cjs`

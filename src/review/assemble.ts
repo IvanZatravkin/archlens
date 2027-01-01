@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import type { StoreCache } from 'arch-engine/engine';
 import type {
     ConnectorResult,
@@ -9,10 +11,10 @@ import type {
 } from '../connectors/model';
 import type { Config } from '../core/model';
 import type { LinksSource } from '../diagram/model';
-import { buildRustGraph } from '../rust/cargo';
+import { buildRustGraphInWorker } from '../rust/cargo';
 import { attachRuntime, type RuntimeAttachInputs } from '../runtime/join';
 import type { HistoryData } from '../workspace/model';
-import { buildViews } from './build';
+import { buildViews, type ReviewAnalysisSides } from './build';
 import {
     asMeasuredList,
     type AuthoredFlowsDocument,
@@ -21,6 +23,7 @@ import {
     type ReviewViewsData,
 } from './model';
 
+// @topic external-input-connectors
 export interface MeasuredSideInputs<F> {
     base?: MeasuredSideResult<F>;
     head?: MeasuredSideResult<F>;
@@ -42,6 +45,7 @@ export interface ReviewBundleInputs {
     title: string;
     onPhase?: (phase: string, stage: 'start' | 'end', ms?: number) => void;
     storeCache?: StoreCache | false;
+    analysis?: Promise<ReviewAnalysisSides>;
 }
 
 function collapseList<F>(items: ConnectorResult<F>[]): MeasuredSideResult<F> | undefined {
@@ -72,6 +76,7 @@ function compactSingleSpans(
     return base || head ? { ...(base ? { base } : {}), ...(head ? { head } : {}) } : undefined;
 }
 
+// @topic external-input-connectors
 /** Attaches already-read measured connector results onto a `ReviewViewsData` bundle. */
 export function attachMeasuredInputs(
     data: ReviewViewsData,
@@ -96,6 +101,16 @@ export async function assembleReviewBundle(
     head: RepositorySnapshot,
     inputs: ReviewBundleInputs,
 ): Promise<ReviewViewsData> {
+    async function rustGraph() {
+        const started = performance.now();
+        inputs.onPhase?.('Rust graph', 'start');
+        try {
+            return await buildRustGraphInWorker(base, head);
+        } finally {
+            inputs.onPhase?.('Rust graph', 'end', performance.now() - started);
+        }
+    }
+    const parallel = inputs.analysis && (await Promise.all([inputs.analysis, rustGraph()]));
     const data = buildViews(
         base,
         head,
@@ -105,6 +120,7 @@ export async function assembleReviewBundle(
         inputs.flows,
         inputs.onPhase,
         inputs.storeCache,
+        parallel?.[0],
     );
     if (data.changeFlows?.rejected) {
         const rej = data.changeFlows.rejected;
@@ -117,14 +133,8 @@ export async function assembleReviewBundle(
     if (inputs.runtime) attachRuntime(data, inputs.runtime);
     attachMeasuredInputs(data, inputs);
     if (inputs.history) data.history = inputs.history;
-    const started = performance.now();
-    inputs.onPhase?.('Rust graph', 'start');
-    try {
-        const rust = await buildRustGraph(base, head);
-        if (rust) data.rust = rust;
-    } finally {
-        inputs.onPhase?.('Rust graph', 'end', performance.now() - started);
-    }
+    const rust = parallel ? parallel[1] : await rustGraph();
+    if (rust) data.rust = rust;
     data.title = inputs.title;
     return data;
 }

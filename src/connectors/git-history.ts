@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import { analyze } from '../core/analyze';
 import { compare } from '../core/diff';
 import type { Analysis, Config } from '../core/model';
@@ -8,7 +10,7 @@ import type { ActivityFile, ChangeEvent, HistoryData, HistoricalEndpoint, Struct
 import {
     buildConnectorResult,
     byteSizeOfRaw,
-    checkRevision,
+    compareRevisions,
     DEFAULT_MAX_INPUT_BYTES,
     enforceRevisionMatch,
     makeFailedConnectorResult,
@@ -17,6 +19,7 @@ import {
 } from './checks';
 import type { ConnectorChecks, ConnectorResult } from './model';
 
+// @topic git-history-parsing
 export interface HistoryOptions {
     limit?: number;
     broadThreshold?: number;
@@ -26,6 +29,7 @@ export interface HistoryOptions {
     progress?: (done: number, total: number, revision: string) => void;
 }
 
+// @topic git-history-parsing
 export function parseNameStatus(text: string): Array<Pick<ActivityFile, 'path' | 'previousPath' | 'status'>> {
     const parts = text.split('\0');
     const out: Array<Pick<ActivityFile, 'path' | 'previousPath' | 'status'>> = [];
@@ -46,6 +50,7 @@ export function parseNameStatus(text: string): Array<Pick<ActivityFile, 'path' |
     return out;
 }
 
+// @topic git-history-parsing
 export function parseNumstat(text: string): Map<string, { added: number | null; removed: number | null }> {
     const tokens = text.split('\0'),
         out = new Map<string, { added: number | null; removed: number | null }>();
@@ -72,6 +77,13 @@ export function parseNumstat(text: string): Map<string, { added: number | null; 
     return out;
 }
 
+// @topic git-history-parsing
+export function parseCommitMetadata(meta: string): [string, string] {
+    const [date = '', subject = ''] = meta.split('\0');
+    return [date.endsWith('Z') ? `${date.slice(0, -1)}+00:00` : date, subject];
+}
+
+// @topic [git-revision-capture, git-history-parsing]
 export function readHistory(
     repo: string,
     baseRef: string,
@@ -113,7 +125,9 @@ export function readHistory(
     }
     for (let order = 0; order < rows.length; order++) {
         const [id, firstParent] = rows[order]! as [string, string];
-        const meta = git(repo, ['show', '-s', '--format=%cI%x00%s%x00', id, '--']).toString().split('\0');
+        const [committedAt, subject] = parseCommitMetadata(
+            git(repo, ['show', '-s', '--no-show-signature', '--format=%cI%x00%s%x00', id, '--']).toString(),
+        );
         const args = ['diff', '--no-ext-diff', '--no-textconv', '-M', firstParent, id];
         const names = parseNameStatus(git(repo, [...args, '--name-status', '-z', '--']).toString());
         const nums = parseNumstat(git(repo, [...args, '--numstat', '-z', '--']).toString());
@@ -125,8 +139,8 @@ export function readHistory(
             id,
             parent: firstParent,
             order,
-            subject: meta[1] ?? '',
-            committedAt: meta[0] ?? '',
+            subject,
+            committedAt,
             files,
             broad: files.length >= broadThreshold,
         };
@@ -185,20 +199,28 @@ export function readHistory(
     };
 }
 
+// @topic git-history-parsing
 export interface GitHistoryRawInput {
     raw: string | Buffer;
     sourcePath?: string;
     revision?: string;
 }
 
+// @topic git-history-parsing
 export function checkHistoryData(
     history: HistoryData,
     context?: CaptureContext,
     sourcePath?: string,
     bytes?: number,
+    declaredRevision?: string,
 ): ConnectorResult<HistoryData> {
     const checks: ConnectorChecks = {
-        revision: checkRevision(context?.headRevision, history.head),
+        revision: compareRevisions({
+            expectedRevision: context?.headRevision,
+            declaredRevision,
+            embeddedRevision: history.head,
+            expectedSide: context?.revisionSide,
+        }),
         content: notAvailableContentCheck(),
         presence: 'present',
         schema: 'accepted',
@@ -216,6 +238,7 @@ export function checkHistoryData(
     return buildConnectorResult('git-history', history, checks);
 }
 
+// @topic git-history-parsing
 export function parseGitHistory(
     input: GitHistoryRawInput | string | Buffer,
     context?: CaptureContext,
@@ -236,6 +259,7 @@ export function parseGitHistory(
             bytes,
             expectedRevision: context?.headRevision,
             actualRevision: normalized.revision,
+            expectedSide: context?.revisionSide,
         });
     }
 
@@ -256,6 +280,7 @@ export function parseGitHistory(
             bytes,
             expectedRevision: context?.headRevision,
             actualRevision: normalized.revision,
+            expectedSide: context?.revisionSide,
         });
     }
 
@@ -273,12 +298,14 @@ export function parseGitHistory(
             bytes,
             expectedRevision: context?.headRevision,
             actualRevision: normalized.revision,
+            expectedSide: context?.revisionSide,
         });
     }
 
-    return checkHistoryData(obj as unknown as HistoryData, context, normalized.sourcePath, bytes);
+    return checkHistoryData(obj as unknown as HistoryData, context, normalized.sourcePath, bytes, normalized.revision);
 }
 
+// @topic [git-revision-capture, git-history-parsing]
 /** Reads first-parent Git history without checkout or hooks and returns a ConnectorResult with standard checks. */
 export function readGitHistoryConnector(
     repo: string,

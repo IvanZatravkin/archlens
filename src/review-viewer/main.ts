@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 /** Starts the review viewer once its review is read; the viewer module runs only then. */
 import { openReview } from './lazy';
 openReview().then(

@@ -1,0 +1,9 @@
+[package]
+name = "archlens-yaml"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+unsafe-libyaml.workspace = true

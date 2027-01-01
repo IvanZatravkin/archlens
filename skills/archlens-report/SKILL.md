@@ -18,8 +18,10 @@ archlens-report facts --repo REPO --base BASE --head HEAD --config trusted-confi
 archlens-report check --report change.report.yaml --repo REPO --base BASE --head HEAD --config trusted-config.json --project pkg/tsconfig.json --render --out OUT
 ```
 
-- **Default disk cache:** `archlens-report` caches content-hashed `arch-engine` store snapshots and `--repo` review bundles outside the repository (`$ARCHLENS_CACHE_DIR`, `$XDG_CACHE_HOME/arch-lens`, or `~/.cache/arch-lens`). Override with `--cache <dir>` or disable with `--no-cache`. Any cache path inside the target repo, `--review` dir, or current working directory automatically falls back to `os.tmpdir()`.
-- **Nested `tsconfig.json` / monorepos (`--project` / `"project"`):** By default ArchLens resolves root `tsconfig.json` / `jsconfig.json`. When root `tsconfig.json` is absent (or a package uses its own config), `facts` lists discovered nested `**/tsconfig.json` paths under `analysis gaps`; pass `--project <repo-relative-tsconfig.json>` (or `"project": "<path>"` in `--config`).
+- **Running the commands.** Run `archlens-report` (and the sibling `archlens-*` commands) from `PATH` when installed; inside an ArchLens checkout where they are not on `PATH`, run the checkout's built command with the same arguments. On a large mixed-language repository (such as ArchLens itself), `check` can exceed a default runtime heap cap; if it runs out of memory, raise the runtime's memory limit and rerun.
+- **Disk cache.** ArchLens stores analysis results, review bundles and final `facts --repo` text outside the repository. It uses `$ARCHLENS_CACHE_DIR`, `$XDG_CACHE_HOME/arch-lens` or `~/.cache/arch-lens`. Override with `--cache <dir>` or disable with `--no-cache`. A path inside the target repo, `--review` directory or current Git checkout falls back to `os.tmpdir()`.
+- **Reusing results.** Wait for `facts` to exit before starting `check` or `render`. It prints the text before saving the stores and shared bundle. Repeating the same `facts` command can read the saved text directly.
+- **Nested projects.** ArchLens looks for `tsconfig.json` or `jsconfig.json` at the root. If there is no root config, `facts` lists nested configs when the head contains TypeScript. With a root config, it lists nested configs covering changed TypeScript paths outside the known root selection. An explicit project suppresses this hint. Select one with `--project <repo-relative-tsconfig.json>` or `"project": "<path>"` in `--config`.
 - **`--preview-faults`:** By default, `check --render` refuses to write HTML/text on any failure (`exit 1`). Pass `--preview-faults` to attach failing fault models (`previewFaults: true`) for diagnostic rendering while still exiting `1` (ignored if file/line anchors or revisions fail).
 
 The examples use a synthetic audio app whose block mixing moves from the page into a DSP worker. The complete example is `template.report.yaml` next to this file.
@@ -38,7 +40,7 @@ The `--config` file is optional only when the change runs from a root HTML modul
   "execution": {
     "entries": [
       { "file": "src/main.ts", "kind": "browser-main", "mode": "app" },
-      { "file": "src/cli/report.ts", "kind": "node-main", "mode": "cli" }
+      { "file": "src/cli/report-ts.ts", "kind": "node-main", "mode": "cli" }
     ],
     "discoverHtml": false,
     "callbackPresets": ["react"],
@@ -70,6 +72,7 @@ component it renders as `symbol`, even if that component is not exported.
   receive file:line. Ids follow the bundle's order; rerun `check` after rerunning facts.
 - **procedures whose context membership changed**, grouped by `[base contexts] -> [head contexts]`.
 - **changed files** by category with `+added −deleted` and the contexts reaching each.
+- For changed Python, Go, Ruby, Java and SQL files, the category names the language and `analysis gaps` states which symbol and call facts ArchLens collects.
 - **analysis gaps**, then the callables in changed files that no context reaches and the sites whose
   function gets no context. Code nobody reaches is not analysed: a worker it creates is missing. Enable
   `"callbackPresets": ["react"]` in `execution` for built-in React hooks (`useEffect`, `useLayoutEffect`,
@@ -87,7 +90,7 @@ component it renders as `symbol`, even if that component is not exported.
 | Rust | `query`, qualified `symbol` (`file#QualifiedName`), `within`/`match`, `lines` + `quote`, and `call` arrows using `arch-engine` scope-resolved syntactic relations (`syntactic (Rust)`, pass `--strict`); `added` passes for new files and new symbols/fields in existing files when the base Rust facts are available; `moved`, lane `context`, and `message` need TypeScript, so lanes are authored lanes |
 | Python, Go, Ruby | `query` and qualified `symbol` (`file#QualifiedName`) via `arch-engine`'s tree-sitter layer, plus `match` and `lines` + `quote`. `added` passes for new files and new symbols/fields in existing files only when the base is cleanly parsed and absence is proven; missing/unavailable grammars, base parse errors, or ambiguous matches stay `unknown` (failing `--strict`). Scope-resolved Python `call` arrows use `arch-engine` syntactic relations (`syntactic (Python)`) and pass `--strict`; Go and Ruby generic name-only `call` matches stay `not checked` (failing `--strict`). `moved`, lane `context`, and `message` need TypeScript, so lanes are authored lanes |
 | WGSL and YAML | `file` + `lines` + `quote` and `match` (`within` also supports WGSL; YAML declarations are opened through `yaml()` for `query` and qualified `symbol` anchors). `added` can pass for new declarations in existing files when their base facts prove absence. `moved`, lane `context`, and `message` need TypeScript, so lanes are authored lanes |
-| Other captured text files (Java, C/C++, …) | `file` + `lines` + `quote`, and the `modified` or unmarked marker. `added` passes only for a new file; new lines in an old file take `modified`. Listed languages without a grammar report `not collected` / `unknown` on `symbol` or `call` checks. |
+| Other captured text files (Java, SQL, C/C++, …) | `file` + `lines` + `quote`, and the `modified` or unmarked marker. `added` passes only for a new file; new lines in an old file take `modified`. Listed languages without a grammar report `not collected` / `unknown` on `symbol` or `call` checks. |
 
 With no TypeScript or JavaScript at a side, facts says so instead of asking for an entry point.
 Python, Go and Java code is coloured in the panels.
@@ -151,7 +154,35 @@ Copy `template.report.yaml`, paste the binding lines, then replace its lanes and
 - **Fallback paths** (`if Worker is undefined, it runs on the page`) go in `panel` or `note` text, not as
   a second drawn path, unless the fallback is the change's point.
 - **Measured time lanes (`timings:`):** When Trace Event JSON inputs are passed with `--inputs` / `--inputs-base`, add an optional `timings` block binding `base` / `head` (`label`, `run`, optional `source`), `title`, `axisLabel`, `unit` (`us` | `ms` | `s`), `ticks` (starting at `0`), and `tracks` (`id`, `label`, optional `lane`, and `thread_name` or `pid`/`tid`). Never author widths, start times, or durations (`check` rejects them); missing sides/tracks and `unmeasured: true` spans render hatched.
-- **Rust crate graph (`crates:`):** When a captured revision contains a Cargo workspace, add an optional `crates:` block. List the `crates` to draw (`id`, optional `focus`, `caption`, `marker`: `added | removed | unchanged`), collapse unchanged neighbours into `groups` (`id`, `label`, `members`; any leading count in `label` must match `members.length` and no group may hide a changed crate or edge), group drawn nodes/groups top-down with `bands` (`label`, `members`), draw `edges` (`from`, `to`, optional `kind`: `normal | dev | build`, `platform` as written, `marker`: `added | removed | modified | unchanged`, `caption`, and optional `evidence: { file, line, at? }` resolved against parsed Rust `use` edges), optionally draw changed/relevant `modules` (`id`, optional `focus`, `caption`, `marker`) and `uses` (`from`, `to`, optional `path`, `file`, `line`, `marker`, `caption` — every changed `use` edge behind a drawn crate edge must appear in `uses` or `evidence`), and optionally verify indirect reachability with `paths` (`side`, `from`, `to`, `through`, optional `platform` and `features: [crate/feature]`, `caption`). Anchors come from parsed `Cargo.toml` and tree-sitter Rust facts, never from the spec.
+- **Query-ranked bars (`barPicture:`):** Supply `query`, `value`, and `unit`, with optional `title`, `lead`, `label`, `rowLabel`, `compare`, and `highlight` (`lowest-share` or `lowest-compare`). Function rows put the function name above `file:line`; file rows put the file name above its folder, linking to `diffs.html`, and `*Us` attributes scale to `ms` when `unit: ms`. Add `compare` to draw a second column beside the first: set `value` and `total` (plus optional `unit`, `label`, `partLabel`, `restLabel`) for a `0–100 %` share bar with hatched remainder, or `value` and `unit` for a plain number. Missing compare values stay in place as `not measured` (never `0`), and both values appear in text and JSON. Git-history file queries rank newly added files still present at head (`churn`, `addedLines`, `deletedLines`, `churnAfterAddLines`, `laterCommitCount`); filter with `repositoryFiles` globs before `attach`. Inspect rows with `archlens report facts --repo REPO --base BASE --head HEAD --query @query.json` or `archlens query`. Example:
+
+  ```yaml
+  barPicture:
+    lead: Slowest changed functions beside the share of executable lines run in tests.
+    query:
+      v: 1
+      steps:
+        - [extensions, {kind: changed-function}]
+        - [join, declaration]
+        - [attach, {kind: cpu-profile-by-function, as: cpu}]
+        - [attach, {kind: istanbul-by-function, as: cov}]
+        - [where, {gt: {"cpu.selfUs": 0}}]
+        - [orderBy, {attr: cpu.selfUs, direction: desc}]
+        - [limit, 13]
+    value: cpu.selfUs
+    unit: ms
+    label: CPU self time
+    rowLabel: Changed function
+    compare:
+      value: cov.coveredLines
+      total: cov.executableLines
+      unit: lines
+      label: Code run in tests
+      partLabel: Ran in tests
+      restLabel: Never ran
+    highlight: lowest-share
+  ```
+- **Rust crate graph (`crates:`):** When a captured revision contains a Cargo workspace, add an optional `crates:` block. List the `crates` to draw (`id`, optional `focus`, `caption`, `marker`: `added | removed | unchanged`), collapse unchanged neighbours into `groups` (`id`, `label`, `members`; any leading count in `label` must match `members.length` and no group may hide a changed crate or edge), group drawn nodes/groups top-down with `bands` (`label`, `members`), draw `edges` (`from`, `to`, optional `kind`: `normal | dev | build`, `platform` as written, `marker`: `added | removed | modified | unchanged`, `caption`, and optional `evidence: { file, line, at? }` resolved against parsed Rust `use` edges), optionally draw changed/relevant `modules` (`id`, optional `focus`, `caption`, `marker`) and `uses` (`from`, `to`, optional `path`, `file`, `line`, `marker`, `caption` — every changed `use` edge behind a drawn crate edge must appear in `uses` or `evidence`, except edges from `#[cfg(test)]` modules and Cargo test targets (`tests/*.rs`), which are reported as not checked unless the block sets `testUses: true`), and optionally verify indirect reachability with `paths` (`side`, `from`, `to`, `through`, optional `platform` and `features: [crate/feature]`, `caption`). Anchors come from parsed `Cargo.toml` and tree-sitter Rust facts, never from the spec.
 
     ```yaml
     crates:
@@ -176,7 +207,7 @@ Copy `template.report.yaml`, paste the binding lines, then replace its lanes and
     ```
 - **Module contract diagrams (`inputs[]`, `outputs[]`, `types`, `level`, `overview`, `zoom`, `fromPort`/`toPort`, `bundle`):** Generalize the `frame:` access/resource pattern onto `picture` boxes to show typed inputs/outputs, shared type definitions, overview/detail zoom navigation, and bundled parallel wires:
   - Top-level `types:` maps type IDs to `{ label?, kind?: ts | wgsl | rust | message | authored, definition?, caption?, anchor?, anchors? }`.
-  - Box `inputs[]` / `outputs[]` declare `{ id?, name, type?, typeRef?, mode?, slot?, version?, sourceTag?, toTag?, message?, caption?, anchor?, anchors? }`. Rendered `displayType` always shows the compiler-, Naga-, or Rust-derived signature when extracted; authored vs. derived type-text differences mark the port `not checked` (never `fault` on formatting) and show both in the click panel.
+  - Box `inputs[]` / `outputs[]` declare `{ id?, name, type?, typeRef?, mode?, slot?, version?, sourceTag?, toTag?, message?, caption?, anchor?, anchors? }`. Rendered `displayType` always shows the compiler-, Naga-, or Rust-derived signature when extracted; authored vs. derived type-text differences mark the port `not checked` (never `fault` on formatting) and show both in the click panel. A port with only a `typeRef` reads verified when a function signature in the box's anchored code names that type, as a parameter for an input and as the return type for an output; otherwise it reads `not checked`. Ports whose claim was checked carry no badge.
   - Picture `level: overview | detail`, `overview: <overview-pic-id>`, box `zoom: <detail-pic-id>`, and `bundle: true | auto` connect overview diagrams to detail diagrams with `zoom ↗` and `← Back to <overview>` navigation. Bundling is opt-in; see [Port wiring](#port-wiring).
   - Arrows connect specific ports with `from: <box>.<port>` and `to: <box>.<port>`, or with `fromPort` and `toPort` (defaulting port IDs to `slug(name)`). See [Port wiring](#port-wiring).
 
@@ -332,7 +363,7 @@ anchor:
 ```
 
 **Query tips for React/TSX and classes:**
-- **JSX renders:** `sources({ kind: "calls" })` excludes JSX usages; query component renders with `sites({ kind: "jsx" })` (e.g. `[["files", "src/**"], ["sites", { kind: "jsx" }]]`).
+- **JSX renders:** `sources({ kind: "calls" })` excludes JSX usages. Ask who renders a component with `sources({ kind: "jsx" })` (e.g. `[["files", "src/**"], ["declarations", { "name": "Dialog", "exported": true }], ["sources", { "kind": "jsx" }]]`); `sites({ kind: "jsx" })` lists every render site.
 - **HOC-wrapped components (`export const Comp = observer(function Comp(...) {})`):** Both the outer variable and inner function share `name: "Comp"`; filter with `{ kind: "variable", exported: true }` so `.one()` resolves uniquely.
 - **Class methods/fields:** `declarations()` returns top-level/class declarations only; chain `members` (`[["files", "src/Foo.ts"], ["declarations", { kind: "class", name: "Foo" }], ["members", { name: "bar" }]]`) to reach methods and properties.
 - **Outgoing calls from a symbol:** `targets()` requires a `sites` step first (`[..., ["sites", { kind: "call" }], ["targets"]]`).
@@ -439,10 +470,44 @@ archlens-pictures --report reviews/pr --view link-changes --out reviews/pr/pictu
 archlens-diagram --report reviews/pr
 ```
 
-- `link-changes` (see [the view guide](../../docs/views.md)) highlights gained or lost runtime and type-only links between folders, upward links across condensation tiers, and new runtime cycles.
+- `link-changes` (see [the view guide](../../docs/views.md)) highlights gained or lost runtime and type-only links between folders, upward links across condensation tiers, and new runtime cycles. It draws only folders with link changes; pass `--all-folders` for the full tree.
 - `archlens-diagram` (see [linked diagrams](../../docs/linked-diagrams.md)) checks configured `diagrams.links` (or `--links` files) against head edges and reports unbacked arrows, omitted links, and overlapping box claims.
 - Reuse `reviews/pr` in `archlens-report facts|check|render --review reviews/pr` so the capture runs only once.
 
 ## 7. Worked authoring loop
 
 See [examples/authoring-loop](../../examples/authoring-loop/README.md) (qualified end-to-end through the CLIs by [tests/authoring-loop.test.cjs](../../tests/authoring-loop.test.cjs)) for a complete run derived from `template.report.yaml` and the synthetic audio-worker fixture: a draft report fails `archlens-report check` on a mismatched worker channel (and on a bad anchor), an unverified `call` arrow still passes honestly labelled `not checked yet`, the fixed report renders to HTML and text, and `archlens-diagram` flags an unsupported edge in a linked Mermaid diagram.
+
+## Picture rows in Rust reports
+
+Use `illustration` to show how an operation changes a visible detail. Keep one landmark in view across the row. Give `credit` for the images, then write `rows` in reading order. Choose numbered `steps` (1–4 pictures) or unnumbered `compare` (2–4) per row. Split longer sequences into titled rows. Optional `notes` each have a title and text.
+
+Give each frame a `title`, `png` leaf name, `alt` describing the visible crop, a `caption` explaining the operation and `anchors`. Put the 1–3 lines to display first. All locations open together. Each anchor takes `file`, `lines` and optionally `quote`. A change requires `at: base` or `at: head` on each anchor. Copy the binding from `report facts`. Only the source locations and supplied quotes are checked. Explain an unavailable stage in a neighbouring caption or use prose if there are no pictures.
+
+Use equal proportions or one row-wide `crop: [left, top, width, height]` in original pixels. **The whole file is embedded.** Remove private pixels first. Four pictures get about 294 px each at 1,240 CSS px. Check lettering at 255 px and repeat essential words in captions.
+
+Supply a trusted directory outside the analysed roots with `--art DIR` on Rust `report render` or `report check --render`. Plain `report check` reads no art. See the [lighthouse walkthrough](../../examples/authoring/lighthouse/README.md) for the capture and both commands.
+
+## Fact cards in Rust reports
+
+Use `cards` for one to four authored stages when readers need to follow named values beside source. A row may have a `title`, a one-line `note`, and a `crop` only when every card has pictures. Each card has a nonblank `title` and `summary`, nonempty `facts`, and nonempty `anchors`. Every fact has a nonblank string `label` and `value`; labels are unique within the card. `fault` is an optional boolean that defaults to false. Cards either all provide both `png` and `alt`, or all omit them. Text-only cards load no art.
+
+The checker aligns labels in first-seen order across the row and compares exact values only with the preceding card. A present value on the first card or an exact repeat is unchanged; a changed value gets `~`. A label appearing after it was absent is described as new, and a label absent from the current card is described as missing. Missing is never a fault. Fault is independent of change: a fact can be both changed and faulty. The `✕` fault mark takes visual precedence, while the text output preserves both statuses.
+
+```yaml
+revision: directory
+illustration:
+  credit: Original lighthouse study and local circuit breaker run.
+  rows:
+    - title: Circuit breaker transitions
+      note: Local Node run of breaker.js with failure threshold 3 and 30 s cooldown.
+      cards:
+        - title: Cooldown elapsed
+          summary: t = 31,000 ms · probe sent
+          facts:
+            - {label: State, value: half-open}
+            - {label: Failures, value: "3 / 3"}
+          anchors: [{file: breaker.js, lines: "19-20"}]
+```
+
+Copy a single-snapshot binding from `report facts`; `revision: directory` is for the example where both review sides capture the same source directory. ArchLens checks the report binding and cited source locations. It does not execute captured source or verify summaries and fact values against it. The example's local-run note describes author supplied fixture data, not activity by the report checker. See the [cards example](../../examples/authoring/lighthouse/cards.report.yaml) and the [Fact cards design guide](../../docs/design-system/pages/cards.md).

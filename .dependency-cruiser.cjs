@@ -32,9 +32,9 @@ module.exports = {
             name: 'source-does-not-import-native-typescript',
             severity: 'error',
             comment:
-                'Runtime source must use the shared engine TypeScript provider rather than importing the native compiler directly. Keep TypeScript as a development dependency only for build and scanner tooling.',
+                'Runtime source must use the shared engine TypeScript provider rather than importing compiler packages directly. Keep TypeScript as a development dependency only for build and scanner tooling.',
             from: { path: '^src/' },
-            to: { path: '(^|/)node_modules/typescript(/|$)' },
+            to: { path: '(^|/)node_modules/(?:typescript7?|ts-morph)(/|$)' },
         },
         {
             name: 'source-imports-resolve',

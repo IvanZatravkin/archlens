@@ -30,6 +30,7 @@ export const light = {
     heatHigh: '#7e8893',
 } as const;
 
+// @topic visual-color-tokens
 export type ColourToken = keyof typeof light;
 
 export const dark: Record<ColourToken, string> = {
@@ -62,6 +63,7 @@ export const dark: Record<ColourToken, string> = {
 /** SVG `stroke-dasharray` values; the same in both themes. */
 export const dashes = { inferred: '6 4', authored: '1.5 3.5' } as const;
 
+// @topic visual-color-tokens
 /** `inkMuted` → `--al-ink-muted`, `cat1` → `--al-cat-1`. */
 export function cssVariableName(token: string): string {
     return '--al-' + token.replace(/[A-Z0-9]/g, (ch) => '-' + ch.toLowerCase());
@@ -73,6 +75,7 @@ function declarations(values: Record<string, string>): string {
         .join('');
 }
 
+// @topic visual-color-tokens
 /** The light `:root` block, the system-dark block and the pinned-dark block, in cascade order. */
 export function tokenCss(): string {
     const dashDeclarations = declarations({ dashInferred: dashes.inferred, dashAuthored: dashes.authored });

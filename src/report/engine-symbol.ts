@@ -1,5 +1,8 @@
+// @feature checked-change-reports
+
 import { languageForPath, readLimits, type Engine, type Entity, type Limit } from 'arch-engine/engine';
 
+// @topic anchor-resolution
 export type SymbolPresence =
     | { readonly state: 'found'; readonly entity: Entity }
     | { readonly state: 'absent' }
@@ -22,10 +25,35 @@ function isLimitRelevantToFile(limit: Limit, file: string, providers: ReadonlySe
     return false;
 }
 
-function matchesQualifiedName(entity: Entity, qualifiedName: string): boolean {
+// @topic anchor-resolution
+/**
+ * Strips the Go package prefix that `arch-engine` prepends to qualified names
+ * (the repo-relative directory, or the declared package name at the repo root).
+ */
+export function stripGoPackagePrefix(file: string, qualifiedName: string): string | undefined {
+    const slash = file.lastIndexOf('/');
+    if (slash > 0) {
+        const prefix = `${file.slice(0, slash)}.`;
+        return qualifiedName.startsWith(prefix) && qualifiedName.length > prefix.length
+            ? qualifiedName.slice(prefix.length)
+            : undefined;
+    }
+    const dot = qualifiedName.indexOf('.');
+    return dot > 0 && dot + 1 < qualifiedName.length ? qualifiedName.slice(dot + 1) : undefined;
+}
+
+// @topic anchor-resolution
+/** Matches an entity's qualified name exactly or, for Go, without its package prefix. */
+export function matchesEntityQualifiedName(entity: Entity, qualifiedName: string): boolean {
     const attrQname = typeof entity.attrs?.qualifiedName === 'string' ? entity.attrs.qualifiedName : undefined;
     if (entity.qualifiedName === qualifiedName || attrQname === qualifiedName) return true;
-    return entity.qualifiedName === undefined && attrQname === undefined && entity.name === qualifiedName;
+    if (entity.qualifiedName === undefined && attrQname === undefined) return entity.name === qualifiedName;
+    if (entity.provider !== 'go') return false;
+    return (
+        (entity.qualifiedName !== undefined &&
+            stripGoPackagePrefix(entity.location.file, entity.qualifiedName) === qualifiedName) ||
+        (attrQname !== undefined && stripGoPackagePrefix(entity.location.file, attrQname) === qualifiedName)
+    );
 }
 
 function dedupeLimits(limits: readonly Limit[]): Limit[] {
@@ -40,6 +68,7 @@ function dedupeLimits(limits: readonly Limit[]): Limit[] {
     return out;
 }
 
+// @topic anchor-resolution
 /** Splits a `file#QualifiedName` symbol reference into its file path and qualified symbol name. */
 export function splitSymbolRef(rawSymbol: string): { file: string; qualifiedName: string } | undefined {
     const hash = rawSymbol.indexOf('#');
@@ -50,6 +79,7 @@ export function splitSymbolRef(rawSymbol: string): { file: string; qualifiedName
     };
 }
 
+// @topic anchor-resolution
 /** Probes an `arch-engine` instance for an exact qualified declaration or member within `file`. */
 export function presence(engine: Engine | undefined, file: string, qualifiedName: string): SymbolPresence {
     if (!engine) return { state: 'unknown', reason: `No syntax engine available for ${file}` };
@@ -90,7 +120,7 @@ export function presence(engine: Engine | undefined, file: string, qualifiedName
 
     const byId = new Map<string, Entity>();
     for (const entity of [...declResult.items, ...memberItems]) {
-        if (entity.location.file === file && matchesQualifiedName(entity, qualifiedName)) {
+        if (entity.location.file === file && matchesEntityQualifiedName(entity, qualifiedName)) {
             byId.set(entity.id, entity);
         }
     }
@@ -110,6 +140,7 @@ export function presence(engine: Engine | undefined, file: string, qualifiedName
     return { state: 'absent' };
 }
 
+// @topic anchor-resolution
 /** Resolves a `file#QualifiedName` symbol string against an `arch-engine` instance. */
 export function resolveEngineSymbol(engine: Engine | undefined, rawSymbol: string): SymbolPresence {
     const parsed = splitSymbolRef(rawSymbol);

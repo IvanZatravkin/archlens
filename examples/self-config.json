@@ -2,7 +2,7 @@
   "execution": {
     "entries": [
       {
-        "file": "src/cli/review.ts",
+        "file": "src/cli/review-ts.ts",
         "kind": "node-main",
         "mode": "review CLI"
       },

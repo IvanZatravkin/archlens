@@ -1,3 +1,5 @@
+// @feature checked-change-reports
+
 import type { FlowSide, ReviewViewsData } from '../review/model';
 import {
     rustEdgeKey,
@@ -38,7 +40,7 @@ const WANT: Record<CrateMarker, Presence> = {
     unchanged: { base: true, head: true },
 };
 const KEYS: Record<string, readonly string[]> = {
-    crates: ['title', 'caption', 'bands', 'crates', 'edges', 'groups', 'modules', 'uses', 'paths'],
+    crates: ['title', 'caption', 'testUses', 'bands', 'crates', 'edges', 'groups', 'modules', 'uses', 'paths'],
     band: ['label', 'members'],
     crate: ['id', 'focus', 'caption', 'marker'],
     edge: ['from', 'to', 'kind', 'platform', 'marker', 'caption', 'evidence'],
@@ -88,6 +90,16 @@ function cargoFacts(data: ReviewViewsData) {
     const useMarkerOf = (key: string): CrateMarker | undefined =>
         useChanges.get(key)?.change ?? (uses.base.has(key) && uses.head.has(key) ? 'unchanged' : undefined);
 
+    /** Test-only code: a `#[cfg(test)]` module (own or inherited, as the engine joins conditions with ` && `) or a Cargo test target. */
+    const isTestUse = (side: FlowSide, u: RustUseEdge): boolean => {
+        const mod = modules[side].get(u.from);
+        return (
+            u.cfg?.split(' && ').includes('cfg(test)') === true ||
+            mod?.cfg?.split(' && ').includes('cfg(test)') === true ||
+            mod?.target.startsWith('test:') === true
+        );
+    };
+
     return {
         rust,
         sides,
@@ -101,6 +113,7 @@ function cargoFacts(data: ReviewViewsData) {
         uses,
         useChanges,
         useMarkerOf,
+        isTestUse,
     };
 }
 const keyed = (es: RustEdge[]) => new Map(es.map((e) => [rustEdgeKey(e), e]));
@@ -148,11 +161,13 @@ const isCrateNodeMarker = (m: unknown): m is CrateNodeMarker =>
 const isDepKind = (k: unknown): k is DependencyKind =>
     typeof k === 'string' && (DEP_KINDS as readonly string[]).includes(k);
 
+// @topic [report-claim-checking, rust-cargo-analysis]
 export function checkCrates(
     spec: ReportCratesSpec,
     data: ReviewViewsData,
     fail: Report,
     pass: Report,
+    warn: Report,
     captionRefs?: CaptionCheck,
 ): void {
     const unknown = (kind: string, o: object, what: string) => {
@@ -164,6 +179,8 @@ export function checkCrates(
     if (!isPlainObject(spec) || !Array.isArray(spec.crates))
         return void fail('crates', 'crates must be a mapping with a crates list');
     unknown('crates', spec, 'crates');
+    if (spec.testUses !== undefined && typeof spec.testUses !== 'boolean')
+        return void fail('crates', 'testUses must be true or false');
     checkCaption(spec.title, 'head', 'crates');
     checkCaption(spec.caption, 'head', 'crates');
     const f = cargoFacts(data);
@@ -436,19 +453,30 @@ export function checkCrates(
         if (!touched) bad(`module ${m.id}`, 'is untouched by the change and has no drawn use edge');
     }
 
-    // Every changed use edge behind a drawn crate edge must be surfaced via `uses` or `evidence`.
+    // Every changed use edge behind a drawn crate edge must be surfaced via `uses` or `evidence`; test-only ones only on request.
     for (const e of validEdges) {
         const fromIds = ids(e.from);
         const toIds = ids(e.to);
+        const skipped: string[] = [];
         for (const uc of f.useChanges.values()) {
             const ue = (uc.head ?? uc.base)!;
-            if (fromIds.includes(ue.fromCrate) && toIds.includes(ue.toCrate) && !coveredUseKeys.has(uc.key)) {
+            if (!fromIds.includes(ue.fromCrate) || !toIds.includes(ue.toCrate) || coveredUseKeys.has(uc.key)) continue;
+            const testOnlyOnEverySide = SIDES.every((side) => {
+                const use = uc[side];
+                return !use || f.isTestUse(side, use);
+            });
+            if (!spec.testUses && testOnlyOnEverySide) skipped.push(`${ue.anchor.file}:${ue.anchor.line}`);
+            else
                 bad(
                     `edge ${e.from} → ${e.to}`,
                     `changed use edge ${uc.key} (${uc.change} at ${ue.anchor.file}:${ue.anchor.line}) is hidden behind drawn crate edge`,
                 );
-            }
         }
+        if (skipped.length)
+            warn(
+                `edge ${e.from} → ${e.to}`,
+                `${skipped.length} changed test-only use edge(s) not checked (set crates.testUses: true to require them): ${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? ', …' : ''}`,
+            );
     }
 
     const rawPaths = spec.paths === undefined ? [] : Array.isArray(spec.paths) ? spec.paths : null;
@@ -552,6 +580,7 @@ const shortPlatform = (p: string) =>
         .replace(/^cfg\((.*)\)$/, '$1')
         .replace(/target_\w+\s*=\s*"([^"]+)"/g, '$1')
         .replace(/^not\((.*)\)$/, 'not $1');
+// @topic rust-cargo-analysis
 /** Platform and feature conditions as written, never evaluated. */
 export function conditionLabel(e: RustEdge): string {
     return [
@@ -570,6 +599,7 @@ function shortModuleLabel(m: RustModule): string {
 
 type Snippet = (side: FlowSide, file: string, line: number, endLine: number) => CodeSnippet;
 
+// @topic [report-claim-checking, rust-cargo-analysis]
 /** Resolves a checked crates block into the presenters' model, adding code panels per crate, module, dependency and use edge. */
 export function resolveCrates(
     spec: ReportCratesSpec,

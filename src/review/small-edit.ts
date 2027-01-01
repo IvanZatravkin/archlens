@@ -1,7 +1,10 @@
+// @feature local-source-review
+
 import { sameDecisionShape } from '../decision/compare';
 import { configurationPath } from './metadata';
 import type { Artifact, ReviewViewsData } from './model';
 import { callable } from './queries';
+// @topic decision-gate-extraction
 /**
  * A modified callable is a small edit when no declaration inside it is added or removed and its decision shape
  * holds. `undefined` marks a declaration whose flow evidence is absent or, on the local server, not yet loaded.
@@ -26,6 +29,7 @@ export function smallEdits(
     return result;
 }
 export type FoldedKind = 'tests' | 'generated' | 'docs' | 'configuration' | 're-export-only';
+// @topic source-classification
 /** Changed files a review folds away from the declaration being read, in the first kind that holds. */
 export function foldedFiles(data: ReviewViewsData): { kind: FoldedKind; artifact: Artifact }[] {
     const files = new Map(data.review.files.map((f) => [f.path, f]));

@@ -9,6 +9,7 @@ const { readGit } = require('../dist/core/snapshots');
 const { buildViews, snapshotFromText } = require('../dist/review/build');
 const { encodeSummaries, approxTokens } = require('../dist/summaries/encode');
 const { buildSummariesFacts, fromAnalysis, fromReview } = require('../dist/summaries/facts');
+const { uncoveredLines } = require('../dist/summaries/uncovered');
 const { SUGGESTED_ROOT_CLAUDE_LINE, TREE_IGNORE_FILENAME, TREE_IGNORE_LINE } = require('../dist/summaries/model');
 const { readReviewReport, writeReviewReport } = require('../dist/review/stored');
 
@@ -1222,4 +1223,20 @@ test('summaries exclude non-test fixtures, compact 30+ tests within 350-token ca
     assert.match(coreSec.text, /tests\/alpha-\*\.test\.ts` \(16\)/);
     assert.match(coreSec.text, /tests\/beta-\*\.test\.ts` \(16\)/);
     assert.doesNotMatch(coreSec.text, /tests\/fixtures\/helper\.cjs/);
+});
+
+test('summaries name the folders and files they leave out', () => {
+    const files = { 'src/a/a.ts': 'export const a = 1;\n' };
+    const input = fromAnalysis(analyze(snapshotFromText(files, 'left-out')), files, { repoName: 'left-out' });
+    const lines = uncoveredLines(
+        input,
+        ['src/a'],
+        ['src/a/a.ts', 'src/a/helper.py', 'engine/src/lib.rs', 'shaders/blur.wgsl', 'README.md'],
+        ['src/a/a.ts: parse error'],
+    );
+    assert.deepEqual(lines, [
+        'No summary for 2 folder(s), only JavaScript and TypeScript are read: engine/src (Rust), shaders (WGSL)',
+        'Not read in summarised folders: src/a/helper.py',
+        'Read with errors: src/a/a.ts',
+    ]);
 });

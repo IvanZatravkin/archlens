@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 /** Canonical hierarchy and adjacency. No UI, filesystem or target execution. */
 import type { EdgeDelta } from '../core/model';
 import type { ReviewViewsData } from '../review/model';
@@ -23,6 +25,111 @@ export const scopeId = (id: string) => '@ws/scope/' + id;
 const dir = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const basename = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 export const edgeBundleId = (s: string, t: string) => JSON.stringify([s, t]);
+function populateHierarchyNodes(
+    data: ReviewViewsData,
+    history: HistoryData | undefined,
+    nodes: Map<string, HierarchyNode>,
+    byPath: Map<string, string>,
+): void {
+    const container = (
+        id: string,
+        path: string,
+        name: string,
+        kind: HierarchyNode['kind'],
+        parent?: string,
+    ): HierarchyNode => ({
+        id,
+        name,
+        path,
+        kind,
+        parent,
+        children: [],
+        status: 'unchanged',
+        before: false,
+        after: false,
+        packageRoot: data.moduleRoots?.includes(path) ?? false,
+        descendants: 0,
+        files: 0,
+        changedFiles: 0,
+        changedDeclarations: 0,
+    });
+    nodes.set(ROOT, container(ROOT, '', 'Project', 'root'));
+    const ensureDir = (p: string): string => {
+        if (!p) return ROOT;
+        const id = directoryId(p);
+        if (!nodes.has(id)) nodes.set(id, container(id, p, basename(p), 'directory', ensureDir(dir(p))));
+        return id;
+    };
+    // File nodes have canonical diff identity even when their visible path was renamed.
+    for (const n of data.review.nodes.filter((n) => n.kind === 'file')) {
+        const path = n.after?.file ?? n.before?.file ?? n.file;
+        nodes.set(n.id, {
+            ...container(n.id, path, basename(path), 'file', ensureDir(dir(path))),
+            node: n,
+            status: n.status,
+            before: !!n.before,
+            after: !!n.after,
+        });
+        byPath.set(path, n.id);
+        if (n.before?.file) byPath.set(n.before.file, n.id);
+    }
+    for (const a of data.artifacts) {
+        const id =
+            byPath.get(a.path) ?? (a.previousPath ? byPath.get(a.previousPath) : undefined) ?? '@ws/file/' + a.path;
+        const n = nodes.get(id) ?? container(id, a.path, basename(a.path), 'file', ensureDir(dir(a.path)));
+        n.artifact = a;
+        n.status = a.status;
+        n.before = !!a.before;
+        n.after = !!a.after;
+        nodes.set(id, n);
+        byPath.set(a.path, id);
+        if (a.previousPath) byPath.set(a.previousPath, id);
+    }
+    // An interval can include files absent from both endpoint trees.
+    for (const event of history?.events ?? [])
+        for (const f of event.files) {
+            if (!byPath.has(f.path)) {
+                const id = '@ws/history/' + f.path;
+                nodes.set(id, {
+                    ...container(id, f.path, basename(f.path), 'file', ensureDir(dir(f.path))),
+                    historyOnly: true,
+                });
+                byPath.set(f.path, id);
+            }
+        }
+    for (const n of data.review.nodes.filter((n) => n.kind !== 'file')) {
+        const path = n.after?.file ?? n.before?.file ?? n.file;
+        let parent = n.ownerId ?? byPath.get(path) ?? ROOT;
+        if (n.kind === 'package') {
+            if (!nodes.has(EXTERNAL))
+                nodes.set(EXTERNAL, container(EXTERNAL, '', 'External packages', 'external-group', ROOT));
+            parent = EXTERNAL;
+        }
+        if (n.kind === 'unresolved') {
+            const local = n.importResolution === 'local-missing',
+                group = local ? MISSING_LOCAL : UNRESOLVED;
+            if (!nodes.has(group))
+                nodes.set(
+                    group,
+                    container(
+                        group,
+                        '',
+                        local ? 'Missing project inputs' : 'Unclassified imports',
+                        'unresolved-group',
+                        ROOT,
+                    ),
+                );
+            parent = group;
+        }
+        nodes.set(n.id, {
+            ...container(n.id, path, n.name, n.kind, parent),
+            node: n,
+            status: n.status,
+            before: !!n.before,
+            after: !!n.after,
+        });
+    }
+}
 export class WorkspaceIndex {
     readonly nodes = new Map<string, HierarchyNode>();
     readonly edges = new Map<string, EdgeDelta>();
@@ -40,106 +147,7 @@ export class WorkspaceIndex {
     readonly unplacedRust: string[] = [];
     constructor(readonly data: ReviewViewsData) {
         this.history = data.history && chainRenames(data.history);
-        const container = (
-            id: string,
-            path: string,
-            name: string,
-            kind: HierarchyNode['kind'],
-            parent?: string,
-        ): HierarchyNode => ({
-            id,
-            name,
-            path,
-            kind,
-            parent,
-            children: [],
-            status: 'unchanged',
-            before: false,
-            after: false,
-            packageRoot: data.moduleRoots?.includes(path) ?? false,
-            descendants: 0,
-            files: 0,
-            changedFiles: 0,
-            changedDeclarations: 0,
-        });
-        this.nodes.set(ROOT, container(ROOT, '', 'Project', 'root'));
-        const ensureDir = (p: string): string => {
-            if (!p) return ROOT;
-            const id = directoryId(p);
-            if (!this.nodes.has(id)) this.nodes.set(id, container(id, p, basename(p), 'directory', ensureDir(dir(p))));
-            return id;
-        };
-        // File nodes have canonical diff identity even when their visible path was renamed.
-        for (const n of data.review.nodes.filter((n) => n.kind === 'file')) {
-            const path = n.after?.file ?? n.before?.file ?? n.file;
-            this.nodes.set(n.id, {
-                ...container(n.id, path, basename(path), 'file', ensureDir(dir(path))),
-                node: n,
-                status: n.status,
-                before: !!n.before,
-                after: !!n.after,
-            });
-            this.byPath.set(path, n.id);
-            if (n.before?.file) this.byPath.set(n.before.file, n.id);
-        }
-        for (const a of data.artifacts) {
-            const id =
-                this.byPath.get(a.path) ??
-                (a.previousPath ? this.byPath.get(a.previousPath) : undefined) ??
-                '@ws/file/' + a.path;
-            const n = this.nodes.get(id) ?? container(id, a.path, basename(a.path), 'file', ensureDir(dir(a.path)));
-            n.artifact = a;
-            n.status = a.status;
-            n.before = !!a.before;
-            n.after = !!a.after;
-            this.nodes.set(id, n);
-            this.byPath.set(a.path, id);
-            if (a.previousPath) this.byPath.set(a.previousPath, id);
-        }
-        // An interval can include files absent from both endpoint trees.
-        for (const event of this.history?.events ?? [])
-            for (const f of event.files) {
-                if (!this.byPath.has(f.path)) {
-                    const id = '@ws/history/' + f.path;
-                    this.nodes.set(id, {
-                        ...container(id, f.path, basename(f.path), 'file', ensureDir(dir(f.path))),
-                        historyOnly: true,
-                    });
-                    this.byPath.set(f.path, id);
-                }
-            }
-        for (const n of data.review.nodes.filter((n) => n.kind !== 'file')) {
-            const path = n.after?.file ?? n.before?.file ?? n.file;
-            let parent = n.ownerId ?? this.byPath.get(path) ?? ROOT;
-            if (n.kind === 'package') {
-                if (!this.nodes.has(EXTERNAL))
-                    this.nodes.set(EXTERNAL, container(EXTERNAL, '', 'External packages', 'external-group', ROOT));
-                parent = EXTERNAL;
-            }
-            if (n.kind === 'unresolved') {
-                const local = n.importResolution === 'local-missing',
-                    group = local ? MISSING_LOCAL : UNRESOLVED;
-                if (!this.nodes.has(group))
-                    this.nodes.set(
-                        group,
-                        container(
-                            group,
-                            '',
-                            local ? 'Missing project inputs' : 'Unclassified imports',
-                            'unresolved-group',
-                            ROOT,
-                        ),
-                    );
-                parent = group;
-            }
-            this.nodes.set(n.id, {
-                ...container(n.id, path, n.name, n.kind, parent),
-                node: n,
-                status: n.status,
-                before: !!n.before,
-                after: !!n.after,
-            });
-        }
+        populateHierarchyNodes(data, this.history, this.nodes, this.byPath);
         for (const n of this.nodes.values()) {
             if (n.parent && (!this.nodes.has(n.parent) || n.parent === n.id))
                 n.parent = this.byPath.get(n.path) ?? ROOT;

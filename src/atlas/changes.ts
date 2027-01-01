@@ -1,3 +1,5 @@
+// @feature standalone-code-atlas
+
 /** Full-index review navigation. Independent of visible nodes, camera and edge filters. */
 import type { AtlasIndex } from './index';
 import type { Entity } from './model';

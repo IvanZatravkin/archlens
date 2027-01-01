@@ -1,11 +1,15 @@
+// @feature decision-and-execution-analysis
+
 import type { ExecutionGap, MessageLink, RuntimeEvent } from './model';
 
+// @topic points-to-execution
 export interface Endpoint {
     id: string;
     peer: string;
     channel: string;
 }
 
+// @topic points-to-execution
 export interface Listener {
     eventId: string;
     context: string;
@@ -15,6 +19,7 @@ export interface Listener {
     rawPayload: boolean;
 }
 
+// @topic points-to-execution
 export interface Send {
     eventId: string;
     context: string;
@@ -23,6 +28,7 @@ export interface Send {
     transfers: Set<string>;
 }
 
+// @topic points-to-execution
 /** Holds the endpoint topology and the monotone registrations used during propagation. */
 export class MessageState {
     readonly endpoints = new Map<string, Endpoint>();
@@ -77,7 +83,19 @@ export class MessageState {
     }
 
     addMessage(message: MessageLink): boolean {
-        if (this.messages.has(message.id)) return false;
+        const existing = this.messages.get(message.id);
+        if (
+            existing &&
+            existing.sendId === message.sendId &&
+            existing.receiveId === message.receiveId &&
+            existing.sourceContext === message.sourceContext &&
+            existing.targetContext === message.targetContext &&
+            existing.channelId === message.channelId &&
+            existing.movement === message.movement &&
+            existing.evidence === message.evidence
+        ) {
+            return false;
+        }
         this.messages.set(message.id, message);
         this.onGrowth();
         return true;

@@ -1,4 +1,7 @@
+// @feature standalone-code-atlas
+
 import { AtlasState } from './state';
+// @topic viewer-dom-inspection
 /** A review session contains view state and notes, never duplicated project source. */
 export function exportSession(s: AtlasState) {
     return {
@@ -27,6 +30,7 @@ export function exportSession(s: AtlasState) {
         declarationSide: s.declarationSide,
     };
 }
+// @topic [schema-validation, viewer-dom-inspection]
 /** Validate before mutating state. Unknown IDs from older projections are harmlessly ignored. */
 export function importSession(s: AtlasState, value: unknown): void {
     const v = value as ReturnType<typeof exportSession>;

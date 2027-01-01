@@ -482,7 +482,7 @@ test('summarizeReportProofs, renderFooterHtml, and renderFooterText report exact
     assert.equal(summary.authoredLabelsPresent, true);
     assert.deepEqual(summary.notCheckedReasons.sort(), [
         'authored type text differs from derived signature; both shown',
-        'dispatch',
+        'dynamic interface dispatch',
     ]);
 
     const footerHtml = renderFooterHtml(summary, {
@@ -662,7 +662,7 @@ test('summarizeReportProofs condenses multiline Naga diagnostics and caps long r
         'error: no definition in scope for identifier: `VsIn`',
         '   ┌─ wgsl:14:14',
         '   │',
-        '14 │ fn vs_hud(v: VsIn) -> VsOut {',
+        '14 │ fn vs_panel(v: VsIn) -> VsOut {',
         '   │              ^^^^ unknown identifier',
     ].join('\n');
     const longMultiline = `${'struct Uniforms {\n  matrix: mat4x4<f32>,\n  '.repeat(5)}padding: vec4<f32>\n}`;
@@ -758,17 +758,17 @@ test('summarizeReportProofs condenses multiline Naga diagnostics and caps long r
     const footerHtml = page.slice(page.indexOf('<footer'), page.indexOf('</footer>'));
     assert.equal(footerHtml.includes('┌─'), false);
     // Full Naga diagnostic remains available in the port panel.
-    assert.ok(page.includes('fn vs_hud(v: VsIn)'));
+    assert.ok(page.includes('fn vs_panel(v: VsIn)'));
 });
 
 test('timing-meta CSS caps dt column width and wraps long WGSL/TS paths instead of squeezing dd', async () => {
     const model = makeRichModel();
     model.panels.find((p) => p.id === 'port-pass-bins').port.resolvedDefinitions = [
         {
-            name: 'EmitterVertex',
+            name: 'SpriteVertex',
             kind: 'wgsl',
-            source: 'rust/crates/game-render/shaders/vfx/distortion.wgsl',
-            definition: 'struct EmitterVertex { clip: vec4<f32>; local: vec2<f32>; }',
+            source: 'rust/crates/game-render/shaders/vfx/ripple.wgsl',
+            definition: 'struct SpriteVertex { clip: vec4<f32>; local: vec2<f32>; }',
         },
     ];
     const { page } = await renderReportPages(model);
@@ -776,14 +776,14 @@ test('timing-meta CSS caps dt column width and wraps long WGSL/TS paths instead 
     assert.match(style, /\.timing-meta\{[^}]*grid-template-columns:minmax\(96px,185px\) minmax\(0,1fr\)/);
     assert.match(style, /\.timing-meta dt\{[^}]*overflow-wrap:anywhere/);
     assert.match(style, /\.timing-meta dt\{[^}]*word-break:break-word/);
-    assert.match(page, /EmitterVertex \(wgsl, rust\/crates\/game-render\/shaders\/vfx\/distortion\.wgsl\)/);
+    assert.match(page, /SpriteVertex \(wgsl, rust\/crates\/game-render\/shaders\/vfx\/ripple\.wgsl\)/);
 });
 
 test('arrow, bundle, and feedback port panels render port endpoints, mappings, backward #open links, and flow proof rows', async () => {
     const outPort = {
-        id: 'fs-emitter-out',
+        id: 'fs-sprite-out',
         direction: 'output',
-        name: 'fs_emitter',
+        name: 'fs_sprite',
         displayType: 'vec4<f32>',
         derivedType: 'vec4<f32>',
         proof: 'ir-wgsl',
@@ -827,7 +827,7 @@ test('arrow, bundle, and feedback port panels render port endpoints, mappings, b
             {
                 id: 'port-feedback',
                 kind: 'port',
-                title: 'distortion · in prev',
+                title: 'ripple · in prev',
                 port: {
                     ...inPort,
                     id: 'prev-in',
@@ -863,12 +863,12 @@ test('arrow, bundle, and feedback port panels render port endpoints, mappings, b
             {
                 id: 'arrow-gpu-wire',
                 kind: 'arrow',
-                title: 'distortion -> post',
+                title: 'ripple -> post',
                 arrowProof: {
                     proof: 'syntactic-rust',
                     proofDetail:
                         'Naga IR scalar match; syntactic (Rust): host binding at gpu.rs:2274 binds @binding(1); frame resource warp (Rgba16Float)',
-                    fromEndpoint: { boxId: 'dist', boxTitle: 'distortion.wgsl', port: outPort },
+                    fromEndpoint: { boxId: 'dist', boxTitle: 'ripple.wgsl', port: outPort },
                     toEndpoint: { boxId: 'post', boxTitle: 'post.wgsl', port: inPort },
                     typeCheck: {
                         proof: 'ir-wgsl',
@@ -890,9 +890,9 @@ test('arrow, bundle, and feedback port panels render port endpoints, mappings, b
             {
                 id: 'bundle-gpu-wires',
                 kind: 'bundle',
-                title: '2 ports: cfg, fs_emitter',
+                title: '2 ports: cfg, fs_sprite',
                 bundle: {
-                    fromTitle: 'distortion.wgsl',
+                    fromTitle: 'ripple.wgsl',
                     toTitle: 'post.wgsl',
                     items: [
                         {
@@ -946,13 +946,13 @@ test('arrow, bundle, and feedback port panels render port endpoints, mappings, b
     assert.match(feedbackPortPanel, /type: <span class="pill proof-verified">ir-wgsl<\/span>Naga IR scalar match/);
     assert.match(
         feedbackPortPanel,
-        /flow: <span class="pill proof-syntactic">syntactic<\/span>syntactic \(Rust\): host binding at gpu\.rs:2274 binds @binding\(1\) \(resource warp, at gpu\.rs:2274\)/,
+        /flow: <span class="pill proof-syntactic">syntactic<\/span>host binding at gpu\.rs:2274 binds @binding\(1\) \(resource warp, at gpu\.rs:2274\)/,
     );
 
     const arrowPanel = page.slice(page.indexOf('id="p-arrow-gpu-wire"'), page.indexOf('id="p-bundle-gpu-wires"'));
     assert.match(
         arrowPanel,
-        /<dt>Producer port<\/dt><dd>.*distortion\.wgsl · <code>fs_emitter<\/code>.*vec4&lt;f32&gt;.*#open=port-dist-out/,
+        /<dt>Producer port<\/dt><dd>.*ripple\.wgsl · <code>fs_sprite<\/code>.*vec4&lt;f32&gt;.*#open=port-dist-out/,
     );
     assert.match(
         arrowPanel,
@@ -970,7 +970,7 @@ test('arrow, bundle, and feedback port panels render port endpoints, mappings, b
     const bundlePanel = page.slice(page.indexOf('id="p-bundle-gpu-wires"'));
     assert.match(bundlePanel, /<span class="pill proof-unchecked">not checked<\/span>/);
     assert.match(bundlePanel, /cfg → cfg.*<code>FrameConfig → FrameConfig<\/code>/);
-    assert.match(bundlePanel, /fs_emitter → bloom.*<code>vec4&lt;f32&gt; → texture_2d&lt;f32&gt;<\/code>/);
+    assert.match(bundlePanel, /fs_sprite → bloom.*<code>vec4&lt;f32&gt; → texture_2d&lt;f32&gt;<\/code>/);
     assert.match(bundlePanel, /type: <span class="pill proof-verified">ir-wgsl<\/span>Naga IR scalar match/);
     assert.match(
         bundlePanel,
@@ -989,16 +989,16 @@ test('renderReportText emits port-addressed wire lines and footer retains type a
                     {
                         id: 'dist',
                         kind: 'box',
-                        title: 'distortion.wgsl',
+                        title: 'ripple.wgsl',
                         lane: 'main',
                         row: 0,
                         refs: [],
                         panelId: 'b-dist',
                         outputs: [
                             {
-                                id: 'fs-emitter-out',
+                                id: 'fs-sprite-out',
                                 direction: 'output',
-                                name: 'fs_emitter',
+                                name: 'fs_sprite',
                                 displayType: 'vec4<f32>',
                                 proof: 'ir-wgsl',
                                 proofDetail: 'fragment output',
@@ -1050,7 +1050,7 @@ test('renderReportText emits port-addressed wire lines and footer retains type a
                         title: 'gpu: dist → post',
                         from: 'dist',
                         to: 'post',
-                        fromPort: 'fs-emitter-out',
+                        fromPort: 'fs-sprite-out',
                         toPort: 'bloom-in',
                         arrowKind: 'gpu',
                         arrowProof: {
@@ -1078,7 +1078,7 @@ test('renderReportText emits port-addressed wire lines and footer retains type a
                         title: 'gpu: dist → post',
                         from: 'dist',
                         to: 'post',
-                        fromPort: 'fs-emitter-out',
+                        fromPort: 'fs-sprite-out',
                         toPort: 'bloom-in',
                         arrowKind: 'gpu',
                         arrowProof: {
@@ -1151,11 +1151,11 @@ test('renderReportText emits port-addressed wire lines and footer retains type a
     const txt = renderReportText(model);
     assert.match(
         txt,
-        /wire dist\.fs-emitter-out → post\.bloom-in: vec4<f32> → texture_2d<f32> \[type ir-wgsl; flow syntactic\] \(Naga IR scalar match; host binding at gpu\.rs:2274 binds @binding\(1\)\)/,
+        /wire dist\.fs-sprite-out → post\.bloom-in: vec4<f32> → texture_2d<f32> \[type ir-wgsl; flow syntactic\] \(Naga IR scalar match; host binding at gpu\.rs:2274 binds @binding\(1\)\)/,
     );
     assert.match(
         txt,
-        /wire dist\.fs-emitter-out → post\.bloom-in: vec4<f32> → texture_2d<f32> \[type ir-wgsl; flow not checked\] \(types match, flow not checked: no Rust host binding anchor\)/,
+        /wire dist\.fs-sprite-out → post\.bloom-in: vec4<f32> → texture_2d<f32> \[type ir-wgsl; flow not checked\] \(types match, flow not checked: no Rust host binding anchor\)/,
     );
     assert.match(txt, /wire dist → post\.mix-in \[verified-ts\] \(direct call verified\)/);
 

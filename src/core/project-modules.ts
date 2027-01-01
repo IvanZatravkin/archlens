@@ -1,3 +1,5 @@
+// @feature local-source-review
+
 import type { DeclRef, ModuleObservation, TypeScriptEvidence } from 'arch-engine/querying';
 import type { Edge, EdgeKind, ImportRoute, Location, Occurrence, SourceNode, Unknown } from './model';
 import { hash, stable } from './util';
@@ -41,6 +43,7 @@ function siteKey(span: ModuleObservation['span']): string {
     return `${span.file}\0${span.start}\0${span.end}`;
 }
 
+// @topic ts-compiler-adapter
 /** Project the engine's canonical module observations into ArchLens graph facts. */
 export function projectModules(
     facts: TypeScriptEvidence,

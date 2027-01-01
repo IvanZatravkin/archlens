@@ -1,3 +1,5 @@
+// @feature workspace-review-viewer
+
 import type { WorkspaceState as AppState } from './app';
 import type { WorkspaceState } from '../workspace/model';
 import type { InspectionTarget } from './inspection';
@@ -9,10 +11,12 @@ import { structuralAreas, structureTopology } from '../workspace/guide';
 import { modules, boundaries, usages } from '../review/queries';
 import { runtimeDeltas } from '../execution/queries';
 
+// @topic viewer-dom-inspection
 export interface ReportIdentity {
     model: string;
     renderer: string;
 }
+// @topic viewer-dom-inspection
 export interface Citation {
     schemaVersion: 1;
     identity: ReportIdentity;
@@ -187,6 +191,7 @@ const sameSet = (a: string[], b: string[]) => {
     return a.length === b.length && [...a].sort().every((id, i) => id === right[i]);
 };
 
+// @topic viewer-dom-inspection
 /** Resolve projection-relative selections to an explicit canonical witness before saving. */
 export function citationMembership(index: WorkspaceIndex, state: WorkspaceState): Citation['membership'] {
     const p = projectWorkspace(index, state),
@@ -236,6 +241,7 @@ export function citationMembership(index: WorkspaceIndex, state: WorkspaceState)
     };
 }
 
+// @topic [viewer-dom-inspection, schema-validation]
 /** A well-formed citation saved from a page of this identity. Its references are checked by readCitation. */
 export function requireIdentity(value: unknown, identity: ReportIdentity): asserts value is Citation {
     requireCitation(value);
@@ -249,6 +255,77 @@ export function requireIdentity(value: unknown, identity: ReportIdentity): asser
         );
 }
 
+function requireInspectionReferences(
+    t: InspectionTarget | undefined,
+    data: ReviewViewsData,
+    filePaths: Set<string>,
+    sourceIds: Set<string>,
+    procedureIds: Set<string>,
+    sourceEntity: (id: string) => void,
+    occurrence: (id: string, position: { revision?: 'base' | 'head'; site?: number }) => void,
+): void {
+    if (t) {
+        if (t.kind === 'file') {
+            if (!filePaths.has(t.path)) throw new Error('Inspected file is unavailable.');
+        } else if (t.kind === 'folder') {
+            if (
+                t.path !== '.' &&
+                t.path !== 'Repository root' &&
+                !data.artifacts.some((a) => a.path === t.path || a.path.startsWith(t.path + '/'))
+            )
+                throw new Error('Inspected folder is unavailable.');
+        } else if (t.kind === 'edge') {
+            occurrence(t.id, t);
+        } else if (t.kind === 'module') {
+            if (!modules(data).some((m) => m.id === t.id)) throw new Error('Inspected module is unavailable.');
+        } else if (t.kind === 'boundary') {
+            if (!boundaries(data).some((b) => b.id === t.id)) throw new Error('Inspected boundary is unavailable.');
+        } else if (t.kind === 'execution-route') {
+            if (!data.execution || !runtimeDeltas(data.execution).some((m) => m.id === t.id))
+                throw new Error('Cited execution route is unavailable.');
+        } else if (t.kind === 'decision-evidence') {
+            if (!sourceIds.has(t.id) && (t.fullDeclaration || !procedureIds.has(t.id)))
+                throw new Error(`Missing inspected source entity: ${t.id}`);
+        } else if (t.kind === 'execution') {
+            if (t.id !== '*' && !sourceIds.has(t.id) && !procedureIds.has(t.id))
+                throw new Error('Cited execution source is unavailable.');
+        } else if (t.kind !== 'source-lines') sourceEntity(t.id);
+        if (
+            t.kind === 'uses' &&
+            t.module !== undefined &&
+            t.module !== 'all' &&
+            !modules(data).some((m) => m.id === t.module)
+        )
+            throw new Error('Cited consumer module is unavailable.');
+        if (t.kind === 'uses' && t.positions) {
+            const members = new Set(t.direction === 'out' ? [] : usages(data, t.id, 'all').map((u) => u.edge.id));
+            for (const [id, position] of Object.entries(t.positions)) {
+                if (!members.has(id)) throw new Error(`Missing consumer-card relationship: ${id}`);
+                occurrence(id, position);
+            }
+        }
+        if (t.kind === 'decision-evidence' || t.kind === 'source-lines')
+            for (const [side, loc] of [
+                ['base', t.before],
+                ['head', t.after],
+            ] as const) {
+                if (!loc) continue;
+                const source = data.review.sources[side][loc.file];
+                if (
+                    (!Object.hasOwn(data.review.sources[side], loc.file) &&
+                        !data.artifacts.some((a) => a[side === 'base' ? 'before' : 'after']?.path === loc.file)) ||
+                    loc.endLine < loc.line ||
+                    (source !== undefined && loc.endLine > source.split('\n').length) ||
+                    (loc.start !== undefined &&
+                        loc.end !== undefined &&
+                        (loc.end < loc.start || (source !== undefined && loc.end > source.length)))
+                )
+                    throw new Error('Cited source position is unavailable.');
+            }
+    }
+}
+
+// @topic [viewer-dom-inspection, schema-validation]
 /**
  * Validation is atomic: nothing is restored until identity, references and membership agree. A served page loads
  * the cited source first (ensureInspection), so source positions are checked against the text.
@@ -310,65 +387,7 @@ export function readCitation(value: unknown, identity: ReportIdentity, data: Rev
     if (s.selectedBoundary !== undefined && !boundaries(data).some((b) => b.id === s.selectedBoundary))
         throw new Error('Cited boundary is unavailable.');
     const t = value.inspection;
-    if (t) {
-        if (t.kind === 'file') {
-            if (!filePaths.has(t.path)) throw new Error('Inspected file is unavailable.');
-        } else if (t.kind === 'folder') {
-            if (
-                t.path !== '.' &&
-                t.path !== 'Repository root' &&
-                !data.artifacts.some((a) => a.path === t.path || a.path.startsWith(t.path + '/'))
-            )
-                throw new Error('Inspected folder is unavailable.');
-        } else if (t.kind === 'edge') {
-            occurrence(t.id, t);
-        } else if (t.kind === 'module') {
-            if (!modules(data).some((m) => m.id === t.id)) throw new Error('Inspected module is unavailable.');
-        } else if (t.kind === 'boundary') {
-            if (!boundaries(data).some((b) => b.id === t.id)) throw new Error('Inspected boundary is unavailable.');
-        } else if (t.kind === 'execution-route') {
-            if (!data.execution || !runtimeDeltas(data.execution).some((m) => m.id === t.id))
-                throw new Error('Cited execution route is unavailable.');
-        } else if (t.kind === 'decision-evidence') {
-            if (!sourceIds.has(t.id) && (t.fullDeclaration || !procedureIds.has(t.id)))
-                throw new Error(`Missing inspected source entity: ${t.id}`);
-        } else if (t.kind === 'execution') {
-            if (t.id !== '*' && !sourceIds.has(t.id) && !procedureIds.has(t.id))
-                throw new Error('Cited execution source is unavailable.');
-        } else if (t.kind !== 'source-lines') sourceEntity(t.id);
-        if (
-            t.kind === 'uses' &&
-            t.module !== undefined &&
-            t.module !== 'all' &&
-            !modules(data).some((m) => m.id === t.module)
-        )
-            throw new Error('Cited consumer module is unavailable.');
-        if (t.kind === 'uses' && t.positions) {
-            const members = new Set(t.direction === 'out' ? [] : usages(data, t.id, 'all').map((u) => u.edge.id));
-            for (const [id, position] of Object.entries(t.positions)) {
-                if (!members.has(id)) throw new Error(`Missing consumer-card relationship: ${id}`);
-                occurrence(id, position);
-            }
-        }
-        if (t.kind === 'decision-evidence' || t.kind === 'source-lines')
-            for (const [side, loc] of [
-                ['base', t.before],
-                ['head', t.after],
-            ] as const) {
-                if (!loc) continue;
-                const source = data.review.sources[side][loc.file];
-                if (
-                    (!Object.hasOwn(data.review.sources[side], loc.file) &&
-                        !data.artifacts.some((a) => a[side === 'base' ? 'before' : 'after']?.path === loc.file)) ||
-                    loc.endLine < loc.line ||
-                    (source !== undefined && loc.endLine > source.split('\n').length) ||
-                    (loc.start !== undefined &&
-                        loc.end !== undefined &&
-                        (loc.end < loc.start || (source !== undefined && loc.end > source.length)))
-                )
-                    throw new Error('Cited source position is unavailable.');
-            }
-    }
+    requireInspectionReferences(t, data, filePaths, sourceIds, procedureIds, sourceEntity, occurrence);
     const actual = citationMembership(index, h);
     if (!sameSet(actual.entities, value.membership.entities) || !sameSet(actual.edges, value.membership.edges))
         throw new Error('Canonical evidence membership differs from the citation. Investigation unchanged.');
